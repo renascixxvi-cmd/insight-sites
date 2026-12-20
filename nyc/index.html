@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>털게의 상담실</title>
+<style>
+:root{
+  --paper:#F6EFE1; --paper2:#FFFCF5; --ink:#241E17; --muted:#7C6B55; --line:#E3D6BE;
+  --accent:#B4472A; --accent-soft:#F3DCCF; --green:#3D5B4E; --shadow:0 2px 0 rgba(36,30,23,.06), 0 10px 24px -18px rgba(36,30,23,.55);
+}
+@media (prefers-color-scheme: dark){
+  :root{--paper:#14110E; --paper2:#1F1A14; --ink:#F1E8D9; --muted:#A6947C; --line:#352D24;
+    --accent:#E5805F; --accent-soft:#3A241C; --green:#9CBFAC; --shadow:0 2px 0 rgba(0,0,0,.3), 0 12px 28px -18px rgba(0,0,0,.9);}
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+html,body{margin:0; padding:0}
+body{
+  background:var(--paper); color:var(--ink);
+  font-family:"Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+  font-size:15px; line-height:1.62; letter-spacing:-.01em;
+  padding-bottom:calc(78px + env(safe-area-inset-bottom));
+}
+body::before{
+  content:""; position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:.5;
+  background-image:radial-gradient(circle at 1px 1px, rgba(110,90,60,.13) 1px, transparent 1.4px);
+  background-size:14px 14px;
+}
+.serif{font-family:"Hahmlet", "Nanum Myeongjo", serif}
+header.top{
+  position:relative; display:flex; align-items:center; gap:12px;
+  padding:14px 18px 12px; background:none;
+}
+.crab{width:34px; height:34px; flex:0 0 auto; color:var(--accent)}
+header h1{font-family:"Hahmlet", serif; font-size:19px; margin:0; font-weight:600; letter-spacing:-.02em}
+header .sub{margin:1px 0 0; font-size:11.5px; color:var(--muted); letter-spacing:0}
+header .count{margin-left:auto; font-size:11px; color:var(--muted); border:1px solid var(--line); border-radius:999px; padding:4px 9px; white-space:nowrap}
+main{padding:6px 16px 24px; max-width:760px; margin:0 auto}
+section.pane{display:none; animation:fade .22s ease}
+section.pane.on{display:block}
+@keyframes fade{from{opacity:0; transform:translateY(4px)} to{opacity:1; transform:none}}
+.lead{font-size:12.5px; color:var(--muted); margin:2px 0 14px; line-height:1.5}
+.card{
+  background:var(--paper2); border:1px solid var(--line); border-radius:16px; padding:16px 16px 14px;
+  box-shadow:var(--shadow); position:relative; margin-bottom:14px;
+}
+.card.big{padding:20px 18px 16px}
+.meta{display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:9px}
+.tag{font-size:11px; color:var(--accent); border:1px solid var(--accent); border-radius:999px; padding:2px 8px; background:var(--accent-soft)}
+.vsrc{font-size:11px; color:var(--muted); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.card h2{font-family:"Hahmlet", serif; font-size:18.5px; line-height:1.42; margin:0 0 8px; font-weight:600; letter-spacing:-.02em}
+.card.big h2{font-size:22px}
+.body{margin:0 0 12px; color:var(--ink); opacity:.92; font-size:14.2px}
+.quote{
+  margin:0 0 12px; padding:2px 0 2px 12px; border-left:2px solid var(--accent);
+  font-family:"Hahmlet", serif; font-size:14px; color:var(--ink); opacity:.95;
+}
+.act{display:flex; gap:8px; align-items:flex-start; font-size:13px; color:var(--muted); margin:0 0 10px}
+.act b{color:var(--green); font-weight:600; flex:0 0 auto}
+.row{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:6px}
+button{font:inherit; color:inherit; cursor:pointer}
+.pill{
+  border:1px solid var(--line); background:transparent; border-radius:999px; padding:6px 12px; font-size:12.5px;
+  color:var(--muted); transition:.15s;
+}
+.pill:active{transform:scale(.97)}
+.pill.on{border-color:var(--accent); color:var(--accent); background:var(--accent-soft)}
+.pill.solid{background:var(--ink); color:var(--paper); border-color:var(--ink)}
+a.link{color:var(--accent); text-decoration:none; font-size:12.5px; border-bottom:1px solid currentColor; padding-bottom:1px}
+.chips{display:flex; gap:7px; overflow-x:auto; padding:2px 0 12px; margin:0 -16px; padding-left:16px; padding-right:16px; scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+input[type=search]{
+  width:100%; padding:11px 14px; border-radius:12px; border:1px solid var(--line); background:var(--paper2);
+  color:var(--ink); font:inherit; font-size:14px; margin-bottom:12px;
+}
+input[type=search]::placeholder{color:var(--muted)}
+.mini{background:var(--paper2); border:1px solid var(--line); border-radius:14px; padding:13px 14px; margin-bottom:10px; display:block; width:100%; text-align:left}
+.mini h3{font-family:"Hahmlet", serif; font-size:15.5px; margin:0 0 4px; font-weight:600; line-height:1.4}
+.mini p{margin:0; font-size:12.5px; color:var(--muted); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden}
+.mini .mark{color:var(--accent); font-size:12px}
+.vrow{display:flex; gap:12px; align-items:flex-start; padding:13px 2px; border-bottom:1px solid var(--line)}
+.vno{font-family:"Bodoni Moda", serif; font-size:13px; color:var(--muted); width:24px; flex:0 0 auto; padding-top:2px}
+.vrow .t{font-weight:600; font-size:14.5px; line-height:1.4; margin:0 0 4px}
+.vrow .d{font-size:11.5px; color:var(--muted); margin:0}
+.vrow .d span+span::before{content:" · "}
+.wrow{padding:12px 2px; border-bottom:1px solid var(--line)}
+.wrow .wt{font-family:"Hahmlet", serif; font-size:16px; font-weight:600; color:var(--accent)}
+.wrow .wd{font-size:13.2px; margin:3px 0 0}
+.wrow .ws{font-size:11px; color:var(--muted); margin-top:4px}
+.empty{font-size:13px; color:var(--muted); padding:26px 4px; text-align:center; line-height:1.7}
+nav.tabs{
+  position:fixed; left:0; right:0; bottom:0; z-index:30; display:flex; justify-content:space-around;
+  background:var(--paper); box-shadow:0 -6px 16px -12px rgba(0,0,0,.5);
+  border-top:1px solid var(--line); padding:8px 4px calc(6px + env(safe-area-inset-bottom));
+}
+nav.tabs button{
+  background:none; border:0; padding:4px 2px; display:flex; flex-direction:column; align-items:center; gap:3px;
+  color:var(--muted); font-size:10.5px; flex:1; letter-spacing:-.02em;
+}
+nav.tabs button .ic{font-size:19px; line-height:1}
+nav.tabs button.on{color:var(--accent)}
+nav.tabs button.on .ic{transform:translateY(-1px)}
+.sheet-wrap{position:fixed; inset:0; z-index:50; display:none}
+.sheet-wrap.on{display:block}
+.scrim{position:absolute; inset:0; background:rgba(20,15,10,.42); backdrop-filter:blur(2px)}
+.sheet{
+  position:absolute; left:0; right:0; bottom:0; max-height:88vh; overflow:auto;
+  background:var(--paper2); border-radius:22px 22px 0 0; border-top:1px solid var(--line);
+  padding:10px 18px calc(26px + env(safe-area-inset-bottom)); animation:up .26s cubic-bezier(.2,.8,.2,1);
+}
+@keyframes up{from{transform:translateY(30px)} to{transform:none}}
+.grip{width:38px; height:4px; border-radius:99px; background:var(--line); margin:2px auto 14px}
+.sheet h2{font-family:"Hahmlet", serif; font-size:21px; line-height:1.4; margin:8px 0 10px; font-weight:600}
+.sheet .qbox{margin:12px 0; padding:12px 13px; border-radius:12px; background:var(--paper); border:1px dashed var(--line); font-size:13.4px}
+.sheet .qbox b{display:block; font-size:11.5px; color:var(--green); margin-bottom:4px; letter-spacing:0}
+textarea{
+  width:100%; min-height:74px; border:1px solid var(--line); border-radius:12px; background:var(--paper);
+  padding:10px 12px; font:inherit; font-size:13.5px; color:var(--ink); resize:vertical;
+}
+textarea::placeholder{color:var(--muted)}
+.foot{margin:26px 0 6px; text-align:center; font-size:11.5px; color:var(--muted); line-height:1.8}
+.foot .sign{font-family:"Nanum Pen", "Hahmlet", serif; font-size:15px; color:var(--accent); display:block; margin-top:2px}
+.today-nav{display:flex; gap:8px; align-items:center; justify-content:space-between; margin:2px 0 10px}
+.today-nav .n{font-size:11.5px; color:var(--muted)}
+@media (min-width:720px){
+  main{padding-left:24px; padding-right:24px}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:14px}
+  .grid2 .card{margin-bottom:0}
+}
+
+/* ===== theme-toss: 사운드 사운드와 같은 결 (내용은 그대로, 겉모습만) ===== */
+:root{
+  --paper:#F2F4F6; --paper2:#FFFFFF; --ink:#191F28; --ink2:#4E5968; --muted:#8B95A1;
+  --line:rgba(0,0,0,.06); --line2:rgba(0,0,0,.10); --chip:#F2F4F6;
+  --accent:#3182F6; --accent-soft:rgba(49,130,246,.10); --green:#1B64DA;
+  --shadow:none;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --paper:#101014; --paper2:#1B1B22; --ink:#F2F4F6; --ink2:#C9CED6; --muted:#8B95A1;
+    --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.14); --chip:#24242C;
+    --accent:#4C94F9; --accent-soft:rgba(76,148,249,.16); --green:#7FB2FF;
+  }
+}
+body{
+  background:var(--paper); color:var(--ink);
+  font-family:"Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+  font-size:15px; line-height:1.62; letter-spacing:-.012em;
+  -webkit-font-smoothing:antialiased;
+}
+body::before{display:none !important}
+.serif{font-family:inherit !important; font-weight:800; letter-spacing:-.02em}
+
+/* 헤더 */
+header.top{
+  padding:14px 18px 10px;
+  background:var(--paper);
+  border-bottom:1px solid var(--line);
+  backdrop-filter:saturate(180%) blur(12px);
+  -webkit-backdrop-filter:saturate(180%) blur(12px);
+}
+header .crab{width:26px; height:26px; color:var(--ink2)}
+header h1{font-family:inherit; font-size:18px; font-weight:800; letter-spacing:-.03em; color:var(--ink)}
+header .sub{font-size:11.5px; color:var(--muted); margin-top:2px}
+header .count{
+  border:0; background:var(--paper2); color:var(--muted);
+  font-size:11px; font-weight:600; padding:5px 10px; border-radius:999px;
+}
+
+main{padding:10px 16px 26px; max-width:760px}
+.lead{font-size:12.5px; color:var(--muted); margin:2px 0 12px; line-height:1.6}
+
+/* 카드 */
+.card{
+  background:var(--paper2); border:0; border-radius:18px;
+  padding:16px; box-shadow:none; margin-bottom:10px;
+}
+.card.big{padding:18px}
+.meta{gap:7px; margin-bottom:8px}
+.tag{
+  border:0; background:var(--accent-soft); color:var(--accent);
+  font-size:11px; font-weight:700; padding:3px 9px; border-radius:8px;
+}
+.vsrc{font-size:11px; color:var(--muted)}
+.card h2{
+  font-family:inherit; font-size:16.5px; font-weight:700; line-height:1.45;
+  letter-spacing:-.025em; color:var(--ink); margin:0 0 8px;
+}
+.card.big h2{font-size:18px}
+.body{font-size:14px; line-height:1.7; color:var(--ink2); opacity:1; margin:0 0 10px}
+.quote{
+  font-family:inherit; font-size:13.5px; font-weight:600; line-height:1.6;
+  color:var(--ink); opacity:1; border-left:3px solid var(--accent);
+  padding:2px 0 2px 12px; margin:0 0 12px;
+  background:transparent; border-radius:0;
+}
+.act{font-size:12.5px; color:var(--muted); margin:0 0 8px; line-height:1.6}
+.act b{color:var(--accent); font-weight:700}
+.row{gap:7px; margin-top:4px}
+
+/* 버튼 */
+.pill{
+  border:1px solid transparent !important; background:var(--chip);
+  color:var(--ink2); border-radius:10px; padding:7px 12px;
+  font-size:12.5px; font-weight:600; letter-spacing:-.015em;
+  transition:transform .12s ease, background .15s ease;
+}
+.pill:active{transform:scale(.97)}
+.pill.on{background:var(--ink); color:var(--paper); border-color:transparent !important; font-weight:700}
+.pill.solid{background:var(--ink); color:var(--paper); border-color:transparent !important; font-weight:700}
+a.link{
+  color:var(--accent); border-bottom:0; text-decoration:none;
+  font-size:12.5px; font-weight:700;
+}
+
+.chips{gap:6px; padding:2px 16px 12px; margin:0 -16px}
+input[type=search]{
+  border:0; background:var(--paper2); border-radius:14px;
+  padding:13px 16px; font-size:14px; height:auto; margin-bottom:10px;
+  color:var(--ink);
+}
+input[type=search]::placeholder{color:var(--muted)}
+
+/* 목록 */
+.mini{background:var(--paper2); border:0; border-radius:16px; padding:14px; margin-bottom:8px}
+.mini h3{font-family:inherit; font-size:15px; font-weight:700; letter-spacing:-.02em; line-height:1.42}
+.mini p{font-size:12.5px; color:var(--muted); line-height:1.6}
+.mini .mark{color:var(--accent); font-size:12px; font-weight:600}
+.vrow{border-bottom:1px solid var(--line); padding:13px 2px}
+.vno{font-family:"JetBrains Mono", monospace; font-size:11.5px; color:var(--muted); width:30px}
+.vrow .t{font-size:14.5px; font-weight:600; letter-spacing:-.02em}
+.vrow .d{font-size:11.5px; color:var(--muted)}
+.wrow{border-bottom:1px solid var(--line); padding:13px 2px}
+.wrow .wt{font-family:inherit; font-size:15.5px; font-weight:700; color:var(--ink); letter-spacing:-.02em}
+.wrow .wd{font-size:13.2px; color:var(--ink2); margin:3px 0 0; line-height:1.65}
+.wrow .ws{font-size:11px; color:var(--muted); margin-top:4px}
+.empty{font-size:13px; color:var(--muted); line-height:1.75}
+.today-nav .n{font-size:11.5px; color:var(--muted)}
+
+/* 하단 탭 */
+nav.tabs{
+  justify-content:center; gap:0;
+  background:rgba(255,255,255,.94);
+  backdrop-filter:saturate(180%) blur(12px);
+  -webkit-backdrop-filter:saturate(180%) blur(12px);
+  border-top:1px solid var(--line);
+  box-shadow:none;
+  padding:0 6px env(safe-area-inset-bottom);
+}
+@media (prefers-color-scheme: dark){
+  nav.tabs{background:rgba(16,16,20,.94)}
+}
+nav.tabs button{
+  flex:0 1 150px; min-width:0; gap:0; padding:14px 2px;
+  font-size:13px; font-weight:600; letter-spacing:-.02em;
+  color:var(--muted); white-space:nowrap;
+  justify-content:center;
+}
+nav.tabs button .ic{display:none}
+nav.tabs button.on{color:var(--ink); font-weight:800}
+
+/* 시트 */
+.scrim{background:rgba(0,0,0,.45); backdrop-filter:blur(3px)}
+.sheet{
+  background:var(--paper2); border-top:0;
+  border-radius:22px 22px 0 0;
+  padding:10px 18px calc(26px + env(safe-area-inset-bottom));
+}
+.grip{background:var(--line2)}
+.sheet h2{font-family:inherit; font-size:19px; font-weight:800; letter-spacing:-.03em; line-height:1.42}
+.sheet .qbox{
+  background:var(--paper); border:0; border-radius:14px;
+  font-size:13.5px; color:var(--ink2); line-height:1.65;
+}
+.sheet .qbox b{color:var(--accent); font-size:11.5px; font-weight:700}
+textarea{
+  background:var(--paper); border:1px solid var(--line); border-radius:14px;
+  font-size:13.5px; color:var(--ink); padding:12px 14px;
+}
+textarea::placeholder{color:var(--muted)}
+.foot{font-size:11.5px; color:var(--muted)}
+.foot .sign{font-size:14px; color:var(--ink2)}
+
+@media (min-width:720px){
+  main{padding-left:24px; padding-right:24px}
+}
+
+/* ===== 영상 목록 50편씩 · 번호 이동 ===== */
+.vnav{display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 6px}
+.vnav .n{font-size:11.5px; font-weight:600; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.vjump{display:flex; align-items:center; gap:6px; flex:0 0 auto}
+.vjump input{
+  width:64px; padding:8px 10px; border:0; border-radius:10px;
+  background:var(--paper2); color:var(--ink); font:inherit; font-size:13px;
+  text-align:center; -moz-appearance:textfield;
+}
+.vjump input::-webkit-outer-spin-button, .vjump input::-webkit-inner-spin-button{-webkit-appearance:none; margin:0}
+.vjump input::placeholder{color:var(--muted); font-size:12px}
+.vpager{display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin:18px 0 4px}
+.vpage{
+  appearance:none; min-width:36px; padding:8px 10px; border:1px solid transparent;
+  border-radius:10px; background:var(--paper2); color:var(--ink2);
+  font:inherit; font-size:12.5px; font-weight:600; font-variant-numeric:tabular-nums;
+}
+.vpage.on{background:var(--ink); color:var(--paper); font-weight:800}
+
+/* ===== 단어장: 한 단어씩 또렷하게 ===== */
+#wordList{display:flex; flex-direction:column; gap:8px}
+.wgroup{
+  font-size:11.5px; font-weight:800; color:var(--muted); letter-spacing:.02em;
+  margin:10px 0 0; padding:0 4px;
+}
+#wordList .wgroup:first-child{margin-top:2px}
+#wordList .wrow{
+  display:block; width:100%; text-align:left; font:inherit; color:inherit;
+  background:var(--paper2); border:1px solid var(--line); border-radius:16px;
+  padding:15px 16px; margin:0; cursor:pointer;
+}
+#wordList .wrow:active{background:var(--chip, var(--accent-soft))}
+#wordList .wt{font-family:inherit; font-size:18px; font-weight:800; color:var(--ink); letter-spacing:-.02em; line-height:1.4}
+#wordList .wd{font-size:14.5px; color:var(--ink2); margin:7px 0 0; line-height:1.72}
+#wordList .ws{
+  display:flex; align-items:baseline; gap:6px; margin-top:10px; padding-top:9px;
+  border-top:1px solid var(--line); font-size:12px; color:var(--muted);
+}
+#wordList .wsl{
+  flex:0 0 auto; font-size:10.5px; font-weight:800; letter-spacing:.04em;
+  color:var(--accent); border:1px solid var(--accent-soft); background:var(--accent-soft);
+  border-radius:6px; padding:2px 6px;
+}
+#wordList .wsv{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--ink2); font-weight:600}
+
+/* ===== 전체 보기: 좌우로 넘기기 ===== */
+.snav{display:flex; align-items:center; justify-content:space-between; gap:8px; margin:2px 0 10px}
+.snav-i{font-size:11.5px; font-weight:700; color:var(--muted); font-variant-numeric:tabular-nums}
+.snav-h{font-size:11px; color:var(--muted); opacity:.8}
+
+/* ===== 오늘의 카드: 좌우로 넘기면 랜덤 ===== */
+.today-nav .swipe-hint{font-size:11px; color:var(--muted); opacity:.85}
+#todayCard.swipe-in{animation:swipeIn .24s ease}
+@keyframes swipeIn{from{opacity:0; transform:translateX(10px)} to{opacity:1; transform:none}}
+
+/* ===== 실천 노트: 주제별 접기 ===== */
+.pgroup{border-top:1px solid var(--line)}
+.pgroup:last-child{border-bottom:1px solid var(--line)}
+.phead{width:100%; display:flex; align-items:center; gap:8px; background:none; border:0;
+  padding:13px 2px; font:inherit; color:inherit; text-align:left; cursor:pointer}
+.phead .ptag-name{flex:1; min-width:0; font-size:14px; font-weight:600}
+.phead .pcount{font-size:12px; color:var(--muted)}
+.phead .parrow{font-size:11px; color:var(--muted); transition:transform .18s}
+.phead.on .parrow{transform:rotate(180deg)}
+.pbody{padding:0 0 10px}
+
+/* ===== 인사이트 정렬 ===== */
+.sortrow{display:flex; gap:6px; margin:8px 0 2px}
+.sortrow .pill{font-size:12px; padding:6px 12px}
+
+/* ===== 형광펜 ===== */
+:root{--hl:rgba(255,214,90,.55); --hl-ink:inherit}
+@media (prefers-color-scheme: dark){:root{--hl:rgba(255,205,80,.26)}}
+.hl{background:linear-gradient(transparent 60%, var(--hl) 60%, var(--hl) 92%, transparent 92%);
+  padding:0 1px; border-radius:2px; font-weight:500; color:var(--hl-ink)}
+
+/* ===== 단어: 문맥 설명 ===== */
+#wordList .wuse{
+  margin:9px 0 0; padding:10px 12px; border-radius:12px;
+  background:var(--accent-soft); color:var(--ink); font-size:13.4px; line-height:1.68;
+}
+#wordList .wuse-label{
+  display:block; margin-bottom:4px; font-size:10.5px; font-weight:800;
+  letter-spacing:.04em; color:var(--accent);
+}
+#wordList .wrel{margin-top:9px}
+#wordList .wrel-btn{
+  appearance:none; border:0; background:none; padding:0; font:inherit;
+  font-size:12.5px; font-weight:700; color:var(--accent);
+}
+
+/* ===== 인용문 = 카드의 대표 문장 / 본문 = 보조 강조 ===== */
+blockquote.quote{
+  background:var(--accent-soft);
+  border-radius:10px; padding:10px 12px; border-left:3px solid var(--accent);
+  font-weight:700;
+}
+blockquote.quote .mark{background:none}
+</style>
+</head>
+<body>
+<header class="top">
+  <svg class="crab" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M14 18c-3.2-1.4-5.4-4-5.8-7.2 3.1-.2 5.9 1 7.7 3.2"/>
+    <path d="M34 18c3.2-1.4 5.4-4 5.8-7.2-3.1-.2-5.9 1-7.7 3.2"/>
+    <path d="M12 24c0-5 5.4-9 12-9s12 4 12 9-5.4 9-12 9-12-4-12-9Z"/>
+    <path d="M19 33c-1 2.6-3 4.2-5.6 4.6M24 34c0 2.6 0 4.6 0 6M29 33c1 2.6 3 4.2 5.6 4.6"/>
+    <circle cx="19.5" cy="22" r="1.3" fill="currentColor" stroke="none"/>
+    <circle cx="28.5" cy="22" r="1.3" fill="currentColor" stroke="none"/>
+  </svg>
+  <div>
+    <h1>털게의 상담실</h1>
+    <p class="sub">뉴욕털게 · 어우 오셨어요, 거기 앉으세요</p>
+  </div>
+  <div class="count" id="topCount"></div>
+</header>
+
+<main>
+  <!-- 오늘의 인사이트 -->
+  <section class="pane on" id="pane-today">
+    <div class="today-nav">
+      <span class="n" id="todayLabel"></span>
+      <span class="n swipe-hint">좌우로 넘기면 다른 장</span>
+    </div>
+    <div id="todayCard"></div>
+    <p class="lead" style="margin-top:18px">이 채널은 구독자 고민을 받아 앉혀 놓고 이야기합니다. 여기 카드는 그 상담에서 건진 것들입니다 — 저장해 두고 필요할 때 꺼내 보세요.</p>
+    <div class="foot">
+      최신순 <b id="footVideos"></b>편에서 건진 <b id="footCards"></b>장의 카드
+      <span class="sign">살펴 살펴들 들어가세요</span>
+    </div>
+  </section>
+
+  <!-- 내 저장소 -->
+  <section class="pane" id="pane-saved">
+    <p class="lead">저장한 카드와, 해 보고 싶은 실천들.</p>
+    <div id="savedList"></div>
+    <h3 class="serif" style="font-size:15px; margin:22px 0 8px; color:var(--muted)">오늘의 실천</h3>
+    <div id="practiceToday"></div>
+    <h3 class="serif" style="font-size:15px; margin:24px 0 8px; color:var(--muted)">주제별로 더 보기</h3>
+    <div id="practiceList"></div>
+  </section>
+
+  <!-- 최신 영상 -->
+  <section class="pane" id="pane-videos">
+    <p class="lead" id="videoCountLine"></p>
+    <div class="vnav">
+      <span class="n" id="videoPageInfo"></span>
+      <span class="vjump">
+        <input id="videoJump" type="number" min="1" inputmode="numeric" placeholder="페이지" aria-label="페이지 번호">
+        <button class="pill solid" id="videoJumpBtn" type="button">이동</button>
+      </span>
+    </div>
+    <div id="videoList"></div>
+    <div class="vpager" id="videoPager"></div>
+  </section>
+
+  <!-- 핵심 단어장 -->
+  <section class="pane" id="pane-words">
+    <p class="lead">털게가 쓰는 말들. 알면 영상이 더 잘 들립니다.</p>
+    <input type="search" id="wordSearch" placeholder="단어나 뜻으로 찾기">
+    <div id="wordList"></div>
+  </section>
+
+  <!-- 핵심 인사이트 -->
+  <section class="pane" id="pane-cards">
+    <input type="search" id="cardSearch" placeholder="주제어로 찾기 — 기본값, 자비, 과신 …">
+    <div class="chips" id="chips"></div>
+    <div class="sortrow">
+      <button class="pill solid on" type="button" data-sort="new">최신순</button>
+      <button class="pill" type="button" data-sort="tag">주제별</button>
+    </div>
+    <div class="vnav">
+      <span class="n" id="cardPageInfo"></span>
+      <span class="vjump">
+        <input id="cardJump" type="number" min="1" inputmode="numeric" placeholder="페이지" aria-label="페이지 번호">
+        <button class="pill solid" id="cardJumpBtn" type="button">이동</button>
+      </span>
+    </div>
+    <div id="cardList"></div>
+    <div class="vpager" id="cardPager"></div>
+  </section>
+</main>
+
+<nav class="tabs">
+  <button data-tab="today" class="on"><span class="ic">🎲</span>오늘</button>
+  <button data-tab="saved"><span class="ic">⭐</span>저장</button>
+  <button data-tab="videos"><span class="ic">📺</span>영상</button>
+  <button data-tab="words"><span class="ic">📖</span>단어</button>
+  <button data-tab="cards"><span class="ic">💡</span>인사이트</button>
+</nav>
+
+<div class="sheet-wrap" id="sheetWrap">
+  <div class="scrim" id="scrim"></div>
+  <div class="sheet" id="sheet"></div>
+</div>
+
+<script>
+(async () => {
+  let DATA;
+  try {
+    DATA = await (await fetch("data.json", { cache: "no-store" })).json();
+  } catch (err) {
+    document.body.insertAdjacentHTML("afterbegin", '<div style="margin:40px 20px;padding:24px;border-radius:16px;background:rgba(127,127,127,.08);color:#8B95A1;text-align:center;font-size:14px;line-height:1.6;font-family:Pretendard,-apple-system,sans-serif">데이터를 불러오지 못했어요.<br>잠시 후 새로고침해 주세요.</div>');
+    console.error(err);
+    return;
+  }
+
+
+const CARD_BY_ID = {};
+DATA.cards.forEach(c => { CARD_BY_ID[c.id] = c; });
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const vurl = vid => 'https://www.youtube.com/watch?v=' + vid;
+
+/* ---------- 저장값 (항목별 키) ---------- */
+function get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
+function set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
+function del(k){ try { localStorage.removeItem(k); } catch(e){} }
+const isSaved = id => !!get('s:'+id);
+const isDone  = id => get('d:'+id) === '1';
+const memoOf  = id => get('m:'+id) || '';
+
+document.getElementById('topCount').textContent = DATA.collected + '편 · ' + DATA.cards.length + '장';
+document.getElementById('footVideos').textContent = DATA.collected;
+document.getElementById('footCards').textContent = DATA.cards.length;
+
+/* ---------- 탭 ---------- */
+document.querySelectorAll('nav.tabs button').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('nav.tabs button').forEach(x => x.classList.remove('on'));
+    b.classList.add('on');
+    document.querySelectorAll('section.pane').forEach(s => s.classList.remove('on'));
+    document.getElementById('pane-' + b.dataset.tab).classList.add('on');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (b.dataset.tab === 'saved') renderSaved();
+  });
+});
+
+/* ---------- 카드 HTML ---------- */
+function cardHTML(c, big) {
+  const saved = isSaved(c.id);
+  return `<article class="card ${big ? 'big' : ''}" data-id="${c.id}">
+    <div class="meta">
+      <span class="tag">${esc(c.tag)}</span>
+      <span class="vsrc">${esc(c.vshort)}</span>
+    </div>
+    <h2>${esc(c.title)}</h2>
+    <p class="body">${withHL(c)}</p>
+    ${c.quote ? `<blockquote class="quote">“${esc(c.quote)}”</blockquote>` : ''}
+    ${c.act ? `<div class="act"><b>해 보기</b><span>${esc(c.act)}</span></div>` : ''}
+    <div class="row">
+      <button class="pill ${saved ? 'on' : ''}" data-save="${c.id}">${saved ? '★ 저장됨' : '☆ 저장'}</button>
+      
+    </div>
+  </article>`;
+}
+
+/* ---------- 형광펜: 카드마다 핵심 문장 하나 ---------- */
+function keySentence(body, quote) {
+  const t = (body || '').trim();
+  if (!t) return '';
+  const parts = (t.match(/[^.!?。]+[.!?。]?/g) || [t]).map(p => p.trim()).filter(p => p.length >= 8);
+  if (!parts.length) return '';
+  const q = (quote || '').replace(/\s+/g, '');
+  let best = '', bestScore = -1;
+  parts.forEach(part => {
+    const s = part.replace(/\s+/g, '');
+    let sc = 0;
+    for (let i = 0; i + 4 <= s.length; i++) if (q.indexOf(s.substr(i, 4)) !== -1) sc++;
+    if (sc > bestScore) { bestScore = sc; best = part; }
+  });
+  if (best.length > 92) return '';
+  return best;
+}
+
+function withHL(c) {
+  const body = c.body || '';
+  const k = keySentence(body, c.quote);
+  if (!k) return esc(body);
+  const i = body.indexOf(k);
+  if (i === -1) return esc(body);
+  return esc(body.slice(0, i)) + '<span class="hl">' + esc(k) + '</span>' + esc(body.slice(i + k.length));
+}
+
+function miniHTML(c) {
+  const mark = isSaved(c.id) ? '★ ' : '';
+  return `<button class="mini" data-open="${c.id}">
+    <h3>${mark}${esc(c.title)}</h3>
+    <p><span class="mark">${esc(c.sub || c.tag)}</span> · ${esc(c.body)}</p>
+  </button>`;
+}
+
+/* ---------- 오늘의 카드 ---------- */
+let todayIdx = 0;
+function seedIdx(){
+  const d = new Date();
+  const day = Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 86400000);
+  return day % DATA.cards.length;
+}
+function renderToday(i) {
+  todayIdx = i;
+  const c = DATA.cards[i];
+  const host = document.getElementById('todayCard');
+  host.innerHTML = cardHTML(c, true);
+  wire(host);
+  document.getElementById('todayLabel').textContent = '오늘의 한 장 · ' + (i + 1) + ' / ' + DATA.cards.length;
+}
+function nextRandomToday() {
+  let n = todayIdx;
+  while (n === todayIdx && DATA.cards.length > 1) n = Math.floor(Math.random() * DATA.cards.length);
+  const host = document.getElementById('todayCard');
+  if (host) {
+    host.classList.remove('swipe-in');
+    void host.offsetWidth;
+    host.classList.add('swipe-in');
+  }
+  renderToday(n);
+}
+
+(function bindTodaySwipe() {
+  const host = document.getElementById('todayCard');
+  if (!host) return;
+  let sx = 0, sy = 0, live = false, swiped = false;
+  host.addEventListener('touchstart', e => {
+    swiped = false;
+    if (e.touches.length !== 1) { live = false; return; }
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY; live = true;
+  }, { passive: true });
+  host.addEventListener('touchend', e => {
+    if (!live) return;
+    live = false;
+    if (!e.changedTouches || !e.changedTouches.length) return;
+    const dx = e.changedTouches[0].clientX - sx;
+    const dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+      swiped = true;
+      nextRandomToday();
+      setTimeout(() => { swiped = false; }, 350);
+    }
+  }, { passive: true });
+  host.addEventListener('click', e => {
+    if (swiped) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
+})();
+
+/* ---------- 저장 목록 ---------- */
+function renderSaved() {
+  const saved = DATA.cards.filter(c => isSaved(c.id));
+  const host = document.getElementById('savedList');
+  host.innerHTML = saved.length
+    ? saved.map(miniHTML).join('')
+    : '<p class="empty">아직 저장한 카드가 없어요.<br>오늘 탭에서 ☆ 저장을 눌러 두면 여기 모입니다.</p>';
+  wire(host);
+
+  renderPractice();
+}
+
+/* ---------- 실천 노트: 오늘 하나 + 주제별 접기 ---------- */
+function practiceItem(c) {
+  return `<div class="mini" style="display:block">
+      <h3 style="font-size:14.5px">${isDone(c.id) ? '✅ ' : ''}${esc(c.act)}</h3>
+      <p>${esc(c.vshort)} · <a class="link" href="#" data-open="${c.id}">카드 열기</a></p>
+      <div class="row"><button class="pill ${isDone(c.id) ? 'on' : ''}" data-done="${c.id}">${isDone(c.id) ? '해봤어요 ✓' : '해봤어요'}</button></div>
+    </div>`;
+}
+
+function todayKey() {
+  const d = new Date();
+  return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+}
+
+function renderPractice() {
+  const prac = DATA.cards.filter(c => c.act);
+  const left = prac.filter(c => !isDone(c.id));
+  const pool = left.length ? left : prac;
+
+  // 오늘의 실천: 날짜로 정해져 하루 동안 그대로
+  const th = document.getElementById('practiceToday');
+  if (th) {
+    if (!pool.length) {
+      th.innerHTML = '<p class="empty">실천할 카드가 없어요.</p>';
+    } else {
+      const c = pool[todayKey() % pool.length];
+      const d = new Date();
+      const label = `${d.getMonth() + 1}월 ${d.getDate()}일의 한 가지`;
+      th.innerHTML = `<div class="mini" style="display:block; border:1px solid var(--line)">
+        <div class="sec-label" style="margin-bottom:6px">${label}</div>
+        <h3 style="font-size:16px; line-height:1.45">${isDone(c.id) ? '✅ ' : ''}${esc(c.act)}</h3>
+        <p style="margin-top:6px">${esc(c.vshort)} · <a class="link" href="#" data-open="${c.id}">카드 열기</a></p>
+        <div class="row"><button class="pill ${isDone(c.id) ? 'on' : ''}" data-done="${c.id}">${isDone(c.id) ? '해봤어요 ✓' : '해봤어요'}</button></div>
+      </div>
+      <p class="n" style="margin:8px 2px 0; font-size:11.5px">아직 안 해 본 ${left.length}개 중에서 하루에 하나씩 골라 드려요.</p>`;
+      wire(th);
+    }
+  }
+
+  // 주제별 접기
+  const ph = document.getElementById('practiceList');
+  if (!ph) return;
+  const groups = {};
+  prac.forEach(c => { const k = c.sub || c.tag || '기타'; (groups[k] = groups[k] || []).push(c); });
+  const tags = Object.keys(groups).sort((a, b) => groups[b].length - groups[a].length);
+
+  ph.innerHTML = tags.map(tag => `
+    <div class="pgroup">
+      <button class="phead" type="button" data-ptag="${esc(tag)}">
+        <span class="ptag-name">${esc(tag)}</span>
+        <span class="pcount">${groups[tag].length}</span>
+        <span class="parrow">▾</span>
+      </button>
+      <div class="pbody" data-pbody="${esc(tag)}" hidden></div>
+    </div>`).join('');
+
+  ph.querySelectorAll('.phead').forEach(btn => btn.addEventListener('click', () => {
+    const tag = btn.dataset.ptag;
+    const body = ph.querySelector(`[data-pbody="${CSS.escape(tag)}"]`);
+    const open = !body.hidden;
+    body.hidden = open;
+    btn.classList.toggle('on', !open);
+    if (!open && !body.dataset.filled) {
+      body.innerHTML = groups[tag].map(practiceItem).join('');
+      body.dataset.filled = '1';
+      wire(body);
+    }
+  }));
+}
+
+/* ---------- 영상 목록 ---------- */
+const VIDEO_PAGE_SIZE = 50;
+let videoPage = 0;
+function renderVideos() {
+  const host = document.getElementById('videoList');
+  const total = DATA.videos.length;
+  const pages = Math.max(1, Math.ceil(total / VIDEO_PAGE_SIZE));
+  videoPage = Math.min(Math.max(0, videoPage), pages - 1);
+  const from = videoPage * VIDEO_PAGE_SIZE;
+  const slice = DATA.videos.slice(from, from + VIDEO_PAGE_SIZE);
+  const body = slice.map(v => {
+    const cs = DATA.cards.filter(c => c.vid === v.vid);
+    return `<div class="vrow">
+      <div class="vno">${v.no}</div>
+      <div style="min-width:0; flex:1">
+        <p class="t">${esc(v.title)}</p>
+        <p class="d"><span>${esc(v.date)}</span><span>${esc(v.length)}</span><span>${esc(v.views)}회</span><span>카드 ${cs.length}장</span></p>
+        <div class="chips" style="margin:8px -4px 0; padding:0 4px; gap:6px">
+          ${cs.map(c => `<button class="pill" data-open="${c.id}" style="font-size:11.5px; padding:4px 9px; white-space:nowrap">${esc(c.tag)} · ${esc(c.title.length > 18 ? c.title.slice(0, 18) + '…' : c.title)}</button>`).join('')}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  host.innerHTML = body + `<p class="lead" style="margin-top:16px">아직 ${DATA.channel.total - DATA.collected}편이 남아 있습니다. 이어서 채워 넣을게요.</p>`;
+  wire(host);
+
+  const info = document.getElementById('videoPageInfo');
+  if (info) info.textContent = `${videoPage + 1} / ${pages} 페이지 · ${from + 1}–${from + slice.length}번`;
+  const cnt = document.getElementById('videoCountLine');
+  if (cnt) cnt.textContent = `${total}편의 영상에서 ${DATA.cards.length}장의 인사이트를 모았어요.`;
+
+  const pager = document.getElementById('videoPager');
+  if (pager) {
+    let html = '';
+    for (let i = 0; i < pages; i++) {
+      html += `<button class="vpage ${i === videoPage ? 'on' : ''}" data-page="${i}" type="button">${i + 1}</button>`;
+    }
+    pager.innerHTML = html;
+    pager.querySelectorAll('.vpage').forEach(b => {
+      b.addEventListener('click', () => {
+        videoPage = Number(b.dataset.page);
+        renderVideos();
+        const top = document.getElementById('pane-videos');
+        if (top) window.scrollTo({ top: top.offsetTop - 8, behavior: 'smooth' });
+      });
+    });
+  }
+}
+
+function jumpVideoPage() {
+  const input = document.getElementById('videoJump');
+  if (!input) return;
+  const total = DATA.videos.length;
+  const pages = Math.max(1, Math.ceil(total / VIDEO_PAGE_SIZE));
+  const want = parseInt(String(input.value).replace(/[^0-9]/g, ''), 10);
+  if (!want || want < 1 || want > pages) { input.value = ''; input.placeholder = `1–${pages}`; return; }
+  videoPage = want - 1;
+  input.value = '';
+  input.blur();
+  renderVideos();
+  const pane = document.getElementById('pane-videos');
+  if (pane) window.scrollTo({ top: pane.offsetTop - 8, behavior: 'smooth' });
+}
+
+/* ---------- 단어장 ---------- */
+const CHO = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+const CHO_NORM = {'ㄲ':'ㄱ','ㄸ':'ㄷ','ㄹ':'ㄹ','ㄺ':'ㄺ','ㅃ':'ㅂ','ㅆ':'ㅅ','ㅉ':'ㅈ'};
+function wordGroup(word) {
+  const ch = String(word || '').trim().charAt(0);
+  const code = ch.charCodeAt(0);
+  if (!code || code < 0xAC00 || code > 0xD7A3) return /[0-9]/.test(ch) ? '숫자' : '기타';
+  const raw = CHO[Math.floor((code - 0xAC00) / 588)] || '기타';
+  return CHO_NORM[raw] || raw;
+}
+function renderWords(q) {
+  const host = document.getElementById('wordList');
+  const list = DATA.words.filter(w => !q || (w.t + w.d).toLowerCase().includes(q.toLowerCase()));
+  list.sort((a, b) => a.t.localeCompare(b.t, 'ko'));
+  if (!list.length) { host.innerHTML = '<p class="empty">찾는 단어가 없어요.</p>'; return; }
+  let html = '', last = '';
+  list.forEach(w => {
+    const g = wordGroup(w.t);
+    if (g !== last) { html += `<div class="wgroup">${esc(g)}</div>`; last = g; }
+    html += `<button class="wrow" type="button" data-wvid="${esc(w.vid || '')}">
+        <div class="wt">${esc(w.t)}</div>
+        <p class="wd">${esc(w.d)}</p>
+        ${w.use ? `<div class="wuse"><span class="wuse-label">털게는 이렇게 쓴다</span>${esc(w.use)}</div>` : ''}
+        <div class="ws"><span class="wsl">출처</span><span class="wsv">${esc(w.vshort || '원문')}</span></div>
+        ${w.rel && w.rel.length > 1 ? `<div class="wrel"><button class="wrel-btn" type="button" data-wrel="${esc(w.t)}">관련 카드 ${w.n}장 보기 →</button></div>` : ''}
+      </button>`;
+  });
+  host.innerHTML = html;
+  host.querySelectorAll('[data-wrel]').forEach(b => b.addEventListener('click', e => {
+    e.stopPropagation();
+    const w = DATA.words.find(x => x.t === b.dataset.wrel);
+    if (!w || !w.rel || !w.rel.length) return;
+    openCard(w.rel[0], w.rel);
+  }));
+  host.querySelectorAll('[data-wvid]').forEach(b => b.addEventListener('click', () => {
+    const vid = b.dataset.wvid;
+    const ids = DATA.cards.filter(c => c.vid === vid).map(c => c.id);
+    const first = DATA.cards.filter(c => c.vid === vid)[0];
+    if (first) openCard(first.id, ids.length ? ids : null);
+    else {
+      const v = DATA.videos.find(x => x.vid === vid);
+      const vb = document.querySelector('nav.tabs button[data-tab="videos"]');
+      if (v && vb) vb.click();
+    }
+  }));
+}
+document.getElementById('wordSearch').addEventListener('input', e => renderWords(e.target.value));
+
+/* ---------- 인사이트 목록 ---------- */
+const TAGS = ['전체', '나', '감정', '관계', '가족', '일·돈', '태도', '생각', '삶과 죽음'];
+let activeTag = '전체';
+function renderChips() {
+  const host = document.getElementById('chips');
+  host.innerHTML = TAGS.map(t => `<button class="pill ${t === activeTag ? 'on' : ''}" data-tag="${t}" style="white-space:nowrap">${t}</button>`).join('');
+  host.querySelectorAll('[data-tag]').forEach(b => b.addEventListener('click', () => {
+    activeTag = b.dataset.tag; renderChips(); renderCards(document.getElementById('cardSearch').value);
+  }));
+}
+const CARD_PAGE_SIZE = 50;
+let cardPage = 0;
+let cardListCache = [];
+
+let cardSort = 'new';
+
+function sortCards(list) {
+  const arr = list.slice();
+  if (cardSort === 'tag') {
+    arr.sort((a, b) => (a.sub || a.tag || '').localeCompare(b.sub || b.tag || '') ||
+      (b.date || '').localeCompare(a.date || '') || (a.order || 0) - (b.order || 0));
+  } else {
+    arr.sort((a, b) => (b.date || '').localeCompare(a.date || '') ||
+      (a.vno || 0) - (b.vno || 0) || (a.order || 0) - (b.order || 0));
+  }
+  return arr;
+}
+
+function renderCards(q, keepPage) {
+  const host = document.getElementById('cardList');
+  const list = sortCards(DATA.cards.filter(c =>
+    (activeTag === '전체' || (c.sub || c.tag) === activeTag) &&
+    (!q || (c.title + c.body + (c.quote || '') + c.tag).toLowerCase().includes(q.toLowerCase()))
+  ));
+  cardListCache = list;
+  const pages = Math.max(1, Math.ceil(list.length / CARD_PAGE_SIZE));
+  if (!keepPage) cardPage = 0;
+  cardPage = Math.min(Math.max(0, cardPage), pages - 1);
+  const from = cardPage * CARD_PAGE_SIZE;
+  const slice = list.slice(from, from + CARD_PAGE_SIZE);
+
+  host.innerHTML = slice.length ? slice.map(miniHTML).join('') : '<p class="empty">조건에 맞는 카드가 없어요.</p>';
+  wire(host);
+
+  const info = document.getElementById('cardPageInfo');
+  if (info) info.textContent = list.length
+    ? `${cardPage + 1} / ${pages} 페이지 · ${from + 1}–${from + slice.length}번째 · 모두 ${list.length}장`
+    : '';
+
+  const pager = document.getElementById('cardPager');
+  if (pager) {
+    if (list.length <= CARD_PAGE_SIZE) { pager.innerHTML = ''; }
+    else {
+      pager.innerHTML = Array.from({ length: pages }, (_, i) =>
+        `<button class="vpage ${i === cardPage ? 'on' : ''}" data-cpage="${i}" type="button">${i + 1}</button>`).join('');
+      pager.querySelectorAll('[data-cpage]').forEach(b => b.addEventListener('click', () => {
+        cardPage = Number(b.dataset.cpage);
+        renderCards(document.getElementById('cardSearch').value, true);
+        const pane = document.getElementById('pane-cards');
+        if (pane) window.scrollTo({ top: pane.offsetTop - 8, behavior: 'smooth' });
+      }));
+    }
+  }
+}
+
+function jumpCardPage() {
+  const input = document.getElementById('cardJump');
+  if (!input) return;
+  const pages = Math.max(1, Math.ceil(cardListCache.length / CARD_PAGE_SIZE));
+  const want = parseInt(String(input.value).replace(/[^0-9]/g, ''), 10);
+  if (!want || want < 1 || want > pages) { input.value = ''; input.placeholder = `1–${pages}`; return; }
+  cardPage = want - 1;
+  input.value = '';
+  input.blur();
+  renderCards(document.getElementById('cardSearch').value, true);
+  const pane = document.getElementById('pane-cards');
+  if (pane) window.scrollTo({ top: pane.offsetTop - 8, behavior: 'smooth' });
+}
+document.getElementById('cardSearch').addEventListener('input', e => renderCards(e.target.value));
+document.querySelectorAll('[data-sort]').forEach(b => b.addEventListener('click', () => {
+  cardSort = b.dataset.sort;
+  document.querySelectorAll('[data-sort]').forEach(x => x.classList.toggle('solid', x === b));
+  renderCards(document.getElementById('cardSearch').value);
+}));
+
+(function bindCardJump() {
+  const btn = document.getElementById('cardJumpBtn');
+  const input = document.getElementById('cardJump');
+  if (btn) btn.addEventListener('click', jumpCardPage);
+  if (input) input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); jumpCardPage(); } });
+})();
+
+/* ---------- 모달 ---------- */
+const sheetWrap = document.getElementById('sheetWrap');
+const sheet = document.getElementById('sheet');
+let sheetNav = [];   /* 지금 열린 카드가 속한 목록 */
+let sheetIdx = -1;
+
+function navFrom(el) {
+  const host = el && el.closest('#cardList, #savedList, #videoList, #todayCard, #practiceList, #wordList');
+  if (host) {
+    const ids = [];
+    host.querySelectorAll('.card[data-id], [data-open]').forEach(n => {
+      const id = n.dataset.id || n.dataset.open;
+      if (id && CARD_BY_ID[id] && ids.indexOf(id) === -1) ids.push(id);
+    });
+    if (ids.length > 1) return ids;
+  }
+  return DATA.cards.map(c => c.id);
+}
+
+function stepCard(dir) {
+  if (sheetNav.length < 2) return;
+  const next = sheetIdx + dir;
+  if (next < 0 || next >= sheetNav.length) return;
+  openCard(sheetNav[next]);
+  sheet.scrollTop = 0;
+}
+
+function openCard(id, navIds) {
+  const c = CARD_BY_ID[id];
+  if (!c) return;
+  if (navIds && navIds.length) sheetNav = navIds;
+  if (sheetNav.indexOf(id) === -1) sheetNav = DATA.cards.map(x => x.id);
+  sheetIdx = sheetNav.indexOf(id);
+  sheet.innerHTML = `<div class="grip"></div>
+    <div class="meta"><span class="tag">${esc(c.tag)}</span><span class="vsrc">${esc(c.vshort)} · ${esc(c.date || '')}</span></div>
+    <div class="snav"><span class="snav-i">${sheetIdx + 1} / ${sheetNav.length}</span><span class="snav-h">좌우로 넘겨 다음 카드</span></div>
+    <h2>${esc(c.title)}</h2>
+    <p class="body" style="font-size:14.6px">${withHL(c)}</p>
+    ${c.quote ? `<blockquote class="quote">“${esc(c.quote)}”</blockquote>` : ''}
+    ${c.act ? `<div class="qbox"><b>오늘 해 볼 것</b>${esc(c.act)}</div>` : ''}
+    ${c.q ? `<div class="qbox"><b>스스로에게 던질 질문</b>${esc(c.q)}</div>` : ''}
+    <label class="lead" style="display:block; margin:14px 0 6px">내 메모</label>
+    <textarea id="memo" placeholder="이 카드에서 남기고 싶은 한 줄…">${esc(memoOf(c.id))}</textarea>
+    <div class="row" style="margin-top:14px">
+      <button class="pill ${isSaved(c.id) ? 'on' : ''}" data-save="${c.id}" id="sheetSave">${isSaved(c.id) ? '★ 저장됨' : '☆ 저장'}</button>
+      ${c.act ? `<button class="pill ${isDone(c.id) ? 'on' : ''}" data-done="${c.id}" id="sheetDone">${isDone(c.id) ? '해봤어요 ✓' : '해봤어요'}</button>` : ''}
+      
+    </div>
+    <p class="lead" style="margin-top:12px; font-size:11.5px">메모는 이 기기의 이 미니앱에 저장됩니다.</p>`;
+  sheetWrap.classList.add('on');
+  const ta = document.getElementById('memo');
+  ta.addEventListener('input', () => { if (ta.value.trim()) set('m:'+c.id, ta.value); else del('m:'+c.id); });
+  document.getElementById('sheetSave').addEventListener('click', () => { toggleSave(c.id); openCard(c.id); });
+  const sd = document.getElementById('sheetDone');
+  if (sd) sd.addEventListener('click', () => { toggleDone(c.id); openCard(c.id); });
+}
+function closeSheet(){ sheetWrap.classList.remove('on'); }
+
+(function bindSheetSwipe(){
+  let sx = 0, sy = 0, live = false;
+  sheet.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) { live = false; return; }
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY; live = true;
+  }, { passive: true });
+  sheet.addEventListener('touchend', e => {
+    if (!live) return;
+    live = false;
+    if (!e.changedTouches || !e.changedTouches.length) return;
+    const dx = e.changedTouches[0].clientX - sx;
+    const dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) stepCard(dx < 0 ? 1 : -1);
+  }, { passive: true });
+  document.addEventListener('keydown', e => {
+    if (!sheetWrap.classList.contains('on')) return;
+    if (e.target && e.target.tagName === 'TEXTAREA') return;
+    if (e.key === 'ArrowRight') stepCard(1);
+    if (e.key === 'ArrowLeft') stepCard(-1);
+  });
+})();
+document.getElementById('scrim').addEventListener('click', closeSheet);
+
+function toggleSave(id){
+  if (isSaved(id)) del('s:'+id); else set('s:'+id, '1');
+  refreshAll();
+}
+function toggleDone(id){
+  if (isDone(id)) del('d:'+id); else set('d:'+id, '1');
+  refreshAll();
+}
+function refreshAll(){
+  renderToday(todayIdx);
+  renderCards(document.getElementById('cardSearch').value);
+  if (document.getElementById('pane-saved').classList.contains('on')) renderSaved();
+}
+
+/* ---------- 이벤트 위임 ---------- */
+function wire(root){
+  root.querySelectorAll('.card').forEach(el => {
+    el.addEventListener('click', ev => {
+      if (ev.target.closest('button, a, textarea, input')) return;
+      openCard(el.dataset.id, navFrom(el));
+    });
+  });
+  root.querySelectorAll('[data-save]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); toggleSave(b.dataset.save); }));
+  root.querySelectorAll('[data-done]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); toggleDone(b.dataset.done); }));
+  root.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); openCard(b.dataset.open, navFrom(b)); }));
+}
+
+/* ---------- 시작 ---------- */
+renderToday(seedIdx());
+renderChips();
+renderCards('');
+renderVideos();
+(function bindVideoJump() {
+  const btn = document.getElementById('videoJumpBtn');
+  const input = document.getElementById('videoJump');
+  if (btn) btn.addEventListener('click', jumpVideoPage);
+  if (input) input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); jumpVideoPage(); } });
+})();
+renderWords('');
+renderSaved();
+
+})();
+</script>
+</body>
+</html>
