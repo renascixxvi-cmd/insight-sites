@@ -5,13 +5,16 @@
 
 ## 사이트
 
-| 경로 | 사이트 | 내용 |
-| --- | --- | --- |
-| `/` | 랜딩 | 세 사이트로 가는 입구 |
-| `/sound/` | 사운드 사운드 인사이트 | Sound Sound 다니엘의 영상·뉴스레터·도서 인사이트 카드와 단어장 |
-| `/nyc/` | 털게의 상담실 | 뉴욕털게(@newyorkcrab) 상담 카드·실천·핵심 단어 |
-| `/gaenyum/` | 개념쌓기 | 홍준성의 인문학·철학·정신분석 강의 카드·개념 사전·강의 타임라인 |
-| `/english/` | 영어 발음·단어 학습 | 단어·표현·문장 학습 카드, 발음 클리닉, Anki·PlayPhrase 링크 |
+랜딩: https://renascixxvi-cmd.github.io/insight-sites/  
+각 사이트는 Vercel 전용 주소로도 열립니다.
+
+| 경로 | Vercel 주소 | 사이트 | 내용 |
+| --- | --- | --- | --- |
+| `/` | (허브) | 랜딩 | 네 사이트로 가는 입구 |
+| `/sound/` | https://sound-daniel-insight.vercel.app/ | 사운드 사운드 인사이트 | Sound Sound 다니엘의 영상·뉴스레터·도서 인사이트 카드와 단어장 |
+| `/nyc/` | https://nyc-counsel-insight.vercel.app/ | 털게의 상담실 | 뉴욕털게(@newyorkcrab) 상담 카드·실천·핵심 단어 |
+| `/gaenyum/` | https://gaenyum-insight.vercel.app/ | 개념쌓기 | 홍준성의 인문학·철학·정신분석 강의 카드·개념 사전·강의 타임라인 |
+| `/english/` | https://english-clinic-insight.vercel.app/ | 영어 발음·단어 학습 | 단어·표현·문장 학습 카드, 발음 클리닉, Anki·PlayPhrase 링크 |
 
 ## 구조
 
