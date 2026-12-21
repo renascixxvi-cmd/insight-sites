@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>영어 발음·단어 학습</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page">
+  <header class="top">
+    <div>
+      <h1 id="hTitle">오늘의 영어</h1>
+      <div class="sub" id="hSub"></div>
+    </div>
+    <button class="iconbtn" id="btnSpeakTest" aria-label="발음 엔진 확인" hidden></button>
+  </header>
+  <main id="view"></main>
+</div>
+
+<nav class="tabs" aria-label="주요 메뉴">
+  <div class="in">
+    <button data-tab="today" class="on">
+      <svg viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg>오늘</button>
+    <button data-tab="study">
+      <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M3.5 12h17M12 5v14"/></svg>학습</button>
+    <button data-tab="browse">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>단어장</button>
+    <button data-tab="clinic">
+      <svg viewBox="0 0 24 24"><path d="M4 10v4a2 2 0 0 0 2 2h1v-8H6a2 2 0 0 0-2 2ZM17 8v8h1a2 2 0 0 0 2-2v-4a2 2 0 0 0-2-2h-1ZM8 8v8a4 4 0 0 0 8 0V8"/></svg>발음</button>
+    <button data-tab="more">
+      <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg>더보기</button>
+  </div>
+</nav>
+
+<div id="sheetWrap"></div>
+<div class="toast" id="toast"></div>
+
+<script src="data.js"></script>
+<script src="stats.js"></script>
+<script src="clinic.js"></script>
+<script src="channel.js"></script>
+<script src="audio_index.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

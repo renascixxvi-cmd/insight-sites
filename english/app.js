@@ -1,0 +1,941 @@
+/* 영어 발음·단어 학습 미니앱 v1
+   - 데이터: window.EN_DATA (노션 6개 영어 DB + 말하기 기록) / window.CLINIC (잉클 발음 클리닉) / window.CHANNEL_SURVEY (유튜브 전수조사 126편) / window.EN_STATS
+   - 저장: localStorage 키를 항목별로 분리 (en.srs.<id>, en.bm.<id>, en.prefs, en.activity)
+   - 수정 포인트: 데이터는 data.js / clinic.js / channel.js (재생성 스크립트 work/english-app/prep_data.py), 화면·로직은 이 파일과 style.css */
+(() => {
+  'use strict';
+  const ITEMS = window.EN_DATA || [];
+  const CL = window.CLINIC || { vowels: [], consonants: [], rVowels: [], extras: [], roadmap: [], principles: [], channel: {} };
+  const SV = window.CHANNEL_SURVEY || { videos: [], playlists: [], counts: {} };
+  const ST = window.EN_STATS || {};
+
+  const SRC_LABEL = {
+    word: '단어', phrase: '구문', sentence: '문장', integrated: '통합DB', bw: 'Blinkist 단어', bs: 'Blinkist 표현', speaking: '말하기 기록'
+  };
+  const SRC_ORDER = ['word', 'phrase', 'sentence', 'bw', 'bs', 'integrated', 'speaking'];
+
+  /* ---------- tiny helpers ---------- */
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const nf = (n) => Number(n || 0).toLocaleString('ko-KR');
+  const IC = {
+    star: (on) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 4.5l2.3 4.7 5.2.8-3.8 3.7.9 5.1L12 16.4l-4.6 2.4.9-5.1L4.5 10l5.2-.8z"/></svg>`,
+    spk: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>`,
+    more: `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg>`,
+    x: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`,
+    play: `<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>`,
+    search: `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>`
+  };
+  const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const DAY = 86400000;
+  const LS = {
+    get(k, def) { try { const v = localStorage.getItem(k); return v == null ? def : JSON.parse(v); } catch (e) { return def; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+    del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  };
+  let toastTimer = null;
+  function toast(msg) {
+    const el = $('#toast'); el.textContent = msg; el.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 1900);
+  }
+  function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function shuffle(arr, r) { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+  /* ---------- speech: 사전 발음 오디오(번들) → 없으면 Web Speech API ---------- */
+  const speechOK = ('speechSynthesis' in window) && ('SpeechSynthesisUtterance' in window);
+  let voices = [];
+  function loadVoices() { if (!speechOK) return; try { voices = window.speechSynthesis.getVoices() || []; } catch (e) { voices = []; } }
+  if (speechOK) { loadVoices(); try { window.speechSynthesis.addEventListener('voiceschanged', loadVoices); } catch (e) {} }
+  function normSpeechKey(t) { return String(t == null ? '' : t).replace(/\s*\[[^\]]*\]\s*/g, ' ').toLowerCase().replace(/\s+/g, ' ').trim(); }
+  function pickEnVoice() {
+    if (!voices.length) loadVoices();
+    const us = voices.filter(x => /^en[-_]US/i.test(x.lang || ''));
+    const pref = us.find(x => /Samantha|Google US English|Aria|Jenny|Guy|Zira|Alex|Aaron|Nicky|Karen|Ava|Allison|Tom/i.test(x.name || ''));
+    return pref || us.find(x => /natural|neural|enhanced|premium/i.test(x.name || '')) || us[0] || voices.find(x => /^en[-_]GB/i.test(x.lang || '')) || voices.find(x => /^en/i.test(x.lang || '')) || null;
+  }
+  function synthSpeak(text, rate) {
+    if (!speechOK) { toast('이 환경에서는 발음 듣기(speechSynthesis)를 지원하지 않아요'); return; }
+    try {
+      window.speechSynthesis.cancel();
+      const clean = String(text == null ? '' : text).replace(/\s*\[[^\]]*\]\s*/g, ' ').replace(/[’‘]/g, "'").trim();
+      if (!clean) return;
+      const u = new SpeechSynthesisUtterance(clean);
+      u.lang = 'en-US';
+      const words = clean.split(/\s+/).filter(Boolean).length;
+      u.rate = rate || (words >= 3 ? 0.9 : 0.95);
+      u.pitch = 1; u.volume = 1;
+      const v = pickEnVoice(); if (v) u.voice = v;
+      if (!voices.length) { try { window.speechSynthesis.addEventListener('voiceschanged', () => { loadVoices(); if (!u.voice) { const v2 = pickEnVoice(); if (v2) u.voice = v2; } }, { once: true }); } catch (e) {} }
+      window.speechSynthesis.speak(u);
+    } catch (e) { toast('발음 듣기를 시작하지 못했어요'); }
+  }
+  let curAudio = null;
+  const audChunksLoading = {};
+  function playLoadedAudio(key, ch, text) {
+    const map = (window.EN_AUD_CH || {})[ch] || {};
+    const uri = map[key];
+    if (!uri) return false;
+    try {
+      if (curAudio) { try { curAudio.pause(); curAudio.currentTime = 0; } catch (e) {} }
+      if (speechOK) { try { window.speechSynthesis.cancel(); } catch (e) {} }
+      const a = new Audio(uri);
+      curAudio = a;
+      const p = a.play();
+      if (p && p.catch) p.catch(() => synthSpeak(text));
+      return true;
+    } catch (e) { return false; }
+  }
+  function playDictAudio(text) {
+    const idx = window.EN_AUDIO || {};
+    const key = normSpeechKey(text);
+    if (!key || !(key in idx)) return false;
+    const ch = idx[key];
+    if ((window.EN_AUD_CH || {})[ch]) return playLoadedAudio(key, ch, text);
+    if (!audChunksLoading[ch]) {
+      audChunksLoading[ch] = new Promise((res) => {
+        try {
+          const s = document.createElement('script');
+          s.src = `aud_${ch}.js`; s.async = true;
+          s.onload = () => res(true);
+          s.onerror = () => res(false);
+          document.head.appendChild(s);
+        } catch (e) { res(false); }
+      });
+    }
+    audChunksLoading[ch].then((ok) => {
+      if (!(ok && playLoadedAudio(key, ch, text))) synthSpeak(text);
+    });
+    return true;
+  }
+  function speak(text, rate) {
+    if (rate && rate !== 0.95 && rate !== 0.9) { synthSpeak(text, rate); return; } // rate를 직접 지정한 호출은 합성음으로
+    if (playDictAudio(text)) return;
+    synthSpeak(text, rate);
+  }
+
+  /* ---------- bookmarks ---------- */
+  const bmKey = (id) => 'en.bm.' + id;
+  const isBm = (id) => LS.get(bmKey(id), 0) === 1;
+  function setBm(id, on) { if (on) LS.set(bmKey(id), 1); else LS.del(bmKey(id)); }
+  function bmCount() { let n = 0; for (let i = 0; i < ITEMS.length; i++) if (isBm(ITEMS[i].i)) n++; return n; }
+
+  /* ---------- SRS (Again / Hard / Good / Easy) ---------- */
+  const srsKey = (id) => 'en.srs.' + id;
+  function srsGet(id) { return LS.get(srsKey(id), null) || { ease: 2.5, ivl: 0, reps: 0, lapses: 0, due: 0, last: 0 }; }
+  function srsNext(s, g, now) {
+    now = now || Date.now();
+    const n = Object.assign({}, s);
+    if (g === 0) { n.lapses = (s.lapses || 0) + 1; n.reps = 0; n.ease = Math.max(1.3, +( (s.ease || 2.5) - 0.2).toFixed(2)); n.ivl = 0; n.due = now + 60 * 1000; }
+    else if (g === 1) { n.reps = (s.reps || 0) + 1; n.ease = Math.max(1.3, +((s.ease || 2.5) - 0.15).toFixed(2)); n.ivl = (s.ivl || 0) < 1 ? 1 : Math.max(1, Math.round(s.ivl * 1.2)); n.due = now + n.ivl * DAY; }
+    else if (g === 2) { n.reps = (s.reps || 0) + 1; n.ivl = (s.ivl || 0) === 0 ? 1 : Math.round((s.ivl || 1) * (s.ease || 2.5)); n.due = now + n.ivl * DAY; }
+    else { n.reps = (s.reps || 0) + 1; n.ease = Math.min(4, +((s.ease || 2.5) + 0.15).toFixed(2)); n.ivl = (s.ivl || 0) === 0 ? 4 : Math.round((s.ivl || 1) * (s.ease || 2.5) * 1.3); n.due = now + n.ivl * DAY; }
+    n.last = now;
+    return n;
+  }
+  function dueLabel(ms) {
+    const d = ms - Date.now();
+    if (d <= 0) return '지금';
+    const m = Math.round(d / 60000);
+    if (m < 60) return m + '분 뒤';
+    const h = Math.round(m / 60);
+    if (h < 24) return h + '시간 뒤';
+    return Math.round(h / 24) + '일 뒤';
+  }
+  function grade(id, g) {
+    const n = srsNext(srsGet(id), g);
+    LS.set(srsKey(id), n);
+    const act = LS.get('en.activity', { d: todayKey(), n: 0 });
+    if (act.d !== todayKey()) { act.d = todayKey(); act.n = 0; }
+    act.n++; LS.set('en.activity', act);
+    return n;
+  }
+  function resetSrs() { ITEMS.forEach(it => LS.del(srsKey(it.i))); LS.del('en.activity'); }
+  function srsCounts() {
+    const now = Date.now(); let due = 0, learned = 0, neu = 0;
+    const pool = deckPool();
+    pool.forEach(it => { const s = LS.get(srsKey(it.i), null); if (!s) neu++; else if (s.due <= now) due++; else learned++; });
+    return { due, learned, neu, total: pool.length };
+  }
+
+  /* ---------- prefs ---------- */
+  const prefs = Object.assign({ level: 3, topic: 'Spatial design', incFrag: false, deckSrc: 'all', autoSpeak: false }, LS.get('en.prefs', {}));
+  prefs.wordFront = Object.assign({ listen: true, ipa: false, meaning: false, example: false, nuance: false, related: false }, prefs.wordFront || {});
+  function savePrefs() { LS.set('en.prefs', prefs); }
+  function deckPool() {
+    return ITEMS.filter(it => {
+      if (!it.t || !it.m) return false;
+      if (it.s === 'speaking') return false;
+      if (!prefs.incFrag && (it.fl || []).includes('조각')) return false;
+      if (prefs.deckSrc !== 'all' && it.s !== prefs.deckSrc) return false;
+      return true;
+    });
+  }
+
+  /* ---------- Anki & PlayPhrase ---------- */
+  function ppQuery(t) {
+    let s = String(t || '')
+      .replace(/\s*\[[^\]]*\]\s*/g, ' ')
+      .replace(/[’‘`]/g, "'")
+      .replace(/[“”]/g, '"')
+      .replace(/[.,!?;:…。、"“”()\[\]]/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+    const w = s.split(' ').filter(Boolean);
+    if (w.length > 5) s = w.slice(0, 4).join(' ');
+    return s || String(t || '').trim();
+  }
+  const ppUrl = (t) => 'https://www.playphrase.me/#/search?q=' + encodeURIComponent(ppQuery(t)) + '&language=en';
+  function clozeify(it) {
+    const ex = it.e || '';
+    const term = it.t || '';
+    if (!ex || !term) return '';
+    const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(escRe(term), 'i');
+    if (re.test(ex)) return ex.replace(re, '_____');
+    // 구문의 핵심 단어(첫 단어)로 빈칸 시도
+    const w = term.split(/\s+/)[0];
+    if (w && w.length > 2) { const r2 = new RegExp(escRe(w), 'i'); if (r2.test(ex)) return ex.replace(r2, '_____'); }
+    return '';
+  }
+  function ankiFront(it) {
+    if (it.s === 'speaking') return it.m || it.t;
+    const cz = clozeify(it);
+    return `${it.m}${cz ? '\n' + cz : ''}`;
+  }
+  function ankiBack(it) {
+    if (it.s === 'speaking') return [it.e, it.r].filter(Boolean).join('\n');
+    return [it.t, it.p, it.m, it.e, it.k, it.n, it.r].filter(Boolean).join('\n');
+  }
+
+  /* ---------- overlay sheet ---------- */
+  function openSheet(inner) {
+    const wrap = $('#sheetWrap');
+    wrap.innerHTML = `<div class="overlay" id="ov"><div class="sheet" role="dialog" aria-modal="true"><div class="handle"></div>${inner}</div></div>`;
+    $('#ov').addEventListener('click', (e) => { if (e.target.id === 'ov') closeSheet(); });
+    document.body.style.overflow = 'hidden';
+  }
+  function closeSheet() { $('#sheetWrap').innerHTML = ''; document.body.style.overflow = ''; }
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
+
+  /* =========================================================
+     TAB: 오늘 (Gemini 영어코치 세션 보조)
+     ========================================================= */
+  const ROLEPLAYS = [
+    { lv: 1, topic: 'Work', sit: '일상', q: 'Tell me about your morning routine at work.', ko: '출근 후 아침 루틴을 세 문장으로 말해보세요.' },
+    { lv: 1, topic: 'Travel', sit: '일상', q: "You're at a café. Order a coffee and ask how much it is.", ko: '카페에서 커피를 주문하고 가격을 물어보세요.' },
+    { lv: 1, topic: 'Books', sit: '일상', q: 'What did you read recently? Tell me one thing about it.', ko: '최근에 읽은 글·책에서 한 가지를 말해보세요.' },
+    { lv: 1, topic: 'Money', sit: '일상', q: 'How much did lunch cost today? Was it worth it?', ko: '오늘 점심 가격과 가성비를 말해보세요.' },
+    { lv: 2, topic: 'Work', sit: '일상', q: 'Describe a typical day at work. Use "because" and "so".', ko: 'because와 so를 써서 평소 업무 하루를 설명해보세요.' },
+    { lv: 2, topic: 'Travel', sit: '일상', q: 'You missed your train. Explain what happened and what you did.', ko: '기차를 놓친 상황을 설명하고 어떻게 했는지 말해보세요.' },
+    { lv: 2, topic: 'Spatial design', sit: '일상', q: 'Describe the room you are in right now: size, light, and furniture.', ko: '지금 있는 방의 크기·빛·가구를 설명해보세요.' },
+    { lv: 3, topic: 'Spatial design', sit: '현장', q: 'Describe a café you like. Talk about its layout, light, and why it works.', ko: '좋아하는 카페의 배치와 빛, 그리고 왜 좋은지 말해보세요.' },
+    { lv: 3, topic: 'Work', sit: '클라이언트', q: "A client asks for an earlier deadline. Explain politely why it's difficult.", ko: '클라이언트의 촉박한 마감 요청을 정중히 조율해보세요.' },
+    { lv: 3, topic: 'Relationships', sit: '일상', q: 'What makes a good teammate? Give me an example.', ko: '좋은 팀원의 조건과 예시를 말해보세요.' },
+    { lv: 3, topic: 'Books', sit: '일상', q: 'Recommend a book to a friend and explain why they would like it.', ko: '친구에게 책 한 권을 추천하고 이유를 설명해보세요.' },
+    { lv: 3, topic: 'Money', sit: '일상', q: 'Do you prefer saving or spending? Compare the two.', ko: '저축과 소비를 비교하며 내 성향을 말해보세요.' },
+    { lv: 4, topic: 'Spatial design', sit: '면접', q: 'Why do you want to become a spatial designer?', ko: '공간 디자이너가 되고 싶은 이유를 3문장으로 말해보세요.', notion: true },
+    { lv: 4, topic: 'Spatial design', sit: '포트폴리오', q: 'Walk me through one portfolio project: problem, concept, trade-off.', ko: '포트폴리오 한 작품의 문제·컨셉·트레이드오프를 설명해보세요.' },
+    { lv: 4, topic: 'Work', sit: '현장', q: 'A project is behind schedule. Explain the trade-offs to your manager.', ko: '일정이 밀린 프로젝트의 선택지를 상사에게 설명해보세요.' },
+    { lv: 4, topic: 'Money', sit: '일상', q: 'Would you rather invest in index funds or a rental property? Why?', ko: '인덱스 펀드와 임대 부동산 중 선택과 이유를 말해보세요.' },
+    { lv: 4, topic: 'Travel', sit: '일상', q: 'Plan a two-day trip: compare two options and justify your pick.', ko: '1박 2일 여행 두 안을 비교하고 하나를 골라보세요.' },
+    { lv: 5, topic: 'Spatial design', sit: '클라이언트', q: 'Defend a controversial design decision to skeptical stakeholders.', ko: '논란이 되는 디자인 결정을 이해관계자에게 논리적으로 변호해보세요.' },
+    { lv: 5, topic: 'Spatial design', sit: '현장', q: 'How should cities redesign public space for an aging population?', ko: '고령 인구를 위한 도시 공공공간 재설계를 제안해보세요.' },
+    { lv: 5, topic: 'Work', sit: '일상', q: 'Argue for a four-day work week using a clear logical structure.', ko: '주 4일 근무제를 논리적 구조로 주장해보세요.' },
+    { lv: 5, topic: 'Relationships', sit: '일상', q: 'How do you give critical feedback without damaging trust?', ko: '신뢰를 잃지 않고 비판적 피드백을 주는 방법을 말해보세요.' },
+    { lv: 5, topic: 'Travel', sit: '일상', q: 'Overtourism: should popular cities limit visitors? Persuade me.', ko: '오버투어리즘 규제를 찬반 논리로 설득해보세요.' },
+    { lv: 5, topic: 'Money', sit: '일상', q: 'Is renting a mistake? Present both sides and reach a conclusion.', ko: '월세 사는 것을 양쪽 입장에서 분석하고 결론을 내려보세요.' },
+    { lv: 5, topic: 'Books', sit: '일상', q: 'Summarize the thesis of the last book you read and critique it.', ko: '최근 책의 핵심 주장을 요약하고 비평해보세요.' }
+  ];
+  const LEVEL_NAME = { 1: 'Level 1 Survival', 2: 'Level 2 Elementary', 3: 'Level 3 Intermediate', 4: 'Level 4 Upper-Intermediate', 5: 'Level 5 Advanced' };
+  const TOPICS = ['Spatial design', 'Work', 'Travel', 'Books', 'Money', 'Relationships'];
+  const PATTERNS = [
+    { t: '주어-동사 일치', bad: "It often don't come", good: "It often doesn't come", tip: '3인칭 단수 현재형 -s, 조동사 뒤 원형.' },
+    { t: '구동사·짝꿍', bad: 'Put off / Wear on my glasses', good: 'take off / put on my glasses', tip: '안경은 put on / take off. 벗는 건 take off.' },
+    { t: '관사·어순', bad: 'a english class · In few minutes · What have been up to', good: 'an English class · In a few minutes · What have you been up to?', tip: '관사 a/an과 의문문 어순을 통째로 외운다.' },
+    { t: '지나치게 경직된 규칙', bad: 'tell + that 불가 · Me, either', good: 'He told me that... (O) · Me neither', tip: '문법 규칙을 실제 원어민 쓰임으로 교정.' }
+  ];
+
+  function pickExpressions(seedStr, excludeSet) {
+    const r = rng(hashStr(seedStr));
+    const ex = excludeSet || new Set();
+    const ok = (it) => it.t && it.m && it.e && it.e.length >= 18 && it.t.length <= 40 && !(it.fl || []).includes('조각') && !ex.has(it.i);
+    const out = []; const used = new Set();
+    const addFrom = (arr, n) => {
+      for (const it of shuffle(arr.filter(x => ok(x) && !used.has(x.t.toLowerCase())), r)) {
+        if (n <= 0) break;
+        used.add(it.t.toLowerCase()); out.push(it.i); n--;
+      }
+    };
+    addFrom(ITEMS.filter(x => x.s === 'phrase'), 2);
+    addFrom(ITEMS.filter(x => x.s === 'sentence'), 1);
+    addFrom(ITEMS.filter(x => x.s === 'bs'), 1);
+    if (out.length < 4) addFrom(ITEMS.filter(x => ['word', 'bw', 'integrated'].includes(x.s)), 4 - out.length);
+    return out.slice(0, 4);
+  }
+  function todayPlan(force) {
+    const dk = todayKey();
+    let plan = LS.get('en.todayPlan', null);
+    if (force || !plan || plan.d !== dk) {
+      const picked = pickExpressions(dk);
+      const lv = prefs.level, topic = prefs.topic;
+      let rp = ROLEPLAYS.find(x => x.lv === lv && x.topic === topic);
+      if (!rp) rp = ROLEPLAYS.find(x => x.lv === lv) || ROLEPLAYS[0];
+      const notionSpeak = ITEMS.find(it => it.s === 'speaking' && (it.fl || []).includes('진행중'));
+      const rpIndex = ROLEPLAYS.indexOf(rp);
+      plan = { d: dk, picked, rpIndex, notionSpeak: notionSpeak ? notionSpeak.i : null };
+      LS.set('en.todayPlan', plan);
+    }
+    return plan;
+  }
+  function pickRoleplay(plan) { return ROLEPLAYS[plan.rpIndex] || ROLEPLAYS[0]; }
+  function buildBrief(plan) {
+    const rp = pickRoleplay(plan);
+    const ex = plan.picked.map(id => ITEMS.find(x => x.i === id)).filter(Boolean);
+    const lines = [];
+    lines.push(`[오늘의 영어 세션 브리핑 · ${plan.d}]`);
+    lines.push(`모드: 말하기(Speaking) · ${LEVEL_NAME[prefs.level]}`);
+    lines.push(`주제: ${prefs.topic} · 롤플레이: ${rp.sit} — ${rp.q}`);
+    lines.push('');
+    lines.push(`오늘의 핵심 표현 ${ex.length}개 (청킹)`);
+    ex.forEach((it, n) => {
+      lines.push(`${n + 1}. ${it.t}${it.p ? ' ' + it.p : ''} — ${it.m}`);
+      if (it.e) lines.push(`   예: ${it.e}${it.k ? ' (' + it.k + ')' : ''}`);
+      lines.push(`   PlayPhrase: ${ppUrl(it.t)}`);
+    });
+    lines.push('');
+    lines.push('오늘의 롤플레이');
+    lines.push(`- ${rp.q}`);
+    lines.push(`- (힌트) ${rp.ko}`);
+    const ns = plan.notionSpeak ? ITEMS.find(x => x.i === plan.notionSpeak) : null;
+    if (ns) lines.push(`- 노션 말하기 기록 '진행 중': ${ns.m} — ${ns.t}`);
+    lines.push('');
+    lines.push('집중 교정 실수 패턴');
+    PATTERNS.forEach(p => lines.push(`- ${p.t}: ${p.bad} → ${p.good}`));
+    lines.push('');
+    lines.push('대화 규칙');
+    lines.push('- 코치는 한 턴에 2~3문장만 말하고, 열린 질문이나 롤플레이 큐로 끝낸다.');
+    lines.push('- 대화 중 긴 교정 대신 답변 속에서 자연스럽게 고쳐 말해준다(Recast).');
+    lines.push('- 5~6턴(약 5분) 지나면 난이도를 1단계 올리거나 새 주제로 전환한다.');
+    lines.push('- 막히면 자연스러운 영어 표현 1개 + 짧은 한국어 힌트 1개를 주고 다시 말하게 한다.');
+    lines.push('');
+    lines.push('시작 멘트: "오늘 무엇을 하고 싶어? 말하기 · 읽기 · 쓰기 중 하나 골라 줘."');
+    lines.push('종료: "stop" 또는 "피드백" → 세션 요약 / 오늘 배운 표현 & 자연스러운 문장 / 고칠 문장 / Anki 앞·뒷면 / PlayPhrase 링크 / 총평 & 다음에 할 일 / Notion 3-track 저장(복붙용 표).');
+    return lines.join('\n');
+  }
+  function copyText(text, el) {
+    // 이 화면(앱 WebView)에서는 클립보드 API가 없을 수 있어, 보이는 글자를 선택해 복사한다.
+    if (el) {
+      try { const r = document.createRange(); r.selectNodeContents(el); const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); } catch (e) {}
+    }
+    let ok = false;
+    try {
+      if (!el) {
+        const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '0'; ta.style.left = '0'; ta.style.opacity = '0'; document.body.appendChild(ta);
+        ta.select(); ta.setSelectionRange(0, ta.value.length); ok = document.execCommand('copy'); ta.remove();
+      } else {
+        ok = document.execCommand('copy');
+      }
+    } catch (e) { ok = false; }
+    toast(ok ? '복사했어요. 제미나이 세션에 붙여넣어 보세요.' : '브리핑 글자를 선택했어요. 길게 눌러 복사해 주세요.');
+  }
+  function dailyPhoneme() {
+    const all = [].concat(CL.vowels || [], CL.consonants || []);
+    if (!all.length) return null;
+    return all[hashStr(todayKey() + 'phon') % all.length];
+  }
+
+  function renderToday() {
+    const plan = todayPlan();
+    const rp = pickRoleplay(plan);
+    const ex = plan.picked.map(id => ITEMS.find(x => x.i === id)).filter(Boolean);
+    const phon = dailyPhoneme();
+    const act = LS.get('en.activity', { d: todayKey(), n: 0 });
+    const cnt = srsCounts();
+    const brief = buildBrief(plan);
+    const d = new Date();
+    const dateLine = `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}. (${'일월화수목금토'[d.getDay()]})`;
+    $('#hTitle').textContent = '오늘의 영어 세션';
+    $('#hSub').textContent = `${dateLine} · 제미나이 Live 전 1분 준비`;
+    const v = $('#view');
+    v.innerHTML = `
+      <section class="card">
+        <div class="row between">
+          <div><h2>오늘의 세션 설정</h2><div class="small dim">난이도와 주제를 고르면 브리핑이 바로 바뀌어요</div></div>
+          <span class="badge blue">Lv.${prefs.level}</span>
+        </div>
+        <div class="chips mt12" id="lvChips">${[1, 2, 3, 4, 5].map(l => `<button class="chip soft ${prefs.level === l ? 'on' : ''}" data-lv="${l}">Level ${l}</button>`).join('')}</div>
+        <div class="chips mt8" id="tpChips">${TOPICS.map(t => `<button class="chip soft ${prefs.topic === t ? 'on' : ''}" data-tp="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+        <div class="small dim mt8">${esc(rp.sit)} 상황${rp.notion ? ' · 노션 말하기 기록의 <b>진행 중</b> 항목' : ''}</div>
+      </section>
+
+      <section class="card">
+        <div class="row between">
+          <h2>오늘의 추천 표현 <span class="dim small">청킹 ${ex.length}개</span></h2>
+          <button class="btn sm weak" id="rePick">다른 표현 뽑기</button>
+        </div>
+        <div id="exList" class="mt8"></div>
+      </section>
+
+      <section class="card">
+        <div class="row between">
+          <h2>오늘의 주제·롤플레이</h2>
+          <button class="btn sm weak" id="rpShuffle">다른 롤플레이</button>
+        </div>
+        <div class="role mt8">
+          <div class="row wrap"><span class="badge blue">${LEVEL_NAME[rp.lv]}</span><span class="badge">${esc(rp.topic)}</span><span class="badge green">${esc(rp.sit)}</span>${rp.notion ? '<span class="badge orange">Notion 진행 중</span>' : ''}</div>
+          <div style="font-size:18px;font-weight:800;margin-top:10px;line-height:1.4">${esc(rp.q)}</div>
+          <div class="small muted mt8">${esc(rp.ko)}</div>
+          <div class="row mt12"><button class="btn sm" id="rpSpeak">발음 듣기</button>${rp.notion ? '' : ''}</div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="row between">
+          <h2>오늘의 세션 브리핑</h2>
+          <button class="btn sm primary" id="copyBrief">원클릭 복사</button>
+        </div>
+        <div class="small dim">제미나이 Live를 열고 그대로 붙여넣으면 오늘의 표현·롤플레이·실수 패턴 체크가 한 번에 전달돼요.</div>
+        <pre class="brief mt12" id="briefBox">${esc(brief)}</pre>
+        <div class="row mt12"><button class="btn sm" id="copyBrief2">복사하기</button><button class="btn sm" id="shareBrief">공유 시트로 보내기</button></div>
+      </section>
+
+      <section class="card">
+        <h2>집중 교정 실수 패턴</h2>
+        <div class="small dim">대화·작문 중 반복되면 부드럽게 짚고 다시 말하게 해요</div>
+        <div class="mt8">
+          ${PATTERNS.map(p => `<div class="wave" style="background:var(--card2)"><b>${esc(p.t)}</b><div class="small mt8"><span style="color:var(--red)">${esc(p.bad)}</span> → <span style="color:var(--green)">${esc(p.good)}</span></div><div class="tiny dim mt8">${esc(p.tip)}</div></div>`).join('')}
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="row between">
+          <div><h2>오늘의 발음 미션</h2><div class="small dim">잉클 클리닉에서 오늘 하나만</div></div>
+          <button class="btn sm weak" id="goPhon">클리닉 열기</button>
+        </div>
+        ${phon ? `<div class="role mt12"><div class="row wrap"><span class="big" style="font-family:'JetBrains Mono',monospace">${esc(phon.sym)}</span><span class="badge">${phon.src && phon.src.length && CL.vowels.includes(phon) ? '모음' : '자음'}</span></div><div class="mt8" style="font-weight:700">${esc(phon.ko)}</div><div class="small muted mt8">${esc(phon.tip || '')}</div></div>` : ''}
+      </section>
+
+      <section class="card flat">
+        <div class="row between"><span class="small muted">오늘 복습 ${act.d === todayKey() ? act.n : 0}장</span><span class="small muted">복습 대기 ${cnt.due} · 새 카드 ${cnt.neu}</span></div>
+        <div class="progress mt8"><i style="width:${Math.min(100, Math.round((act.d === todayKey() ? act.n : 0) / 20 * 100))}%"></i></div>
+        <div class="row mt12"><button class="btn primary grow" id="goStudy">학습 시작하기</button></div>
+      </section>`;
+
+    // expressions
+    const exBox = $('#exList');
+    exBox.innerHTML = ex.map((it, n) => `
+      <div class="wave" style="background:var(--card2)">
+        <div class="row between" style="align-items:flex-start">
+          <div class="grow"><span class="badge blue">${n + 1}</span> <b style="font-size:17px">${esc(it.t)}</b> ${it.p ? `<span class="ipa">${esc(it.p)}</span>` : ''}</div>
+          <button class="iconbtn" data-speak="${esc(it.t)}" aria-label="발음 듣기">${IC.spk}</button>
+        </div>
+        <div class="small mt8">${esc(it.m)}</div>
+        ${it.e ? `<div class="small mt8" style="color:var(--tx2)">${esc(it.e)}${it.k ? `<br><span class="dim">${esc(it.k)}</span>` : ''}</div>` : ''}
+        <div class="row wrap mt8" style="gap:12px">
+          <a href="${esc(ppUrl(it.t))}" target="_blank" rel="noopener" class="small" style="font-weight:700">PlayPhrase에서 실제 쓰임 보기 ↗</a>
+          <span class="badge">${SRC_LABEL[it.s] || it.s}</span>
+        </div>
+      </div>`).join('') || '<div class="empty">표현을 불러오지 못했어요</div>';
+
+    // handlers
+    $$('#lvChips .chip').forEach(b => b.onclick = () => { prefs.level = +b.dataset.lv; savePrefs(); LS.del('en.todayPlan'); renderToday(); });
+    $$('#tpChips .chip').forEach(b => b.onclick = () => { prefs.topic = b.dataset.tp; savePrefs(); LS.del('en.todayPlan'); renderToday(); });
+    $('#rePick').onclick = () => {
+      const plan2 = todayPlan();
+      const cur = new Set(plan2.picked);
+      plan2.picked = pickExpressions(todayKey() + ':' + Date.now(), cur);
+      LS.set('en.todayPlan', plan2); renderToday();
+    };
+    $('#rpShuffle').onclick = () => {
+      const plan2 = todayPlan();
+      const same = ROLEPLAYS.map((x, i) => ({ x, i })).filter(o => o.x.lv === prefs.level);
+      const next = same[(same.findIndex(o => o.i === plan2.rpIndex) + 1) % same.length];
+      plan2.rpIndex = next.i; LS.set('en.todayPlan', plan2); renderToday();
+    };
+    $('#copyBrief').onclick = () => copyText(buildBrief(todayPlan()), $('#briefBox'));
+    $('#copyBrief2').onclick = () => copyText(buildBrief(todayPlan()), $('#briefBox'));
+    $('#shareBrief').onclick = async () => {
+      const text = buildBrief(todayPlan());
+      try { if (navigator.share) { await navigator.share({ title: '오늘의 영어 세션 브리핑', text }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+      copyText(text, $('#briefBox'));
+    };
+    $('#rpSpeak').onclick = () => speak(rp.q);
+    $('#goPhon').onclick = () => switchTab('clinic');
+    $('#goStudy').onclick = () => switchTab('study');
+    $$('#exList [data-speak]').forEach(b => b.onclick = (e) => { e.stopPropagation(); speak(b.dataset.speak); });
+  }
+
+  /* =========================================================
+     TAB: 학습 (플래시카드 SRS · 빈칸 · 떠올리기)
+     ========================================================= */
+  const studyState = { mode: 'word', queue: [], idx: 0, flipped: false, scored: 0, answered: null };
+  let quizOptions = null;
+
+  function buildQueue() {
+    const now = Date.now();
+    let pool = deckPool();
+    if (studyState.mode === 'word' && prefs.deckSrc === 'all') {
+      const wp = pool.filter(it => it.s === 'word' || it.s === 'phrase' || it.s === 'bw' || it.s === 'bs');
+      if (wp.length) pool = wp;
+    }
+    const due = [], neu = [];
+    pool.forEach(it => { const s = LS.get(srsKey(it.i), null); if (!s) neu.push(it); else if (s.due <= now) due.push(it); });
+    due.sort((a, b) => (LS.get(srsKey(a.i)).due) - (LS.get(srsKey(b.i)).due));
+    const r = rng(Date.now() % 1e7);
+    const q = due.slice(0, 40).concat(shuffle(neu, r).slice(0, 20));
+    studyState.queue = q; studyState.idx = 0; studyState.flipped = false; studyState.scored = 0; quizOptions = null; studyState.answered = null;
+  }
+
+  function renderStudy() {
+    $('#hTitle').textContent = '학습';
+    const cnt = srsCounts();
+    $('#hSub').textContent = `복습 대기 ${cnt.due} · 새 카드 ${cnt.neu} · 배운 카드 ${cnt.learned}`;
+    if (!studyState.queue.length || studyState.idx >= studyState.queue.length) {
+      if (!studyState.queue.length) buildQueue();
+    }
+    const v = $('#view');
+    const it = studyState.queue[studyState.idx];
+    const modeChips = [['word', '단어 카드'], ['card', '카드'], ['cloze', '빈칸 채우기'], ['recall', '뜻 보고 떠올리기']].map(([k, l]) => `<button class="chip soft ${studyState.mode === k ? 'on' : ''}" data-mode="${k}">${l}</button>`).join('');
+    const wf = prefs.wordFront || {};
+    const wfChips = studyState.mode === 'word' ? `<div class="chips mt8"><span class="tiny dim wflbl">앞면에 표시</span>${[['listen', '발음 듣기'], ['ipa', '발음기호'], ['meaning', '뜻'], ['example', '예문'], ['nuance', '뉘앙스'], ['related', '관련 표현']].map(([k, l]) => `<button class="chip soft ${wf[k] ? 'on' : ''}" data-wf="${k}" aria-pressed="${wf[k] ? 'true' : 'false'}">${l}</button>`).join('')}</div>` : '';
+    const srcChips = `<button class="chip ${prefs.deckSrc === 'all' ? 'on' : ''}" data-src="all">전체</button>` + SRC_ORDER.filter(s => s !== 'speaking' && s !== 'integrated').map(s => `<button class="chip ${prefs.deckSrc === s ? 'on' : ''}" data-src="${s}">${SRC_LABEL[s]}</button>`).join('');
+    const fragChip = `<button class="chip ${prefs.incFrag ? 'on' : ''}" data-frag="1">원문 조각 포함</button>`;
+    v.innerHTML = `
+      <div class="chips">${modeChips}</div>
+      ${wfChips}
+      <div class="chips mt8">${srcChips}${fragChip}</div>
+      <div class="row between mt12 mb8">
+        <span class="small muted">${studyState.queue.length ? `${Math.min(studyState.idx + 1, studyState.queue.length)} / ${studyState.queue.length}` : ''}</span>
+        <span class="small dim">오늘 ${LS.get('en.activity', {}).n || 0}장 · 저장 ${bmCount()}개</span>
+      </div>
+      <div class="progress"><i style="width:${studyState.queue.length ? Math.round(studyState.idx / studyState.queue.length * 100) : 0}%"></i></div>
+      ${it ? `<div id="studyCard"></div>` : `<div class="card"><div class="empty">지금 복습할 카드가 없어요.<br><span class="small">새 카드를 더 불러오거나 다른 출처를 골라 보세요.</span></div><button class="btn primary" id="moreCards">새 카드 20장 더 보기</button></div>`}`;
+    $$('[data-mode]').forEach(b => b.onclick = () => { const prev = studyState.mode; studyState.mode = b.dataset.mode; studyState.flipped = false; studyState.answered = null; quizOptions = null; if ((prev === 'word') !== (studyState.mode === 'word')) { studyState.queue = []; buildQueue(); } renderStudy(); });
+    $$('[data-wf]').forEach(b => b.onclick = () => { prefs.wordFront[b.dataset.wf] = !prefs.wordFront[b.dataset.wf]; savePrefs(); renderStudy(); });
+    $$('[data-src]').forEach(b => b.onclick = () => { prefs.deckSrc = b.dataset.src; savePrefs(); studyState.queue = []; buildQueue(); renderStudy(); });
+    $$('[data-frag]').forEach(b => b.onclick = () => { prefs.incFrag = !prefs.incFrag; savePrefs(); studyState.queue = []; buildQueue(); renderStudy(); });
+    const mc = $('#moreCards'); if (mc) mc.onclick = () => { buildQueue(); renderStudy(); };
+    if (it) renderStudyCard(it);
+  }
+
+  function gradeButtonsHTML(it) {
+    const s = srsGet(it.i);
+    const p = (g) => { const n = srsNext(s, g); return dueLabel(n.due); };
+    return `<div class="grades">
+      <button class="g-again" data-g="0">다시<span class="lbl">${p(0)}</span></button>
+      <button class="g-hard" data-g="1">어려움<span class="lbl">${p(1)}</span></button>
+      <button class="g-good" data-g="2">알맞음<span class="lbl">${p(2)}</span></button>
+      <button class="g-easy" data-g="3">쉬움<span class="lbl">${p(3)}</span></button>
+    </div>`;
+  }
+  function bindGrades(it) {
+    $$('#studyCard [data-g]').forEach(b => b.onclick = (e) => {
+      e.stopPropagation();
+      grade(it.i, +b.dataset.g);
+      studyState.idx++; studyState.flipped = false; studyState.answered = null; quizOptions = null;
+      if (studyState.idx >= studyState.queue.length) { studyState.queue = []; }
+      renderStudy();
+    });
+  }
+  function detailHTML(it, compact) {
+    const bm = isBm(it.i);
+    const s = srsGet(it.i);
+    return `
+      <div class="row wrap" style="gap:6px"><span class="badge blue">${SRC_LABEL[it.s] || it.s}</span>${it.b ? `<span class="badge">${esc(it.b)}${it.pg ? ' · ' + esc(it.pg) : ''}</span>` : ''}${(it.fl || []).includes('조각') ? '<span class="badge orange">원문 조각</span>' : ''}${(it.fl || []).includes('표기교정') ? '<span class="badge green">표기 교정</span>' : ''}${it.g ? `<span class="badge">${esc(it.g)}</span>` : ''}</div>
+      <div class="row between mt8">
+        <div class="grow"><div class="term" style="font-size:24px">${esc(it.t)}</div>${it.p ? `<div class="ipa mt8" style="display:inline-block">${esc(it.p)}</div>` : ''}${it.o ? ` <span class="badge mt8">${esc(it.o)}</span>` : ''}</div>
+        <button class="iconbtn" data-speak="${esc(it.t)}" aria-label="발음 듣기">${IC.spk}</button>
+      </div>
+      <div class="mt12" style="font-weight:700;font-size:17px">${esc(it.m)}</div>
+      ${it.h ? `<div class="small muted mt8">💡 ${esc(it.h)}</div>` : ''}
+      ${it.e ? `<div class="wave" style="background:var(--card2)"><div class="row between"><b class="small">예문</b><button class="btn sm" data-speak="${esc(it.e)}">듣기</button></div><div class="mt8">${esc(it.e)}</div>${it.k ? `<div class="small muted mt8">${esc(it.k)}</div>` : ''}</div>` : ''}
+      ${it.n ? `<div class="small mt12"><b class="dim">원어민 뉘앙스</b><br>${esc(it.n)}</div>` : ''}
+      ${it.r ? `<div class="small mt8"><b class="dim">${it.s === 'sentence' ? '핵심 표현' : '관련 표현'}</b><br>${esc(it.r)}</div>` : ''}
+      ${it.x && it.s === 'bw' ? `<div class="tiny dim mt8">원본 하이라이트: ${esc(it.x)}</div>` : it.x ? `<div class="small mt8"><b class="dim">${it.s === 'phrase' ? '구문 구조' : it.s === 'sentence' ? '문장 구조·문법' : '핵심 표현'}</b><br>${esc(it.x)}</div>` : ''}
+      <div class="row wrap mt12" style="gap:10px;align-items:center">
+        <a href="${esc(ppUrl(it.t))}" target="_blank" rel="noopener" class="small" style="font-weight:700">PlayPhrase에서 실제 쓰임 보기 ↗</a>
+        <button class="btn sm weak" id="sheetPpCopy" style="padding:4px 9px;font-size:12px">링크 복사</button>
+      </div>
+      ${compact ? '' : `<div class="hr"></div>
+      <div class="small"><b class="dim">Anki 앞면</b><div class="mt8" style="white-space:pre-wrap">${esc(ankiFront(it))}</div></div>
+      <div class="small mt12"><b class="dim">Anki 뒷면</b><div class="mt8" style="white-space:pre-wrap">${esc(ankiBack(it))}</div></div>
+      <div class="small dim mt8">복습 상태: ${s.reps ? `복습 ${s.reps}회 · 간격 ${s.ivl}일 · 다음 ${dueLabel(s.due)}` : '새 카드'}</div>`}
+      <div class="row mt12" style="gap:8px">
+        <button class="btn sm ${bm ? 'weak' : ''} grow" id="sheetBm"><span class="ic">${IC.star(bm)}</span> ${bm ? '저장됨' : '저장하기'}</button>
+        <button class="btn sm grow" id="sheetAnkiCopy">Anki 앞·뒷면 복사</button>
+      </div>`;
+  }
+  function bindDetail(it) {
+    const root = $('#sheetWrap');
+    $$('[data-speak]', root).forEach(b => b.onclick = (e) => { e.stopPropagation(); speak(b.dataset.speak); });
+    const bmB = $('#sheetBm'); if (bmB) bmB.onclick = () => { setBm(it.i, !isBm(it.i)); openItemSheet(it); toast(isBm(it.i) ? '저장했어요' : '저장을 풀었어요'); };
+    const ac = $('#sheetAnkiCopy'); if (ac) ac.onclick = () => copyText(`앞면:\n${ankiFront(it)}\n\n뒷면:\n${ankiBack(it)}`, null);
+    const pp = $('#sheetPpCopy'); if (pp) pp.onclick = () => copyText(ppUrl(it.t), null);
+  }
+  function openItemSheet(it) {
+    openSheet(`<button class="iconbtn close" id="sheetClose" aria-label="닫기">${IC.x}</button><div id="sheetBody">${detailHTML(it)}</div>`);
+    $('#sheetClose').onclick = closeSheet; bindDetail(it);
+  }
+
+  function renderStudyCard(it) {
+    const box = $('#studyCard');
+    const s = srsGet(it.i);
+    const bm = isBm(it.i);
+    const head = `<div class="row between mb8"><div class="row wrap" style="gap:6px"><span class="badge blue">${SRC_LABEL[it.s]}</span>${(it.fl || []).includes('조각') ? '<span class="badge orange">원문 조각</span>' : ''}${s.reps ? `<span class="badge green">${dueLabel(s.last)} → ${dueLabel(s.due)}</span>` : '<span class="badge">새 카드</span>'}</div><div class="row"><button class="iconbtn ${bm ? 'on' : ''}" id="cardBm" aria-label="저장">${IC.star(bm)}</button><button class="iconbtn" id="cardInfo" aria-label="상세">${IC.more}</button></div></div>`;
+
+    if (studyState.mode === 'word') {
+      const wf = prefs.wordFront || {};
+      if (!studyState.flipped) {
+        box.innerHTML = `${head}
+          <div class="fc wordfc" id="fcCard">
+            <div class="front-tag">단어 카드 · 탭하면 뜻이 펼쳐져요</div>
+            <div class="row between" style="align-items:flex-start;gap:10px">
+              <div class="grow"><div class="term" style="font-size:32px">${esc(it.t)}</div>
+                ${wf.ipa && it.p ? `<div class="ipa mt8" style="display:inline-block">${esc(it.p)}</div>` : ''}
+              </div>
+              ${wf.listen ? `<button class="iconbtn" data-speak="${esc(it.t)}" aria-label="발음 듣기">${IC.spk}</button>` : ''}
+            </div>
+            ${wf.meaning ? `<div class="mt12" style="font-weight:800;font-size:18px">${esc(it.m)}</div>` : ''}
+            ${wf.example && it.e ? `<div class="cloze" style="font-size:15px">${esc(it.e)}</div>${it.k ? `<div class="small dim mt8">${esc(it.k)}</div>` : ''}` : ''}
+            ${wf.nuance ? (it.h ? `<div class="small muted mt12">💡 ${esc(it.h)}</div>` : '') + (it.n ? `<div class="small muted mt12">${esc(it.n)}</div>` : '') : ''}
+            ${wf.related && (it.r || it.x) ? `<div class="small muted mt12">${esc(it.r || it.x)}</div>` : ''}
+            <div class="tap">카드를 탭하면 뒤집혀요</div>
+          </div>
+          <div class="row mt12" style="gap:8px"><button class="btn grow" id="btnFlip">뒤집기</button></div>`;
+        const card = $('#fcCard'); if (card) card.onclick = () => { studyState.flipped = true; if (prefs.autoSpeak) speak(it.t); renderStudyCard(it); };
+        const bf = $('#btnFlip'); if (bf) bf.onclick = () => { studyState.flipped = true; renderStudyCard(it); };
+      } else {
+        box.innerHTML = `${head}
+          <div class="fc" id="fcCard">
+            <div class="front-tag">뜻과 예문</div>
+            <div class="row between" style="align-items:flex-start;gap:10px">
+              <div class="grow"><div class="term" style="font-size:28px">${esc(it.t)}</div>${it.p ? `<div class="ipa mt8" style="display:inline-block">${esc(it.p)}</div>` : ''}${it.o ? ` <span class="badge mt8">${esc(it.o)}</span>` : ''}</div>
+              <button class="iconbtn" data-speak="${esc(it.t)}" aria-label="발음 듣기">${IC.spk}</button>
+            </div>
+            <div class="mt12" style="font-weight:700;font-size:17px">${esc(it.m)}</div>
+            ${it.h ? `<div class="small muted mt8">💡 ${esc(it.h)}</div>` : ''}
+            ${it.e ? `<div class="wave" style="background:var(--card2)"><div class="row between"><b class="small">예문</b><button class="btn sm" data-speak="${esc(it.e)}">듣기</button></div><div class="mt8">${esc(it.e)}</div>${it.k ? `<div class="small muted mt8">${esc(it.k)}</div>` : ''}</div>` : ''}
+            ${it.n ? `<div class="small mt12"><b class="dim">원어민 뉘앙스</b><br>${esc(it.n)}</div>` : ''}
+            ${it.r ? `<div class="small mt8"><b class="dim">${it.s === 'sentence' ? '핵심 표현' : '관련 표현'}</b><br>${esc(it.r)}</div>` : ''}
+            ${it.x ? `<div class="small mt8"><b class="dim">${it.s === 'bw' ? '원본 하이라이트' : it.s === 'phrase' ? '구문 구조' : it.s === 'sentence' ? '문장 구조·문법' : '핵심 표현'}</b><br>${esc(it.x)}</div>` : ''}
+            <div class="row wrap mt12" style="gap:10px"><a href="${esc(ppUrl(it.t))}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="small" style="font-weight:700">PlayPhrase ↗</a></div>
+          </div>
+          ${gradeButtonsHTML(it)}`;
+        const card = $('#fcCard'); if (card) card.onclick = () => { studyState.flipped = false; renderStudyCard(it); };
+        bindGrades(it);
+      }
+    } else if (studyState.mode === 'card') {
+      if (!studyState.flipped) {
+        const cz = clozeify(it);
+        box.innerHTML = `${head}
+          <div class="fc" id="fcCard">
+            <div class="front-tag">뜻을 보고 영어 표현 떠올리기</div>
+            <div class="meaning">${esc(it.m)}</div>
+            ${cz ? `<div class="cloze">${esc(cz).replace('_____', '<span class="blank">_____</span>')}</div>` : (it.h ? `<div class="small muted mt12">💡 ${esc(it.h)}</div>` : '')}
+            <div class="tap">카드를 탭하면 뒤집혀요</div>
+          </div>
+          <div class="row mt12" style="gap:8px"><button class="btn grow" id="btnFlip">뒤집기</button><button class="btn sm" id="btnHint">힌트</button></div>`;
+      } else {
+        box.innerHTML = `${head}
+          <div class="fc" id="fcCard">
+            <div class="front-tag">정답</div>
+            <div class="row between" style="align-items:flex-start"><div class="grow"><div class="term">${esc(it.t)}</div>${it.p ? `<div class="ipa mt8" style="display:inline-block">${esc(it.p)}</div>` : ''}</div><button class="iconbtn" id="btnSpeakTerm" aria-label="발음 듣기">${IC.spk}</button></div>
+            <div class="mt12" style="font-weight:700">${esc(it.m)}</div>
+            ${it.e ? `<div class="cloze" style="font-size:15px">${esc(it.e)}</div>${it.k ? `<div class="small dim mt8">${esc(it.k)}</div>` : ''}` : ''}
+            ${it.n ? `<div class="small muted mt12">${esc(it.n)}</div>` : ''}
+            <div class="row wrap mt12" style="gap:10px"><a href="${esc(ppUrl(it.t))}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="small" style="font-weight:700">PlayPhrase ↗</a></div>
+          </div>
+          ${gradeButtonsHTML(it)}`;
+      }
+      const card = $('#fcCard'); if (card) card.onclick = () => { studyState.flipped = !studyState.flipped; if (studyState.flipped && prefs.autoSpeak) speak(it.t); renderStudyCard(it); };
+      const bf = $('#btnFlip'); if (bf) bf.onclick = () => { studyState.flipped = true; renderStudyCard(it); };
+      const bh = $('#btnHint'); if (bh) bh.onclick = () => { if (it.h) toast('힌트: ' + it.h); else if (it.e) toast(clozeify(it) || it.e); else toast('힌트가 없어요'); };
+      const bs = $('#btnSpeakTerm'); if (bs) bs.onclick = (e) => { e.stopPropagation(); speak(it.t); };
+      bindGrades(it);
+    } else if (studyState.mode === 'cloze') {
+      // 빈칸 채우기: 예문에 term이 있으면 4지선다, 아니면 뜻→표현 선택
+      const cz = clozeify(it);
+      if (!quizOptions) {
+        const pool = ITEMS.filter(x => x.s === it.s && x.t !== it.t && x.t.length < 30);
+        const r = rng(hashStr(it.i + todayKey()));
+        const wrong = shuffle(pool, r).slice(0, 3).map(x => x.t);
+        quizOptions = shuffle([it.t].concat(wrong), r);
+      }
+      const done = studyState.answered;
+      box.innerHTML = `${head}
+        <div class="fc" style="cursor:default">
+          <div class="front-tag">${cz ? '빈칸에 들어갈 표현 고르기' : '뜻에 맞는 영어 표현 고르기'}</div>
+          <div class="cloze" style="font-size:18px">${cz ? esc(cz).replace('_____', '<span class="blank">_____</span>') : esc(it.m)}</div>
+          ${cz ? `<div class="small muted mt8">${esc(it.m)}</div>` : ''}
+          <div class="mt12" style="display:flex;flex-direction:column;gap:8px">
+            ${quizOptions.map((o, n) => { const cls = done == null ? '' : (o === it.t ? 'background:var(--green-weak);color:var(--green)' : (o === done ? 'background:var(--red-weak);color:var(--red)' : '')); return `<button class="btn" style="${cls};justify-content:flex-start" data-opt="${esc(o)}">${n + 1}. ${esc(o)}</button>`; }).join('')}
+          </div>
+        </div>
+        ${done != null ? `<div class="card flat mt12"><div style="font-weight:800">${done === it.t ? '정답이에요!' : '아쉬워요. 정답은 ' + esc(it.t)}</div><div class="small mt8">${esc(it.m)}</div>${it.e ? `<div class="small muted mt8">${esc(it.e)}</div>` : ''}</div>${gradeButtonsHTML(it)}` : ''}`;
+      if (done == null) $$('[data-opt]').forEach(b => b.onclick = () => { studyState.answered = b.dataset.opt; renderStudyCard(it); });
+      else bindGrades(it);
+    } else {
+      // 뜻 보고 떠올리기 (입력)
+      box.innerHTML = `${head}
+        <div class="fc" style="cursor:default">
+          <div class="front-tag">뜻을 보고 영어로 말하거나 써 보세요</div>
+          <div class="meaning">${esc(it.m)}</div>
+          ${it.h ? `<div class="small muted mt8">💡 ${esc(it.h)}</div>` : ''}
+          <div class="mt12"><input class="input" id="recallInput" placeholder="영어 표현 입력" autocomplete="off" autocapitalize="off"></div>
+          <button class="btn primary mt12" id="recallCheck">확인</button>
+          <div id="recallResult" class="mt12"></div>
+        </div>`;
+      const check = () => {
+        const inp = ($('#recallInput').value || '').trim();
+        if (!inp) { toast('표현을 입력하거나 입으로 말해 보세요'); return; }
+        const norm = (x) => x.toLowerCase().replace(/[^a-z0-9\s]/g, '').replace(/\s+/g, ' ').trim();
+        const ok = norm(inp) === norm(it.t) || norm(it.t).includes(norm(inp)) && norm(inp).length >= Math.max(3, norm(it.t).length * 0.6);
+        $('#recallResult').innerHTML = `<div class="card flat"><div style="font-weight:800;color:${ok ? 'var(--green)' : 'var(--red)'}">${ok ? '잘했어요!' : '정답: ' + esc(it.t)}</div><div class="row mt8" style="align-items:center"><b style="font-size:20px">${esc(it.t)}</b>${it.p ? `<span class="ipa">${esc(it.p)}</span>` : ''}<button class="iconbtn" id="recallSpeak" aria-label="듣기">${IC.spk}</button></div><div class="small mt8">${esc(it.m)}</div>${it.e ? `<div class="small muted mt8">${esc(it.e)}</div>` : ''}</div>`;
+        $('#recallSpeak').onclick = () => speak(it.t);
+        $('#recallCheck').hidden = true;
+        $('#recallInput').disabled = true;
+        const g = document.createElement('div'); g.innerHTML = gradeButtonsHTML(it); $('#recallResult').appendChild(g); bindGrades(it);
+      };
+      $('#recallCheck').onclick = check;
+      $('#recallInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') check(); });
+    }
+    $$('#studyCard [data-speak]').forEach(b => b.onclick = (e) => { e.stopPropagation(); speak(b.dataset.speak); });
+    const cb = $('#cardBm'); if (cb) cb.onclick = (e) => { e.stopPropagation(); setBm(it.i, !isBm(it.i)); renderStudyCard(it); };
+    const ci = $('#cardInfo'); if (ci) ci.onclick = (e) => { e.stopPropagation(); openItemSheet(it); };
+  }
+
+  /* =========================================================
+     TAB: 단어장 (검색·필터·저장)
+     ========================================================= */
+  const browseState = { q: '', src: 'all', bmOnly: false, limit: 60 };
+  function renderBrowse() {
+    $('#hTitle').textContent = '단어장';
+    $('#hSub').textContent = `노션 영어 DB ${nf(ITEMS.filter(x => x.s !== 'speaking').length)}개 · 저장 ${bmCount()}개`;
+    const q = browseState.q.trim().toLowerCase();
+    let list = ITEMS.filter(it => {
+      if (it.s === 'speaking') return false;
+      if (browseState.src !== 'all' && it.s !== browseState.src) return false;
+      if (browseState.bmOnly && !isBm(it.i)) return false;
+      if (!q) return true;
+      return (it.t + ' ' + it.m + ' ' + (it.e || '') + ' ' + (it.k || '') + ' ' + (it.n || '') + ' ' + (it.b || '')).toLowerCase().includes(q);
+    });
+    const total = list.length;
+    const shown = list.slice(0, browseState.limit);
+    $('#view').innerHTML = `
+      <div class="search"><span class="dim">${IC.search}</span><input id="bq" placeholder="단어·뜻·예문·책 검색" value="${esc(browseState.q)}"><button class="btn sm" id="bqClear" ${browseState.q ? '' : 'hidden'}>지우기</button></div>
+      <div class="chips"><button class="chip ${browseState.src === 'all' ? 'on' : ''}" data-bsrc="all">전체</button>${SRC_ORDER.filter(s => s !== 'speaking').map(s => `<button class="chip ${browseState.src === s ? 'on' : ''}" data-bsrc="${s}">${SRC_LABEL[s]}</button>`).join('')}<button class="chip soft ${browseState.bmOnly ? 'on' : ''}" id="bmOnly"><span class="ic">${IC.star(true)}</span> 저장만</button></div>
+      <div class="row between mt12 mb8"><span class="small muted">${nf(total)}개${total > shown.length ? ` 중 ${nf(shown.length)}개 표시` : ''}</span><span class="small dim">탭하면 상세·Anki·PlayPhrase</span></div>
+      <div class="card" style="padding:4px 16px"><div class="list" id="blist">
+        ${shown.map(it => `<div class="item" data-id="${it.i}" role="button" tabindex="0">
+          <div class="grow"><div class="t">${esc(it.t)} ${it.p ? `<span class="ipa">${esc(it.p)}</span>` : ''} ${(it.fl || []).includes('조각') ? '<span class="badge orange">조각</span>' : ''} ${(it.fl || []).includes('표기교정') ? '<span class="badge green">교정</span>' : ''}</div>
+          <div class="m">${esc(it.m)}</div><div class="tiny dim mt8">${SRC_LABEL[it.s]}${it.b ? ' · ' + esc(it.b) : ''}</div></div>
+          <button class="iconbtn ${isBm(it.i) ? 'on' : ''}" data-bmid="${it.i}" aria-label="저장">${IC.star(isBm(it.i))}</button>
+        </div>`).join('') || '<div class="empty">검색 결과가 없어요</div>'}
+      </div></div>
+      ${total > shown.length ? `<button class="btn primary" id="bMore">더 보기 (${nf(total - shown.length)}개 남음)</button>` : ''}`;
+    const inp = $('#bq');
+    let timer = null;
+    inp.oninput = () => { clearTimeout(timer); timer = setTimeout(() => { browseState.q = inp.value; browseState.limit = 60; renderBrowse(); const el = $('#bq'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 180); };
+    $('#bqClear').onclick = () => { browseState.q = ''; renderBrowse(); };
+    $$('[data-bsrc]').forEach(b => b.onclick = () => { browseState.src = b.dataset.bsrc; browseState.limit = 60; renderBrowse(); });
+    $('#bmOnly').onclick = () => { browseState.bmOnly = !browseState.bmOnly; browseState.limit = 60; renderBrowse(); };
+    const bmBtn = $('#bMore'); if (bmBtn) bmBtn.onclick = () => { browseState.limit += 60; renderBrowse(); };
+    $$('#blist [data-bmid]').forEach(b => b.onclick = (e) => { e.stopPropagation(); const id = b.dataset.bmid; setBm(id, !isBm(id)); renderBrowse(); toast(isBm(id) ? '저장했어요' : '저장을 풀었어요'); });
+    $$('#blist .item').forEach(r => r.onclick = () => { const it = ITEMS.find(x => x.i === r.dataset.id); if (it) openItemSheet(it); });
+  }
+
+  /* =========================================================
+     TAB: 발음 (잉클 클리닉)
+     ========================================================= */
+  const clinicState = { sub: 'vowels', vidCat: 'all' };
+  function ytUrl(v, ts) { return `https://www.youtube.com/watch?v=${v}${ts ? '&t=' + ts + 's' : ''}`; }
+  function phonemeCard(p, kind) {
+    return `<div class="card" data-ph="${p.id}" role="button" tabindex="0" style="cursor:pointer">
+      <div class="row between" style="align-items:flex-start">
+        <div class="grow"><div class="row wrap" style="gap:8px;align-items:baseline"><span style="font-size:26px;font-weight:800;font-family:'JetBrains Mono',monospace">${esc(p.sym)}</span><span class="small dim">${esc(p.alias || '')}</span></div>
+        <div style="font-weight:800;margin-top:2px">${esc(p.ko)}</div>
+        <div class="tiny dim">${esc(p.grp || '')}</div></div>
+        <span class="badge ${kind === 'v' ? 'blue' : 'green'}">${kind === 'v' ? '모음' : '자음'}</span>
+      </div>
+      ${p.img ? `<div class="phfig mt8"><img src="${esc(p.img.src)}" alt="${esc(p.sym)} 입·혀 위치 ${p.img.k === 'cap' ? '영상 캡처' : '참고용 다이어그램'}" loading="lazy"><span class="phtag ${p.img.k === 'cap' ? 'cap' : 'gen'}">${p.img.k === 'cap' ? '영상 캡처' : '직접 생성한 그림(참고용)'}</span></div>` : ''}
+      <div class="small muted mt8">${esc((p.tip || p.how || '').slice(0, 80))}${(p.tip || p.how || '').length > 80 ? '…' : ''}</div>
+      <div class="row wrap mt8" style="gap:6px">${(p.words || []).slice(0, 4).map(w => `<span class="badge">${esc(w)}</span>`).join('')}</div>
+    </div>`;
+  }
+  function renderClinic() {
+    $('#hTitle').textContent = '발음 클리닉';
+    $('#hSub').textContent = `잉클English Clinic by Julie Song · 유튜브 ${SV.counts.unique || 126}편 전수 조사`;
+    const v = $('#view');
+    const subs = [['vowels', `모음 ${CL.vowels.length}`], ['consonants', `자음 ${CL.consonants.length}`], ['rv', `R색 모음 ${CL.rVowels.length}`], ['extras', '특강'], ['roadmap', '로드맵'], ['survey', `유튜브 ${SV.counts.unique || 126}편`]];
+    let body = '';
+    if (clinicState.sub === 'vowels') {
+      body = `<div class="card flat"><b>모음은 '입안 동굴'의 울림</b><div class="small muted mt8">${esc(CL.principles[0].d)}</div></div>` +
+        CL.principles.slice(1).map(p => `<div class="card flat"><b>${esc(p.t)}</b><div class="small muted mt8">${esc(p.d)}</div></div>`).join('') +
+        `<div class="section-title"><h2>영어 모음 ${CL.vowels.length}개</h2><span class="small dim">탭해서 조음 위치 보기</span></div>` +
+        CL.vowels.map(p => phonemeCard(p, 'v')).join('');
+    } else if (clinicState.sub === 'consonants') {
+      body = `<div class="card flat"><b>미국식 자음의 핵심은 '혀 모양'과 '울림'</b><div class="small muted mt8">잉클 채널의 자음 시리즈(자음 1–26, R Masterclass 9편 포함)를 음소별로 묶었어요. 각 카드에서 조음 위치·한국인 실수·연습 단어·출처 영상을 확인하세요.</div></div>` +
+        CL.consonants.map(p => phonemeCard(p, 'c')).join('');
+    } else if (clinicState.sub === 'rv') {
+      body = `<div class="card flat"><b>R 색 모음 (ar · or · ire · ear · air · er · RL)</b><div class="small muted mt8">R Masterclass Part 3–9. 모음 뒤 r은 모음과 R을 분리하지 않고 동시조음해요.</div></div>` +
+        CL.rVowels.map(r => `<div class="card"><div class="row between" style="align-items:flex-start"><div class="grow"><div class="row wrap" style="gap:8px;align-items:baseline"><span style="font-size:24px;font-weight:800;font-family:'JetBrains Mono',monospace">-${esc(r.sym)}</span><span class="small muted">${esc(r.label)}</span></div><div class="small muted mt8">${esc(r.note)}</div></div><span class="badge blue">R</span></div>${r.img ? `<div class="phfig mt8"><img src="${esc(r.img.src)}" alt="${esc(r.sym)} 참고용 다이어그램" loading="lazy"><span class="phtag gen">직접 생성한 그림(참고용)</span></div>` : ''}<div class="row mt12"><a class="btn sm weak" href="${esc(ytUrl(r.v, r.ts))}" target="_blank" rel="noopener">${esc(r.name)} 영상 보기 ↗</a><button class="btn sm" data-speak="${esc(r.label.split(',')[0])}">듣기</button></div></div>`).join('');
+    } else if (clinicState.sub === 'extras') {
+      body = `<div class="card flat"><b>채널 특강 — 오늘의 발음 미션으로 골라 쓰세요</b><div class="small muted mt8">발성 3요소, 연음 4법칙, can vs can't, 구별하기 어려운 5세트 등.</div></div>` +
+        (CL.extras || []).map(x => `<div class="card"><b>${esc(x.t)}</b><div class="small muted mt8">${esc(x.d)}</div><div class="row mt12"><a class="btn sm weak" href="${esc(ytUrl(x.v, x.ts))}" target="_blank" rel="noopener">영상 보기 ↗</a></div></div>`).join('');
+    } else if (clinicState.sub === 'roadmap') {
+      const title = (id) => { const vv = (SV.videos || []).find(x => x.id === id); return vv ? vv.t : id; };
+      body = `<div class="card flat"><b>잉클 학습 로드맵</b><div class="small muted mt8">채널 공식 '공부 순서'(초급/중급/고급 85편 재생목록)와 노하우 #6을 바탕으로 단계별 영상을 묶었어요.</div></div>` +
+        CL.roadmap.map((r, i) => `<div class="card"><h3>${i + 1}. ${esc(r.t)}</h3><div class="small muted">${esc(r.d)}</div><div class="srcbox">${r.items.map(id => `<a href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener"><span class="badge blue">${i + 1}</span><span>${esc(title(id))}</span></a>`).join('')}</div></div>`).join('');
+    } else {
+      // 유튜브 전수 목록
+      const cats = ['all'].concat(Array.from(new Set((SV.videos || []).map(x => x.c))));
+      const list = (SV.videos || []).filter(x => clinicState.vidCat === 'all' || x.c === clinicState.vidCat);
+      body = `<div class="card flat"><div class="row between"><b>채널 전수 조사 ${SV.counts.unique || 126}편</b><span class="badge blue">고유 영상</span></div>
+        <div class="small muted mt8">동영상 탭 ${SV.counts.videos} · Shorts ${SV.counts.shorts} · 라이브 ${SV.counts.streams} · 재생목록 ${SV.counts.playlists}개(고급/중급/초급 공부 순서 85편씩 포함)를 모두 펼쳐 중복을 제거한 고유 영상 수입니다.</div>
+        <div class="small dim mt8">${esc(CL.channel.about)}</div></div>
+        <div class="chips">${cats.map(c => `<button class="chip soft ${clinicState.vidCat === c ? 'on' : ''}" data-vc="${esc(c)}">${c === 'all' ? '전체' : esc(c)}</button>`).join('')}</div>
+        <div class="card" style="padding:4px 16px"><div class="list vidlist">${list.map(x => `<a class="item" href="https://www.youtube.com/watch?v=${x.id}" target="_blank" rel="noopener" style="color:inherit"><div class="grow"><div class="t" style="font-size:14.5px;font-weight:600">${esc(x.t)}</div><div class="tiny dim mt8">${esc(x.d)} · ${esc(x.c)}</div></div><span class="dim">↗</span></a>`).join('')}</div></div>`;
+    }
+    v.innerHTML = `<div class="chips">${subs.map(([k, l]) => `<button class="chip soft ${clinicState.sub === k ? 'on' : ''}" data-sub="${k}">${l}</button>`).join('')}</div>` + body;
+    $$('[data-sub]').forEach(b => b.onclick = () => { clinicState.sub = b.dataset.sub; renderClinic(); });
+    $$('[data-vc]').forEach(b => b.onclick = () => { clinicState.vidCat = b.dataset.vc; renderClinic(); });
+    $$('[data-ph]').forEach(c => c.onclick = () => { const id = c.dataset.ph; const p = [].concat(CL.vowels, CL.consonants, CL.rVowels).find(x => x.id === id); if (p) openPhonemeSheet(p); });
+    $$('[data-speak]').forEach(b => b.onclick = (e) => { e.stopPropagation(); speak(b.dataset.speak); });
+  }
+  function openPhonemeSheet(p) {
+    const isV = CL.vowels.includes(p);
+    const words = (p.words || []).map(w => `<button class="chip" data-speak="${esc(w)}">${esc(w)}</button>`).join('');
+    const phrases = (p.phrases || []).map(s => `<li><span>${esc(s)}</span> <button class="iconbtn" data-speak="${esc(s)}" aria-label="듣기">${IC.spk}</button></li>`).join('');
+    const contrast = (p.contrast || '').split('·').map(x => x.trim()).filter(Boolean).map(x => `<span class="badge" style="margin:3px 4px 0 0">${esc(x)}</span>`).join('');
+    const src = (p.src || []).map(s => `<a href="${esc(ytUrl(s.v, s.ts))}" target="_blank" rel="noopener"><span class="badge blue">${IC.play}</span><span>${esc(s.label)}${s.ts ? ` <span class="dim">· ${Math.floor(s.ts / 60)}:${String(s.ts % 60).padStart(2, '0')}</span>` : ''}</span></a>`).join('');
+    const inner = `
+      <button class="iconbtn close" id="sheetClose" aria-label="닫기">${IC.x}</button>
+      <div class="row wrap" style="gap:6px"><span class="badge ${isV ? 'blue' : 'green'}">${isV ? '모음' : '자음'}</span><span class="badge">${esc(p.grp || '')}</span></div>
+      <div class="row between mt8" style="align-items:flex-start"><div><div style="font-size:34px;font-weight:800;font-family:'JetBrains Mono',monospace;line-height:1.1">${esc(p.sym)}</div><div class="small dim">${esc(p.alias || '')}</div></div><button class="btn sm weak" id="phSpeak">대표 단어 듣기</button></div>
+      <div class="mt8" style="font-size:18px;font-weight:800">${esc(p.ko)}</div>
+      ${p.jaw || p.lips || p.tongue ? `<dl class="kv mt12">
+        ${p.jaw ? `<dt>턱</dt><dd>${esc(p.jaw)}</dd>` : ''}
+        ${p.lips ? `<dt>입모양</dt><dd>${esc(p.lips)}</dd>` : ''}
+        ${p.tongue ? `<dt>혀 위치</dt><dd>${esc(p.tongue)}</dd>` : ''}
+      </dl>` : ''}
+      ${p.img ? `<figure class="phfig big mt12"><img src="${esc(p.img.src)}" alt="${esc(p.sym)} 입·혀 위치 ${p.img.k === 'cap' ? '영상 캡처' : '참고용 다이어그램'}"><figcaption>${p.img.k === 'cap' ? `<span class="badge blue">영상 캡처</span> ${esc(p.img.by || '')}${p.img.v ? ` · <a href="${esc(ytUrl(p.img.v, p.img.ts))}" target="_blank" rel="noopener">영상에서 보기 ↗</a>` : ''}` : `<span class="badge orange">직접 생성한 그림(참고용)</span> 실제 조음은 위 턱·입모양·혀 위치 설명과 출처 영상 강의를 기준으로 보세요.`}</figcaption></figure>` : ''}
+      ${p.how ? `<div class="wave" style="background:var(--card2)"><b class="small">발음 방법</b><div class="small mt8">${esc(p.how)}</div></div>` : ''}
+      ${p.diff ? `<div class="small mt12"><b class="dim">한국인 실수 포인트</b><br>${esc(p.diff)}</div>` : ''}
+      ${contrast ? `<div class="small mt12"><b class="dim">헷갈리는 대비 발음</b><div class="mt8">${contrast}</div></div>` : ''}
+      ${p.tip ? `<div class="wave" style="background:var(--blue-weak);color:var(--tx)"><b class="small">잉클 핵심 팁</b><div class="small mt8">${esc(p.tip)}</div></div>` : ''}
+      ${words ? `<div class="mt12"><b class="small dim">연습 단어 (탭하면 발음)</b><div class="tapwords mt8">${words}</div></div>` : ''}
+      ${phrases ? `<div class="mt12"><b class="small dim">연습 문장</b><ul class="clean">${phrases}</ul></div>` : ''}
+      ${src ? `<div class="mt12"><b class="small dim">출처 영상</b><div class="srcbox">${src}</div></div>` : ''}
+    `;
+    openSheet(inner);
+    $('#sheetClose').onclick = closeSheet;
+    const sp = $('#phSpeak'); if (sp) sp.onclick = () => speak((p.words && p.words[0]) || p.sym);
+    $$('#sheetWrap [data-speak]').forEach(b => b.onclick = (e) => { e.stopPropagation(); speak(b.dataset.speak); });
+  }
+
+  /* =========================================================
+     TAB: 더보기 (설정·데이터 안내·Anki 내보내기)
+     ========================================================= */
+  function renderMore() {
+    $('#hTitle').textContent = '더보기';
+    $('#hSub').textContent = '초안(v1) · 수정 포인트와 데이터 안내';
+    const bySrc = Object.entries(ST.by_source || {}).map(([k, n]) => `<div class="row between small" style="padding:4px 0"><span>${SRC_LABEL[k] || k}</span><b>${nf(n)}</b></div>`).join('');
+    const f = ST.filled || {};
+    $('#view').innerHTML = `
+      <section class="card">
+        <h2>수록 현황</h2>
+        <div class="grid2 mt8">
+          <div class="stat"><b>${nf(ITEMS.length)}</b><span class="small dim">학습 항목 (중복 정리 후)</span></div>
+          <div class="stat"><b>${CL.vowels.length + CL.consonants.length}</b><span class="small dim">발음 카드 (모음 ${CL.vowels.length} · 자음 ${CL.consonants.length})</span></div>
+          <div class="stat"><b>${SV.counts.unique || 126}</b><span class="small dim">잉클 채널 고유 영상 전수 조사</span></div>
+          <div class="stat"><b>${nf(bmCount())}</b><span class="small dim">저장한 항목</span></div>
+        </div>
+        <details open class="mt12"><summary>출처별 항목</summary><div class="mt8">${bySrc}</div></details>
+      </section>
+
+      <section class="card">
+        <h2>빈칸 보완 내역</h2>
+        <div class="small muted">노션 원본은 수정하지 않고, 미니앱 데이터로 불러올 때만 채웠어요.</div>
+        <ul class="clean mt8">
+          <li>· 영어 학습 통합 DB의 빈칸: 발음 IPA <b>${f.int_ipa_filled}건</b>, 발음 힌트 <b>${f.int_hint_filled}건</b>, 원어민 뉘앙스 <b>${f.int_nuance_filled + (f.int_nuance_manual || 0)}건</b>, 주제 <b>${f.int_tags_filled}건</b>, 예문 <b>${f.int_example_filled}건</b> — 분리된 단어·구문·문장 DB의 같은 항목 값으로 대조해 채움</li>
+          <li>· 통합 DB에만 있던 고유 항목 <b>${ST.int_only || 5}건</b> 추가</li>
+          <li>· Blinkist 단어 잘린 표기 교정 <b>${ST.bw_fixed || 0}건</b> (immediacy·vicious·gratification·restless·upheaval·misaligned 등), 일반 어휘로 확인 <b>${ST.bw_valid || 0}건</b></li>
+          <li>· Blinkist 문장·표현 표기·잘림 교정 <b>${ST.bs_fixed || 0}건</b>, 원문 조각으로 표시 <b>${ST.frag_total || 0}건</b></li>
+          <li>· 모든 항목에 Anki 앞·뒷면과 PlayPhrase 링크 자동 생성</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>학습 설정</h2>
+        <div class="row between mt8"><span>원문 조각 카드도 학습에 포함</span><button class="chip soft ${prefs.incFrag ? 'on' : ''}" id="setFrag">${prefs.incFrag ? '켜짐' : '꺼짐'}</button></div>
+        <div class="row between mt8"><span>카드 뒤집을 때 자동 발음</span><button class="chip soft ${prefs.autoSpeak ? 'on' : ''}" id="setAuto">${prefs.autoSpeak ? '켜짐' : '꺼짐'}</button></div>
+        <div class="hr"></div>
+        <div class="row between"><div><b>Anki TSV 내보내기</b><div class="tiny dim">Anki 내보내기 규격 필드 순서: Word · POS · IPA · Meaning · MeaningHint · ExampleEN · ExampleKO · Nuance · Related</div></div></div>
+        <div class="row mt12" style="gap:8px"><button class="btn sm weak grow" id="expAll">전체 TSV 저장</button><button class="btn sm grow" id="expBm">저장(★)만 TSV</button></div>
+        <div class="hr"></div>
+        <div class="row between"><b>학습 기록 초기화</b><button class="btn sm" id="resetSrs">초기화</button></div>
+        <div class="tiny dim mt8">SRS 간격·복습 횟수·오늘 학습량이 지워져요. 저장(★)은 유지.</div>
+      </section>
+
+      <section class="card flat">
+        <h2>수정하기 좋은 포인트</h2>
+        <ul class="clean">
+          <li>· <b>데이터</b>: <code>data.js</code>는 <code>work/english-app/prep_data.py</code>가 노션 스캔 JSON에서 재생성 (빈칸 보완 규칙·교정 사전도 그 안에)</li>
+          <li>· <b>발음 클리닉</b>: <code>clinic.js</code>의 <code>vowels / consonants / rVowels / extras / roadmap</code> 배열에 항목만 추가하면 화면·검색·시트가 자동 반영</li>
+          <li>· <b>오늘의 세션</b>: <code>app.js</code>의 <code>ROLEPLAYS</code>·<code>PATTERNS</code>·<code>buildBrief()</code>만 고치면 브리핑 형식이 바뀜</li>
+          <li>· <b>디자인</b>: <code>style.css</code> 맨 위 색 변수(--blue 등)로 전체 톤 조절</li>
+        </ul>
+      </section>
+
+      <section class="card flat">
+        <h2>노션 원본에 대해</h2>
+        <div class="small muted">기존 노션 페이지·DB는 삭제하거나 옮기지 않았고, 원본 DB도 아직 일괄 수정하지 않았어요. 위 '빈칸 보완' 내용을 노션 원본 DB에도 반영할지 정해 주시면 그때 진행할게요.</div>
+        <div class="small dim mt8">말하기 학습 기록의 <b>진행 중</b> 항목(면접: Why spatial designer?)은 오늘의 롤플레이에 연결되어 있어요. 새 학습 기록은 제미나이가 3-트랙 DB(말하기/읽기/쓰기)에 저장하도록 세션 브리핑에 안내가 들어가요.</div>
+      </section>`;
+    $('#setFrag').onclick = () => { prefs.incFrag = !prefs.incFrag; savePrefs(); renderMore(); };
+    $('#setAuto').onclick = () => { prefs.autoSpeak = !prefs.autoSpeak; savePrefs(); renderMore(); };
+    $('#expAll').onclick = () => exportTsv(false);
+    $('#expBm').onclick = () => exportTsv(true);
+    $('#resetSrs').onclick = () => {
+      openSheet(`<button class="iconbtn close" id="sheetClose">${IC.x}</button><h2>학습 기록을 초기화할까요?</h2><div class="small muted mt8">SRS 간격·복습 횟수·오늘 학습량이 지워져요. 저장(★)은 유지됩니다.</div><div class="row mt12" style="gap:8px"><button class="btn grow" id="rsNo">취소</button><button class="btn grow" style="background:var(--red);color:#fff" id="rsYes">초기화</button></div>`);
+      $('#sheetClose').onclick = closeSheet; $('#rsNo').onclick = closeSheet;
+      $('#rsYes').onclick = () => { resetSrs(); closeSheet(); toast('학습 기록을 초기화했어요'); renderMore(); };
+    };
+  }
+  function exportTsv(onlyBm) {
+    const rows = ITEMS.filter(it => it.s !== 'speaking' && (!onlyBm || isBm(it.i)));
+    const clean = (x) => String(x == null ? '' : x).replace(/\t/g, ' ').replace(/\r?\n/g, ' ').replace(/\s+/g, ' ').trim();
+    const lines = rows.map(it => [it.t, it.o, it.p, it.m, it.h, it.e, it.k, it.n, it.r].map(clean).join('\t'));
+    const blob = new Blob([lines.join('\n') + '\n'], { type: 'text/tab-separated-values;charset=utf-8' });
+    const a = document.createElement('a');
+    const d = new Date(); const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+    a.href = URL.createObjectURL(blob); a.download = `anki_english_${onlyBm ? 'bookmarked_' : ''}${stamp}.tsv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast(`${nf(rows.length)}개 항목 TSV를 저장했어요`);
+  }
+
+  /* =========================================================
+     Tabs / boot
+     ========================================================= */
+  let currentTab = 'today';
+  function switchTab(tab) {
+    currentTab = tab;
+    $$('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+    closeSheet();
+    window.scrollTo(0, 0);
+    if (tab === 'today') renderToday();
+    else if (tab === 'study') { if (!studyState.queue.length) buildQueue(); renderStudy(); }
+    else if (tab === 'browse') renderBrowse();
+    else if (tab === 'clinic') renderClinic();
+    else renderMore();
+    try { sessionStorage.setItem('en.tab', tab); } catch (e) {}
+  }
+  $$('nav.tabs button').forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+  const lastTab = (() => { try { return sessionStorage.getItem('en.tab'); } catch (e) { return null; } })();
+  switchTab(lastTab && ['today', 'study', 'browse', 'clinic', 'more'].includes(lastTab) ? lastTab : 'today');
+
+  // expose small debug hook for QA
+  window.__EN_APP__ = { ITEMS, prefs, switchTab, todayPlan, buildBrief, srsGet, srsNext, speak, playDictAudio, ppUrl, ppQuery, pod: () => {} };
+})();

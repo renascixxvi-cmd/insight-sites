@@ -19,6 +19,8 @@
     --nyc-soft: rgba(180, 71, 42, 0.10);
     --gy: #2F6BFF;
     --gy-soft: rgba(47, 107, 255, 0.10);
+    --en: #0FA968;
+    --en-soft: rgba(15, 169, 104, 0.10);
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -34,6 +36,8 @@
       --nyc-soft: rgba(229, 128, 95, 0.16);
       --gy: #7AA2FF;
       --gy-soft: rgba(122, 162, 255, 0.16);
+      --en: #3FD69A;
+      --en-soft: rgba(63, 214, 154, 0.16);
     }
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -104,6 +108,7 @@
   .sound .badge { color: var(--sound); background: var(--sound-soft); }
   .nyc .badge { color: var(--nyc); background: var(--nyc-soft); }
   .gy .badge { color: var(--gy); background: var(--gy-soft); }
+  .en .badge { color: var(--en); background: var(--en-soft); }
   a.card h2 {
     font-size: 18px;
     font-weight: 700;
@@ -163,6 +168,13 @@
       <h2>개념쌓기</h2>
       <p>홍준성의 인문학·철학·정신분석 강의를 카드와 개념 사전으로 쌓았어요.</p>
       <div class="meta">카드 1,029장 · 개념 1,135개 · 강의 142편</div>
+      <span class="arrow" aria-hidden="true">→</span>
+    </a>
+    <a class="card en" href="./english/">
+      <span class="badge">영어 학습</span>
+      <h2>영어 발음·단어 학습</h2>
+      <p>단어·표현·문장과 발음 클리닉, Anki·PlayPhrase 링크를 한곳에 모았어요.</p>
+      <div class="meta">학습 항목 2,161개</div>
       <span class="arrow" aria-hidden="true">→</span>
     </a>
   </section>

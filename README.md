@@ -11,6 +11,7 @@
 | `/sound/` | 사운드 사운드 인사이트 | Sound Sound 다니엘의 영상·뉴스레터·도서 인사이트 카드와 단어장 |
 | `/nyc/` | 털게의 상담실 | 뉴욕털게(@newyorkcrab) 상담 카드·실천·핵심 단어 |
 | `/gaenyum/` | 개념쌓기 | 홍준성의 인문학·철학·정신분석 강의 카드·개념 사전·강의 타임라인 |
+| `/english/` | 영어 발음·단어 학습 | 단어·표현·문장 학습 카드, 발음 클리닉, Anki·PlayPhrase 링크 |
 
 ## 구조
 
@@ -22,6 +23,7 @@ nyc/index.html        털게의 상담실 (화면)
 nyc/data.json         채널·영상·카드·단어 데이터
 gaenyum/index.html    개념쌓기 (화면)
 gaenyum/data.json     영상·카드·개념 사전·강의 데이터
+english/              영어 발음·단어 학습 (index.html·style.css·app.js·data.js·aud_*.js·img/)
 ```
 
 - 각 사이트의 `index.html` 은 페이지가 열릴 때 같은 폴더의 `data.json` 을 불러와 그립니다.
