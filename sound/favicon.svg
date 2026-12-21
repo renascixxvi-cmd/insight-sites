@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs><linearGradient id="bg-sound" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4C9BFF"/><stop offset="0.55" stop-color="#2C7BF0"/><stop offset="1" stop-color="#1A5ED6"/></linearGradient></defs>
+  <rect width="64" height="64" rx="15" fill="url(#bg-sound)"/>
+
+  <g fill="#FFFFFF">
+    <rect x="10.8" y="26" width="5.8" height="14" rx="2.9"/>
+    <rect x="19.9" y="18" width="5.8" height="22" rx="2.9"/>
+    <rect x="29" y="9" width="5.8" height="31" rx="2.9"/>
+    <rect x="38.1" y="16" width="5.8" height="24" rx="2.9"/>
+    <rect x="47.2" y="24" width="5.8" height="16" rx="2.9"/>
+  </g>
+  <g fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.6" stroke-linejoin="round">
+    <path d="M31 46.2 C25.8 43.4 19.2 42.9 12.6 44.2 V54.6 C19.2 53.3 25.8 53.8 31 56.6 Z"/>
+    <path d="M33 46.2 C38.2 43.4 44.8 42.9 51.4 44.2 V54.6 C44.8 53.3 38.2 53.8 33 56.6 Z"/>
+  </g>
+</svg>

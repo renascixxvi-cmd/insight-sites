@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs><linearGradient id="bg-nyc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#D0683F"/><stop offset="0.55" stop-color="#B4472A"/><stop offset="1" stop-color="#8C321A"/></linearGradient></defs>
+  <rect width="64" height="64" rx="15" fill="url(#bg-nyc)"/>
+
+  <rect x="8.5" y="10" width="47" height="34" rx="11" fill="#FFF8EE"/>
+  <path d="M17 41 H30 L17 56 Z" fill="#FFF8EE"/>
+  <g fill="#B4472A">
+    <ellipse cx="32" cy="31.5" rx="11" ry="7"/>
+  </g>
+  <g fill="none" stroke="#B4472A" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M23.5 26 C19.4 24 17 20.4 17.2 16.2 C21.2 16.4 24.2 18.3 25.8 21" stroke-width="3.3"/>
+    <path d="M19.8 18.4 L22.4 21.7" stroke-width="2.4"/>
+    <path d="M40.5 26 C44.6 24 47 20.4 46.8 16.2 C42.8 16.4 39.8 18.3 38.2 21" stroke-width="3.3"/>
+    <path d="M44.2 18.4 L41.6 21.7" stroke-width="2.4"/>
+  </g>
+  <g fill="#FFF8EE">
+    <circle cx="27.5" cy="29.8" r="1.9"/>
+    <circle cx="36.5" cy="29.8" r="1.9"/>
+  </g>
+</svg>

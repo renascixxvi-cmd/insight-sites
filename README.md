@@ -26,6 +26,19 @@ gaenyum/data.json     영상·카드·개념 사전·강의 데이터
 english/              영어 발음·단어 학습 (index.html·style.css·app.js·data.js·aud_*.js·img/)
 ```
 
+### 사이트별 아이콘
+
+각 사이트(`/` · `/sound/` · `/nyc/` · `/gaenyum/` · `/english/`) 폴더에는 전용 아이콘 파일이 함께 있습니다.
+
+```
+favicon.svg            벡터 파비콘 (둥근 배지)
+favicon-32x32.png      탭용 32px PNG
+apple-touch-icon.png   iOS 홈 화면용 180px PNG (꽉 찬 배경)
+icon-192.png           PWA 매니페스트 192px
+icon-512.png           PWA 매니페스트 512px
+manifest.webmanifest   웹 앱 매니페스트 (이름·테마색·아이콘)
+```
+
 - 각 사이트의 `index.html` 은 페이지가 열릴 때 같은 폴더의 `data.json` 을 불러와 그립니다.
 - 저장·메모·시청 완료 표시는 브라우저의 `localStorage` 에만 저장됩니다. 서버로 전송되지 않습니다.
 

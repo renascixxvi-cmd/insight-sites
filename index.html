@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>인사이트 아카이브</title>
+<meta name="theme-color" content="#1E2A3A">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml" sizes="any">
+<link rel="icon" href="./favicon-32x32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="manifest" href="./manifest.webmanifest">
 <style>
   :root {
     --bg: #F2F4F6;
@@ -76,7 +81,7 @@
   a.card {
     position: relative;
     display: block;
-    padding: 20px 52px 20px 20px;
+    padding: 18px 52px 18px 18px;
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: 20px;
@@ -84,6 +89,22 @@
     color: inherit;
     transition: transform 0.12s ease, box-shadow 0.12s ease;
   }
+  .card-top {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .card-ic {
+    width: 48px;
+    height: 48px;
+    border-radius: 13px;
+    flex: 0 0 auto;
+    display: block;
+    box-shadow: 0 6px 14px -8px rgba(0, 0, 0, 0.35);
+  }
+  .card-top .badge { margin-bottom: 5px; }
+  .card-txt { min-width: 0; }
+  a.card .card-body { margin-left: 62px; }
   a.card:active { transform: scale(0.985); }
   @media (hover: hover) {
     a.card:hover { box-shadow: 0 10px 24px -18px rgba(0, 0, 0, 0.45); }
@@ -150,31 +171,51 @@
   </header>
   <section class="list">
     <a class="card sound" href="./sound/">
-      <span class="badge">유튜브 · 뉴스레터</span>
-      <h2>사운드 사운드 인사이트</h2>
-      <p>Sound Sound 다니엘의 영상과 글을 인사이트 카드로 정리했어요.</p>
-      <div class="meta">인사이트 1,259편 · 단어장 313개</div>
+      <div class="card-top">
+        <img class="card-ic" src="./sound/favicon.svg" alt="" width="48" height="48">
+        <div class="card-txt">
+          <span class="badge">유튜브 · 뉴스레터</span>
+          <h2>사운드 사운드 인사이트</h2>
+        </div>
+      </div>
+      <p class="card-body">Sound Sound 다니엘의 영상과 글을 인사이트 카드로 정리했어요.</p>
+      <div class="meta card-body">인사이트 1,259편 · 단어장 313개</div>
       <span class="arrow" aria-hidden="true">→</span>
     </a>
     <a class="card nyc" href="./nyc/">
-      <span class="badge">유튜브</span>
-      <h2>털게의 상담실</h2>
-      <p>뉴욕털게의 상담에서 건진 카드와 실천, 단어를 모았어요.</p>
-      <div class="meta">카드 1,295장 · 단어 1,038개 · 영상 225편</div>
+      <div class="card-top">
+        <img class="card-ic" src="./nyc/favicon.svg" alt="" width="48" height="48">
+        <div class="card-txt">
+          <span class="badge">유튜브</span>
+          <h2>털게의 상담실</h2>
+        </div>
+      </div>
+      <p class="card-body">뉴욕털게의 상담에서 건진 카드와 실천, 단어를 모았어요.</p>
+      <div class="meta card-body">카드 1,295장 · 단어 1,038개 · 영상 225편</div>
       <span class="arrow" aria-hidden="true">→</span>
     </a>
     <a class="card gy" href="./gaenyum/">
-      <span class="badge">강의 · 개념</span>
-      <h2>개념쌓기</h2>
-      <p>홍준성의 인문학·철학·정신분석 강의를 카드와 개념 사전으로 쌓았어요.</p>
-      <div class="meta">카드 1,029장 · 개념 1,135개 · 강의 142편</div>
+      <div class="card-top">
+        <img class="card-ic" src="./gaenyum/favicon.svg" alt="" width="48" height="48">
+        <div class="card-txt">
+          <span class="badge">강의 · 개념</span>
+          <h2>개념쌓기</h2>
+        </div>
+      </div>
+      <p class="card-body">홍준성의 인문학·철학·정신분석 강의를 카드와 개념 사전으로 쌓았어요.</p>
+      <div class="meta card-body">카드 1,029장 · 개념 1,135개 · 강의 142편</div>
       <span class="arrow" aria-hidden="true">→</span>
     </a>
     <a class="card en" href="./english/">
-      <span class="badge">영어 학습</span>
-      <h2>영어 발음·단어 학습</h2>
-      <p>단어·표현·문장과 발음 클리닉, Anki·PlayPhrase 링크를 한곳에 모았어요.</p>
-      <div class="meta">학습 항목 2,161개</div>
+      <div class="card-top">
+        <img class="card-ic" src="./english/favicon.svg" alt="" width="48" height="48">
+        <div class="card-txt">
+          <span class="badge">영어 학습</span>
+          <h2>영어 발음·단어 학습</h2>
+        </div>
+      </div>
+      <p class="card-body">단어·표현·문장과 발음 클리닉, Anki·PlayPhrase 링크를 한곳에 모았어요.</p>
+      <div class="meta card-body">학습 항목 2,161개</div>
       <span class="arrow" aria-hidden="true">→</span>
     </a>
   </section>
