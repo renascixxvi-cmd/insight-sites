@@ -55,6 +55,7 @@ header.top .sub{font-size:13px; color:var(--tx3); margin-top:2px}
 .chip.on{background:var(--blue); color:#fff}
 .chip.soft.on{background:var(--blue-weak); color:var(--blue)}
 .chips{display:flex; gap:6px; overflow-x:auto; padding:2px 0; scrollbar-width:none; min-width:0}
+.chips.modes{flex-wrap:wrap; overflow-x:visible}
 .chips::-webkit-scrollbar{display:none}
 .btn{display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:48px; padding:0 16px; border-radius:14px; background:var(--bg); color:var(--tx); font-weight:700; font-size:15px}
 .btn.primary{background:var(--blue); color:#fff}
@@ -149,3 +150,17 @@ summary{font-weight:700; font-size:14px; cursor:pointer}
 .phfig figcaption a{font-weight:700}
 .wflbl{align-self:center; margin-right:2px; white-space:nowrap}
 .wordfc{min-height:280px}
+/* 전체 슬라이드 모드 */
+.sl-bar{display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-top:8px}
+.sl-jump{display:flex; align-items:center; gap:8px}
+.sl-range{flex:1; min-width:0; height:28px; accent-color:var(--blue)}
+.sl-num{width:72px; min-height:40px; height:40px; padding:0 8px; text-align:center; font-size:14px; flex:none; -moz-appearance:textfield}
+.sl-num::-webkit-outer-spin-button,.sl-num::-webkit-inner-spin-button{-webkit-appearance:none; margin:0}
+.sl-card{touch-action:pan-y; will-change:transform}
+@keyframes slNext{from{opacity:.35; transform:translateX(28px)}to{opacity:1; transform:none}}
+@keyframes slPrev{from{opacity:.35; transform:translateX(-28px)}to{opacity:1; transform:none}}
+.sl-card.anim-next{animation:slNext .2s ease-out}
+.sl-card.anim-prev{animation:slPrev .2s ease-out}
+.sl-nav{display:grid; grid-template-columns:1fr 1.15fr 1fr; gap:8px; margin-top:10px}
+.sl-nav .btn{padding:0 8px; min-width:0}
+.sl-nav .btn[disabled]{opacity:.35}

@@ -19,6 +19,15 @@
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const nf = (n) => Number(n || 0).toLocaleString('ko-KR');
+  // 발음 기호(IPA)는 단어·짧은 표현(4단어 이하)에만 보여 준다. 문장(it.s === 'sentence')과 긴 표현·예문은 생략.
+  function ipaOf(it) {
+    if (!it || !it.p) return '';
+    if (it.s === 'sentence') return '';
+    const words = String(it.t || '').trim().split(/\s+/).filter(Boolean).length;
+    if (words > 4) return '';
+    // 데이터에 섞인 마크다운 링크 표기([ˈrer.li](http://...))는 라벨만 남긴다
+    return String(it.p).replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+  }
   const IC = {
     star: (on) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 4.5l2.3 4.7 5.2.8-3.8 3.7.9 5.1L12 16.4l-4.6 2.4.9-5.1L4.5 10l5.2-.8z"/></svg>`,
     spk: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>`,
@@ -205,7 +214,7 @@
   }
   function ankiBack(it) {
     if (it.s === 'speaking') return [it.e, it.r].filter(Boolean).join('\n');
-    return [it.t, it.p, it.m, it.e, it.k, it.n, it.r].filter(Boolean).join('\n');
+    return [it.t, ipaOf(it), it.m, it.e, it.k, it.n, it.r].filter(Boolean).join('\n');
   }
 
   /* ---------- overlay sheet ---------- */
@@ -216,7 +225,19 @@
     document.body.style.overflow = 'hidden';
   }
   function closeSheet() { $('#sheetWrap').innerHTML = ''; document.body.style.overflow = ''; }
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { closeSheet(); return; }
+    if (currentTab !== 'study' || studyState.mode !== 'slide') return;
+    const sw = $('#sheetWrap'); if (sw && sw.children.length) return;
+    const tgt = e.target; const tag = tgt && tgt.tagName ? tgt.tagName : '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (tgt && tgt.isContentEditable)) return;
+    if (e.key === 'ArrowRight') { e.preventDefault(); slideGo(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); slideGo(-1); }
+    else if (e.key === ' ' || e.key === 'Enter') {
+      if (tag === 'BUTTON' || tag === 'A') return;
+      e.preventDefault(); slideFlip();
+    }
+  });
 
   /* =========================================================
      TAB: 오늘 (Gemini 영어코치 세션 보조)
@@ -299,7 +320,7 @@
     lines.push('');
     lines.push(`오늘의 핵심 표현 ${ex.length}개 (청킹)`);
     ex.forEach((it, n) => {
-      lines.push(`${n + 1}. ${it.t}${it.p ? ' ' + it.p : ''} — ${it.m}`);
+      lines.push(`${n + 1}. ${it.t}${ipaOf(it) ? ' ' + ipaOf(it) : ''} — ${it.m}`);
       if (it.e) lines.push(`   예: ${it.e}${it.k ? ' (' + it.k + ')' : ''}`);
       lines.push(`   PlayPhrase: ${ppUrl(it.t)}`);
     });
@@ -427,7 +448,7 @@
     exBox.innerHTML = ex.map((it, n) => `
       <div class="wave" style="background:var(--card2)">
         <div class="row between" style="align-items:flex-start">
-          <div class="grow"><span class="badge blue">${n + 1}</span> <b style="font-size:17px">${esc(it.t)}</b> ${it.p ? `<span class="ipa">${esc(it.p)}</span>` : ''}</div>
+          <div class="grow"><span class="badge blue">${n + 1}</span> <b style="font-size:17px">${esc(it.t)}</b> ${ipaOf(it) ? `<span class="ipa">${esc(ipaOf(it))}</span>` : ''}</div>
           <button class="iconbtn" data-speak="${esc(it.t)}" aria-label="발음 듣기">${IC.spk}</button>
         </div>
         <div class="small mt8">${esc(it.m)}</div>
@@ -470,6 +491,8 @@
      TAB: 학습 (플래시카드 SRS · 빈칸 · 떠올리기)
      ========================================================= */
   const studyState = { mode: 'word', queue: [], idx: 0, flipped: false, scored: 0, answered: null };
+  const slideState = { list: [], idx: 0, shuffled: false, seed: 0, dir: 0 };
+  let slideSwipedAt = 0;
   let quizOptions = null;
 
   function buildQueue() {
@@ -487,35 +510,190 @@
     studyState.queue = q; studyState.idx = 0; studyState.flipped = false; studyState.scored = 0; quizOptions = null; studyState.answered = null;
   }
 
+  /* ---------- 전체 슬라이드 모드 (SRS 기한과 무관하게 덱 전체를 순서대로/셔플로 자유 열람) ---------- */
+  function buildSlideList(resetPos) {
+    const pool = deckPool();
+    let list = pool;
+    if (slideState.shuffled) {
+      if (!slideState.seed) slideState.seed = (Date.now() % 1e7) || 1;
+      list = shuffle(pool, rng(slideState.seed));
+    }
+    slideState.list = list;
+    if (resetPos !== false) { slideState.idx = 0; slideState.dir = 0; }
+    if (slideState.idx >= list.length) slideState.idx = Math.max(0, list.length - 1);
+  }
+  function slideGo(d) {
+    const n = slideState.list.length;
+    if (!n) return;
+    const ni = slideState.idx + d;
+    if (ni < 0 || ni >= n) return;
+    slideState.idx = ni; slideState.dir = d;
+    studyState.flipped = false;
+    renderStudy();
+  }
+  function slideJump(n) {
+    const len = slideState.list.length;
+    if (!len) return;
+    const v = Math.max(1, Math.min(len, parseInt(n, 10) || 1));
+    slideState.idx = v - 1; slideState.dir = 0;
+    studyState.flipped = false;
+    renderStudy();
+  }
+  function slideFlip() {
+    const it = slideState.list[slideState.idx];
+    if (!it) return;
+    slideState.dir = 0;
+    studyState.flipped = !studyState.flipped;
+    if (studyState.flipped && prefs.autoSpeak) speak(it.t);
+    renderStudy();
+  }
+  function bindSlideSwipe(card) {
+    if (!card) return;
+    let sx = 0, sy = 0, tracking = false;
+    const reset = () => { card.style.transition = ''; card.style.transform = ''; card.style.opacity = ''; };
+    card.addEventListener('touchstart', (e) => {
+      if (!e.touches || e.touches.length !== 1) { tracking = false; return; }
+      sx = e.touches[0].clientX; sy = e.touches[0].clientY; tracking = true;
+    }, { passive: true });
+    card.addEventListener('touchmove', (e) => {
+      if (!tracking || !e.touches || !e.touches.length) return;
+      const dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy;
+      if (Math.abs(dx) > Math.abs(dy)) {
+        card.style.transition = 'none';
+        card.style.transform = `translateX(${Math.max(-90, Math.min(90, dx * 0.45))}px)`;
+        card.style.opacity = String(Math.max(0.65, 1 - Math.abs(dx) / 300));
+      }
+    }, { passive: true });
+    card.addEventListener('touchend', (e) => {
+      if (!tracking) return; tracking = false;
+      const t = (e.changedTouches && e.changedTouches[0]) || null;
+      if (!t) { reset(); return; }
+      const dx = t.clientX - sx, dy = t.clientY - sy;
+      if (Math.abs(dx) >= 45 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+        slideSwipedAt = Date.now();
+        slideGo(dx < 0 ? 1 : -1);
+      } else reset();
+    }, { passive: true });
+    card.addEventListener('touchcancel', () => { tracking = false; reset(); }, { passive: true });
+  }
+  function renderSlideCard(it) {
+    const box = $('#studyCard');
+    if (!box) return;
+    const bm = isBm(it.i);
+    const ipa = ipaOf(it);
+    const wf = prefs.wordFront || {};
+    const anim = slideState.dir > 0 ? ' anim-next' : slideState.dir < 0 ? ' anim-prev' : '';
+    slideState.dir = 0;
+    const termSize = String(it.t || '').length > 26 ? 23 : String(it.t || '').length > 16 ? 27 : 32;
+    const head = `<div class="row between mb8"><div class="row wrap" style="gap:6px"><span class="badge blue">${SRC_LABEL[it.s] || it.s}</span>${it.b ? `<span class="badge">${esc(it.b)}${it.pg ? ' · ' + esc(it.pg) : ''}</span>` : ''}${(it.fl || []).includes('조각') ? '<span class="badge orange">원문 조각</span>' : ''}</div><div class="row"><button class="iconbtn ${bm ? 'on' : ''}" id="cardBm" aria-label="저장">${IC.star(bm)}</button><button class="iconbtn" id="cardInfo" aria-label="상세">${IC.more}</button></div></div>`;
+    const nav = `<div class="sl-nav">
+      <button class="btn sl-prev" id="slPrev" ${slideState.idx <= 0 ? 'disabled' : ''}>← 이전</button>
+      <button class="btn primary sl-flip" id="slFlip">${studyState.flipped ? '앞면 보기' : '뒤집기'}</button>
+      <button class="btn sl-next" id="slNext" ${slideState.idx >= slideState.list.length - 1 ? 'disabled' : ''}>다음 →</button>
+    </div>`;
+    if (!studyState.flipped) {
+      box.innerHTML = `${head}
+        <div class="fc wordfc sl-card${anim}" id="fcCard">
+          <div class="front-tag">전체 슬라이드 · 탭하면 뒤집혀요</div>
+          <div class="row between" style="align-items:flex-start;gap:10px">
+            <div class="grow"><div class="term" style="font-size:${termSize}px">${esc(it.t)}</div>
+              ${wf.ipa && ipa ? `<div class="ipa mt8" style="display:inline-block">${esc(ipa)}</div>` : ''}
+            </div>
+            ${wf.listen ? `<button class="iconbtn" data-speak="${esc(it.t)}" aria-label="발음 듣기">${IC.spk}</button>` : ''}
+          </div>
+          ${wf.meaning ? `<div class="mt12" style="font-weight:800;font-size:18px">${esc(it.m)}</div>` : ''}
+          ${wf.example && it.e ? `<div class="cloze" style="font-size:15px">${esc(it.e)}</div>${it.k ? `<div class="small dim mt8">${esc(it.k)}</div>` : ''}` : ''}
+          ${wf.nuance ? (it.h ? `<div class="small muted mt12">💡 ${esc(it.h)}</div>` : '') + (it.n ? `<div class="small muted mt12">${esc(it.n)}</div>` : '') : ''}
+          ${wf.related && (it.r || it.x) ? `<div class="small muted mt12">${esc(it.r || it.x)}</div>` : ''}
+          <div class="tap">탭하면 뒤집혀요 · 좌우로 밀어 넘기기</div>
+        </div>
+        ${nav}`;
+    } else {
+      box.innerHTML = `${head}
+        <div class="fc sl-card${anim}" id="fcCard">
+          <div class="front-tag">뜻과 예문</div>
+          <div class="row between" style="align-items:flex-start;gap:10px">
+            <div class="grow"><div class="term" style="font-size:${Math.max(20, termSize - 4)}px">${esc(it.t)}</div>${ipa ? `<div class="ipa mt8" style="display:inline-block">${esc(ipa)}</div>` : ''}${it.o ? ` <span class="badge mt8">${esc(it.o)}</span>` : ''}</div>
+            <button class="iconbtn" data-speak="${esc(it.t)}" aria-label="발음 듣기">${IC.spk}</button>
+          </div>
+          <div class="mt12" style="font-weight:700;font-size:17px">${esc(it.m)}</div>
+          ${it.h ? `<div class="small muted mt8">💡 ${esc(it.h)}</div>` : ''}
+          ${it.e ? `<div class="wave" style="background:var(--card2)"><div class="row between"><b class="small">예문</b><button class="btn sm" data-speak="${esc(it.e)}">듣기</button></div><div class="mt8">${esc(it.e)}</div>${it.k ? `<div class="small muted mt8">${esc(it.k)}</div>` : ''}</div>` : ''}
+          ${it.n ? `<div class="small mt12"><b class="dim">원어민 뉘앙스</b><br>${esc(it.n)}</div>` : ''}
+          ${it.r ? `<div class="small mt8"><b class="dim">${it.s === 'sentence' ? '핵심 표현' : '관련 표현'}</b><br>${esc(it.r)}</div>` : ''}
+          ${it.x ? `<div class="small mt8"><b class="dim">${it.s === 'bw' ? '원본 하이라이트' : it.s === 'phrase' ? '구문 구조' : it.s === 'sentence' ? '문장 구조·문법' : '핵심 표현'}</b><br>${esc(it.x)}</div>` : ''}
+          <div class="row wrap mt12" style="gap:10px"><a href="${esc(ppUrl(it.t))}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="small" style="font-weight:700">PlayPhrase에서 실제 쓰임 보기 ↗</a></div>
+          <div class="tap">탭하면 앞면으로</div>
+        </div>
+        ${nav}`;
+    }
+    const card = $('#fcCard'); if (card) card.onclick = () => { if (Date.now() - slideSwipedAt < 350) return; slideFlip(); };
+    const bp = $('#slPrev'); if (bp) bp.onclick = (e) => { e.currentTarget.blur(); slideGo(-1); };
+    const bn = $('#slNext'); if (bn) bn.onclick = (e) => { e.currentTarget.blur(); slideGo(1); };
+    const bf = $('#slFlip'); if (bf) bf.onclick = (e) => { e.currentTarget.blur(); slideFlip(); };
+    bindSlideSwipe(card);
+    $$('#studyCard [data-speak]').forEach(b => b.onclick = (e) => { e.stopPropagation(); speak(b.dataset.speak); });
+    const cb = $('#cardBm'); if (cb) cb.onclick = (e) => { e.stopPropagation(); setBm(it.i, !isBm(it.i)); renderStudyCard(it); };
+    const ci = $('#cardInfo'); if (ci) ci.onclick = (e) => { e.stopPropagation(); openItemSheet(it); };
+  }
+
   function renderStudy() {
     $('#hTitle').textContent = '학습';
     const cnt = srsCounts();
     $('#hSub').textContent = `복습 대기 ${cnt.due} · 새 카드 ${cnt.neu} · 배운 카드 ${cnt.learned}`;
-    if (!studyState.queue.length || studyState.idx >= studyState.queue.length) {
+    const isSlide = studyState.mode === 'slide';
+    if (isSlide) {
+      if (!slideState.list.length) buildSlideList();
+    } else if (!studyState.queue.length || studyState.idx >= studyState.queue.length) {
       if (!studyState.queue.length) buildQueue();
     }
     const v = $('#view');
-    const it = studyState.queue[studyState.idx];
-    const modeChips = [['word', '단어 카드'], ['card', '카드'], ['cloze', '빈칸 채우기'], ['recall', '뜻 보고 떠올리기']].map(([k, l]) => `<button class="chip soft ${studyState.mode === k ? 'on' : ''}" data-mode="${k}">${l}</button>`).join('');
+    const slideN = slideState.list.length;
+    const it = isSlide ? slideState.list[slideState.idx] : studyState.queue[studyState.idx];
+    const modeChips = [['word', '단어 카드'], ['card', '카드'], ['cloze', '빈칸 채우기'], ['recall', '뜻 보고 떠올리기'], ['slide', '전체 슬라이드']].map(([k, l]) => `<button class="chip soft ${studyState.mode === k ? 'on' : ''}" data-mode="${k}">${l}</button>`).join('');
     const wf = prefs.wordFront || {};
-    const wfChips = studyState.mode === 'word' ? `<div class="chips mt8"><span class="tiny dim wflbl">앞면에 표시</span>${[['listen', '발음 듣기'], ['ipa', '발음기호'], ['meaning', '뜻'], ['example', '예문'], ['nuance', '뉘앙스'], ['related', '관련 표현']].map(([k, l]) => `<button class="chip soft ${wf[k] ? 'on' : ''}" data-wf="${k}" aria-pressed="${wf[k] ? 'true' : 'false'}">${l}</button>`).join('')}</div>` : '';
+    const wfChips = (studyState.mode === 'word' || isSlide) ? `<div class="chips mt8"><span class="tiny dim wflbl">앞면에 표시</span>${[['listen', '발음 듣기'], ['ipa', '발음기호'], ['meaning', '뜻'], ['example', '예문'], ['nuance', '뉘앙스'], ['related', '관련 표현']].map(([k, l]) => `<button class="chip soft ${wf[k] ? 'on' : ''}" data-wf="${k}" aria-pressed="${wf[k] ? 'true' : 'false'}">${l}</button>`).join('')}</div>` : '';
     const srcChips = `<button class="chip ${prefs.deckSrc === 'all' ? 'on' : ''}" data-src="all">전체</button>` + SRC_ORDER.filter(s => s !== 'speaking' && s !== 'integrated').map(s => `<button class="chip ${prefs.deckSrc === s ? 'on' : ''}" data-src="${s}">${SRC_LABEL[s]}</button>`).join('');
     const fragChip = `<button class="chip ${prefs.incFrag ? 'on' : ''}" data-frag="1">원문 조각 포함</button>`;
+    const posText = isSlide ? (slideN ? `${nf(slideState.idx + 1)} / ${nf(slideN)}` : '0 / 0') : (studyState.queue.length ? `${Math.min(studyState.idx + 1, studyState.queue.length)} / ${studyState.queue.length}` : '');
+    const prog = isSlide ? (slideN > 1 ? Math.round(slideState.idx / (slideN - 1) * 100) : 0) : (studyState.queue.length ? Math.round(studyState.idx / studyState.queue.length * 100) : 0);
+    const slideBar = isSlide ? `
+      <div class="sl-bar">
+        <button class="chip soft ${slideState.shuffled ? 'on' : ''}" id="slShuffle" aria-pressed="${slideState.shuffled ? 'true' : 'false'}">랜덤 순서</button>
+        <button class="chip soft" id="slHome">처음부터</button>
+        <span class="tiny dim">SRS 기록 없이 전체를 자유롭게 넘겨 보는 모드</span>
+      </div>
+      <div class="sl-jump mt8">
+        <input type="range" class="sl-range" id="slRange" min="1" max="${Math.max(1, slideN)}" step="1" value="${slideN ? slideState.idx + 1 : 1}" aria-label="현재 위치 빠른 이동">
+        <input type="number" class="input sl-num" id="slNum" min="1" max="${Math.max(1, slideN)}" value="${slideN ? slideState.idx + 1 : 1}" inputmode="numeric" aria-label="이동할 번호">
+        <button class="btn sm" id="slGo">이동</button>
+      </div>` : '';
     v.innerHTML = `
-      <div class="chips">${modeChips}</div>
+      <div class="chips modes">${modeChips}</div>
       ${wfChips}
       <div class="chips mt8">${srcChips}${fragChip}</div>
       <div class="row between mt12 mb8">
-        <span class="small muted">${studyState.queue.length ? `${Math.min(studyState.idx + 1, studyState.queue.length)} / ${studyState.queue.length}` : ''}</span>
+        <span class="small muted" id="studyPos">${posText}</span>
         <span class="small dim">오늘 ${LS.get('en.activity', {}).n || 0}장 · 저장 ${bmCount()}개</span>
       </div>
-      <div class="progress"><i style="width:${studyState.queue.length ? Math.round(studyState.idx / studyState.queue.length * 100) : 0}%"></i></div>
-      ${it ? `<div id="studyCard"></div>` : `<div class="card"><div class="empty">지금 복습할 카드가 없어요.<br><span class="small">새 카드를 더 불러오거나 다른 출처를 골라 보세요.</span></div><button class="btn primary" id="moreCards">새 카드 20장 더 보기</button></div>`}`;
-    $$('[data-mode]').forEach(b => b.onclick = () => { const prev = studyState.mode; studyState.mode = b.dataset.mode; studyState.flipped = false; studyState.answered = null; quizOptions = null; if ((prev === 'word') !== (studyState.mode === 'word')) { studyState.queue = []; buildQueue(); } renderStudy(); });
+      <div class="progress"><i style="width:${prog}%"></i></div>
+      ${slideBar}
+      ${it ? `<div id="studyCard"></div>` : `<div class="card"><div class="empty">지금 복습할 카드가 없어요.<br><span class="small">새 카드를 더 불러오거나 다른 출처를 골라 보세요.</span></div>${isSlide ? '' : '<button class="btn primary" id="moreCards">새 카드 20장 더 보기</button>'}</div>`}`;
+    $$('[data-mode]').forEach(b => b.onclick = () => {
+      const prev = studyState.mode; studyState.mode = b.dataset.mode; studyState.flipped = false; studyState.answered = null; quizOptions = null;
+      if (studyState.mode === 'slide') buildSlideList();
+      else if ((prev === 'word') !== (studyState.mode === 'word')) { studyState.queue = []; buildQueue(); }
+      renderStudy();
+    });
     $$('[data-wf]').forEach(b => b.onclick = () => { prefs.wordFront[b.dataset.wf] = !prefs.wordFront[b.dataset.wf]; savePrefs(); renderStudy(); });
-    $$('[data-src]').forEach(b => b.onclick = () => { prefs.deckSrc = b.dataset.src; savePrefs(); studyState.queue = []; buildQueue(); renderStudy(); });
-    $$('[data-frag]').forEach(b => b.onclick = () => { prefs.incFrag = !prefs.incFrag; savePrefs(); studyState.queue = []; buildQueue(); renderStudy(); });
+    $$('[data-src]').forEach(b => b.onclick = () => { prefs.deckSrc = b.dataset.src; savePrefs(); studyState.queue = []; buildQueue(); if (studyState.mode === 'slide') buildSlideList(); renderStudy(); });
+    $$('[data-frag]').forEach(b => b.onclick = () => { prefs.incFrag = !prefs.incFrag; savePrefs(); studyState.queue = []; buildQueue(); if (studyState.mode === 'slide') buildSlideList(); renderStudy(); });
     const mc = $('#moreCards'); if (mc) mc.onclick = () => { buildQueue(); renderStudy(); };
+    const sh = $('#slShuffle'); if (sh) sh.onclick = () => { slideState.shuffled = !slideState.shuffled; slideState.seed = slideState.shuffled ? ((Date.now() % 1e7) || 1) : 0; buildSlideList(); renderStudy(); };
+    const hm = $('#slHome'); if (hm) hm.onclick = () => slideJump(1);
+    const rg = $('#slRange'); if (rg) { rg.oninput = () => { const nEl = $('#slNum'); if (nEl) nEl.value = rg.value; }; rg.onchange = () => slideJump(rg.value); }
+    const sn = $('#slNum'); if (sn) sn.addEventListener('keydown', (e) => { if (e.key === 'Enter') slideJump(sn.value); });
+    const sb = $('#slGo'); if (sb) sb.onclick = () => slideJump($('#slNum').value);
     if (it) renderStudyCard(it);
   }
 
@@ -544,7 +722,7 @@
     return `
       <div class="row wrap" style="gap:6px"><span class="badge blue">${SRC_LABEL[it.s] || it.s}</span>${it.b ? `<span class="badge">${esc(it.b)}${it.pg ? ' · ' + esc(it.pg) : ''}</span>` : ''}${(it.fl || []).includes('조각') ? '<span class="badge orange">원문 조각</span>' : ''}${(it.fl || []).includes('표기교정') ? '<span class="badge green">표기 교정</span>' : ''}${it.g ? `<span class="badge">${esc(it.g)}</span>` : ''}</div>
       <div class="row between mt8">
-        <div class="grow"><div class="term" style="font-size:24px">${esc(it.t)}</div>${it.p ? `<div class="ipa mt8" style="display:inline-block">${esc(it.p)}</div>` : ''}${it.o ? ` <span class="badge mt8">${esc(it.o)}</span>` : ''}</div>
+        <div class="grow"><div class="term" style="font-size:24px">${esc(it.t)}</div>${ipaOf(it) ? `<div class="ipa mt8" style="display:inline-block">${esc(ipaOf(it))}</div>` : ''}${it.o ? ` <span class="badge mt8">${esc(it.o)}</span>` : ''}</div>
         <button class="iconbtn" data-speak="${esc(it.t)}" aria-label="발음 듣기">${IC.spk}</button>
       </div>
       <div class="mt12" style="font-weight:700;font-size:17px">${esc(it.m)}</div>
@@ -579,6 +757,7 @@
   }
 
   function renderStudyCard(it) {
+    if (studyState.mode === 'slide') { renderSlideCard(it); return; }
     const box = $('#studyCard');
     const s = srsGet(it.i);
     const bm = isBm(it.i);
@@ -592,7 +771,7 @@
             <div class="front-tag">단어 카드 · 탭하면 뜻이 펼쳐져요</div>
             <div class="row between" style="align-items:flex-start;gap:10px">
               <div class="grow"><div class="term" style="font-size:32px">${esc(it.t)}</div>
-                ${wf.ipa && it.p ? `<div class="ipa mt8" style="display:inline-block">${esc(it.p)}</div>` : ''}
+                ${wf.ipa && ipaOf(it) ? `<div class="ipa mt8" style="display:inline-block">${esc(ipaOf(it))}</div>` : ''}
               </div>
               ${wf.listen ? `<button class="iconbtn" data-speak="${esc(it.t)}" aria-label="발음 듣기">${IC.spk}</button>` : ''}
             </div>
@@ -610,7 +789,7 @@
           <div class="fc" id="fcCard">
             <div class="front-tag">뜻과 예문</div>
             <div class="row between" style="align-items:flex-start;gap:10px">
-              <div class="grow"><div class="term" style="font-size:28px">${esc(it.t)}</div>${it.p ? `<div class="ipa mt8" style="display:inline-block">${esc(it.p)}</div>` : ''}${it.o ? ` <span class="badge mt8">${esc(it.o)}</span>` : ''}</div>
+              <div class="grow"><div class="term" style="font-size:28px">${esc(it.t)}</div>${ipaOf(it) ? `<div class="ipa mt8" style="display:inline-block">${esc(ipaOf(it))}</div>` : ''}${it.o ? ` <span class="badge mt8">${esc(it.o)}</span>` : ''}</div>
               <button class="iconbtn" data-speak="${esc(it.t)}" aria-label="발음 듣기">${IC.spk}</button>
             </div>
             <div class="mt12" style="font-weight:700;font-size:17px">${esc(it.m)}</div>
@@ -640,7 +819,7 @@
         box.innerHTML = `${head}
           <div class="fc" id="fcCard">
             <div class="front-tag">정답</div>
-            <div class="row between" style="align-items:flex-start"><div class="grow"><div class="term">${esc(it.t)}</div>${it.p ? `<div class="ipa mt8" style="display:inline-block">${esc(it.p)}</div>` : ''}</div><button class="iconbtn" id="btnSpeakTerm" aria-label="발음 듣기">${IC.spk}</button></div>
+            <div class="row between" style="align-items:flex-start"><div class="grow"><div class="term">${esc(it.t)}</div>${ipaOf(it) ? `<div class="ipa mt8" style="display:inline-block">${esc(ipaOf(it))}</div>` : ''}</div><button class="iconbtn" id="btnSpeakTerm" aria-label="발음 듣기">${IC.spk}</button></div>
             <div class="mt12" style="font-weight:700">${esc(it.m)}</div>
             ${it.e ? `<div class="cloze" style="font-size:15px">${esc(it.e)}</div>${it.k ? `<div class="small dim mt8">${esc(it.k)}</div>` : ''}` : ''}
             ${it.n ? `<div class="small muted mt12">${esc(it.n)}</div>` : ''}
@@ -691,7 +870,7 @@
         if (!inp) { toast('표현을 입력하거나 입으로 말해 보세요'); return; }
         const norm = (x) => x.toLowerCase().replace(/[^a-z0-9\s]/g, '').replace(/\s+/g, ' ').trim();
         const ok = norm(inp) === norm(it.t) || norm(it.t).includes(norm(inp)) && norm(inp).length >= Math.max(3, norm(it.t).length * 0.6);
-        $('#recallResult').innerHTML = `<div class="card flat"><div style="font-weight:800;color:${ok ? 'var(--green)' : 'var(--red)'}">${ok ? '잘했어요!' : '정답: ' + esc(it.t)}</div><div class="row mt8" style="align-items:center"><b style="font-size:20px">${esc(it.t)}</b>${it.p ? `<span class="ipa">${esc(it.p)}</span>` : ''}<button class="iconbtn" id="recallSpeak" aria-label="듣기">${IC.spk}</button></div><div class="small mt8">${esc(it.m)}</div>${it.e ? `<div class="small muted mt8">${esc(it.e)}</div>` : ''}</div>`;
+        $('#recallResult').innerHTML = `<div class="card flat"><div style="font-weight:800;color:${ok ? 'var(--green)' : 'var(--red)'}">${ok ? '잘했어요!' : '정답: ' + esc(it.t)}</div><div class="row mt8" style="align-items:center"><b style="font-size:20px">${esc(it.t)}</b>${ipaOf(it) ? `<span class="ipa">${esc(ipaOf(it))}</span>` : ''}<button class="iconbtn" id="recallSpeak" aria-label="듣기">${IC.spk}</button></div><div class="small mt8">${esc(it.m)}</div>${it.e ? `<div class="small muted mt8">${esc(it.e)}</div>` : ''}</div>`;
         $('#recallSpeak').onclick = () => speak(it.t);
         $('#recallCheck').hidden = true;
         $('#recallInput').disabled = true;
@@ -728,7 +907,7 @@
       <div class="row between mt12 mb8"><span class="small muted">${nf(total)}개${total > shown.length ? ` 중 ${nf(shown.length)}개 표시` : ''}</span><span class="small dim">탭하면 상세·Anki·PlayPhrase</span></div>
       <div class="card" style="padding:4px 16px"><div class="list" id="blist">
         ${shown.map(it => `<div class="item" data-id="${it.i}" role="button" tabindex="0">
-          <div class="grow"><div class="t">${esc(it.t)} ${it.p ? `<span class="ipa">${esc(it.p)}</span>` : ''} ${(it.fl || []).includes('조각') ? '<span class="badge orange">조각</span>' : ''} ${(it.fl || []).includes('표기교정') ? '<span class="badge green">교정</span>' : ''}</div>
+          <div class="grow"><div class="t">${esc(it.t)} ${ipaOf(it) ? `<span class="ipa">${esc(ipaOf(it))}</span>` : ''} ${(it.fl || []).includes('조각') ? '<span class="badge orange">조각</span>' : ''} ${(it.fl || []).includes('표기교정') ? '<span class="badge green">교정</span>' : ''}</div>
           <div class="m">${esc(it.m)}</div><div class="tiny dim mt8">${SRC_LABEL[it.s]}${it.b ? ' · ' + esc(it.b) : ''}</div></div>
           <button class="iconbtn ${isBm(it.i) ? 'on' : ''}" data-bmid="${it.i}" aria-label="저장">${IC.star(isBm(it.i))}</button>
         </div>`).join('') || '<div class="empty">검색 결과가 없어요</div>'}
