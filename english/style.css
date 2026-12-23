@@ -164,3 +164,31 @@ summary{font-weight:700; font-size:14px; cursor:pointer}
 .sl-nav{display:grid; grid-template-columns:1fr 1.15fr 1fr; gap:8px; margin-top:10px}
 .sl-nav .btn{padding:0 8px; min-width:0}
 .sl-nav .btn[disabled]{opacity:.35}
+
+/* ===== 학습 탭 한 화면 개편 v2 (2026-12-24) ===== */
+body.is-study header.top{display:none}
+body.is-study .page{padding-bottom:0}
+.study-wrap{display:flex; flex-direction:column; height:calc(100vh - 62px - env(safe-area-inset-bottom)); height:calc(100dvh - 62px - env(safe-area-inset-bottom)); padding-top:6px; max-width:100%; min-width:0}
+.st-top{flex:none; display:flex; align-items:center; gap:8px; min-height:44px}
+.st-title{font-size:18px; font-weight:800; letter-spacing:-.03em; flex:none}
+.st-pos{flex:1; min-width:0; font-size:13px; color:var(--tx2); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.st-opts{flex:none; min-height:40px; padding:0 12px; font-size:13px; background:var(--card); border:1px solid var(--line); border-radius:999px}
+.st-quick{flex:none; padding:4px 0; gap:6px; flex-wrap:nowrap}
+.st-quick .chip{min-height:36px; background:var(--card); border:1px solid var(--line)}
+.st-quick .chip.on{background:var(--blue); color:#fff; border-color:var(--blue)}
+.st-body{flex:1; min-height:0; min-width:0; display:flex; flex-direction:column; padding:4px 0 76px}
+#studyCard{flex:1; min-height:0; display:flex; flex-direction:column}
+#studyCard>.row{flex:none}
+#studyCard .fc{flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:16px 16px 12px; border-radius:22px; box-shadow:var(--shadow)}
+#studyCard .fc .term{word-break:break-word; overflow-wrap:anywhere}
+#studyCard .fc .tap{padding-top:10px}
+.st-bar{position:fixed; left:0; right:0; bottom:calc(62px + env(safe-area-inset-bottom)); z-index:29; background:var(--bg); padding:6px 16px 8px; border-top:1px solid var(--line)}
+.st-bar-in{max-width:688px; margin:0 auto; min-height:48px; display:flex; align-items:center}
+.st-bar-in>*{width:100%}
+.st-bar .sl-nav{margin-top:0}
+.st-bar .grades{margin-top:0}
+.st-bar .row{width:100%}
+.st-bar-hint{text-align:center; font-size:12px; color:var(--tx3); padding:12px 4px}
+.opt-sec{margin-top:14px}
+.opt-lbl{font-size:12px; font-weight:700; color:var(--tx3); margin-bottom:6px}
+.sheet h2{font-size:18px; font-weight:800}
