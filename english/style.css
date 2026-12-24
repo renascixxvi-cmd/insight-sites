@@ -233,3 +233,23 @@ body.is-study .page{padding-bottom:0}
   .st-bar .grades button{min-height:48px}
   .fc .tap{padding-top:6px}
 }
+
+/* ===== Vocat 훑어보기 (2026-12-25) — SRS 복습과 분리된 훑어보기·모름/헷갈림 표시 ===== */
+.st-seg{flex:none; display:inline-flex; align-items:center; gap:0; background:var(--card); border:1px solid var(--line); border-radius:999px; padding:2px; min-width:0}
+.st-seg-b{min-height:30px; padding:0 10px; border-radius:999px; font-size:12.5px; font-weight:700; color:var(--tx3); white-space:nowrap; line-height:1}
+.st-seg-b.on{background:var(--blue); color:#fff}
+.vc-cnt{font-variant-numeric:tabular-nums; opacity:.75; font-weight:600}
+.chip.on .vc-cnt{opacity:.9}
+.vc-bar{display:grid; grid-template-columns:44px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 44px; gap:6px; width:100%}
+.vc-bar .btn{min-height:44px; padding:0 6px; font-size:13.5px; font-weight:800; border-radius:12px; min-width:0; white-space:nowrap}
+.vc-bar .vc-nav{background:var(--card); border:1px solid var(--line); color:var(--tx2); font-size:16px}
+.vc-bar .vc-nav[disabled]{opacity:.35}
+.vc-bar .vc-mark{background:var(--bg); color:var(--tx2); border:1px solid var(--line)}
+.vc-bar .vc-unknown.on{background:var(--red); color:#fff; border-color:var(--red)}
+.vc-bar .vc-fuzzy.on{background:var(--orange); color:#fff; border-color:var(--orange)}
+.vc-bar .vc-clear{background:var(--card); border:1px solid var(--line); color:var(--tx2)}
+.vc-bar .vc-clear[disabled]{opacity:.4}
+.fc.vc-mark-unknown{box-shadow:inset 0 0 0 2px var(--red)}
+.fc.vc-mark-fuzzy{box-shadow:inset 0 0 0 2px var(--orange)}
+/* 훑어보기·복습 중 토스트가 하단 조작 바를 가리지 않게 위로 */
+body.is-study .toast{bottom:calc(146px + env(safe-area-inset-bottom))}
