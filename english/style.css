@@ -10,6 +10,7 @@
   --orange:#e8830c; --orange-weak:#fdf1e1; --green:#00a05a; --green-weak:#e6f7ee;
   --shadow:0 1px 2px rgba(0,0,0,.03);
   --r:20px;
+  --tabh:56px;
 }
 @media (prefers-color-scheme: dark){
   :root{
@@ -78,23 +79,36 @@ header.top .sub{font-size:13px; color:var(--tx3); margin-top:2px}
 /* bottom tabs */
 nav.tabs{position:fixed; left:0; right:0; bottom:0; z-index:30; background:var(--card); border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom)}
 nav.tabs .in{max-width:720px; margin:0 auto; display:grid; grid-template-columns:repeat(5,1fr)}
-nav.tabs button{height:62px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; font-size:11px; font-weight:600; color:var(--tx3)}
-nav.tabs button svg{width:24px; height:24px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+nav.tabs button{height:var(--tabh,56px); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; font-size:11px; font-weight:600; color:var(--tx3)}
+nav.tabs button svg{width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
 nav.tabs button.on{color:var(--blue)}
 /* flashcard */
-.fc{background:var(--card); border-radius:24px; padding:22px 18px; min-height:320px; display:flex; flex-direction:column; cursor:pointer; user-select:none}
-.fc .front-tag{font-size:12px; font-weight:700; color:var(--blue); margin-bottom:10px}
-.fc .meaning{font-size:22px; font-weight:800; letter-spacing:-.02em; line-height:1.35}
-.fc .cloze{font-size:17px; line-height:1.6; margin-top:12px; color:var(--tx)}
+.fc{background:var(--card); border-radius:24px; padding:10px 18px 12px; min-height:0; display:flex; flex-direction:column; cursor:pointer; user-select:none}
+.fc .fc-head{flex:none; display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:40px; margin-right:-8px}
+.fc .fc-badges{display:flex; align-items:center; gap:6px; min-width:0; overflow:hidden; flex-wrap:nowrap; white-space:nowrap}
+.fc .fc-badges .badge{min-width:0; overflow:hidden; text-overflow:ellipsis; flex:0 1 auto}
+.fc .fc-badges .badge:first-child{flex:none}
+.fc .fc-acts{display:flex; align-items:center; flex:none}
+.fc .fc-acts .iconbtn{width:40px; height:40px}
+.fc .fc-main{flex:1 0 auto; min-height:0; display:flex; flex-direction:column; justify-content:flex-start; padding:4px 0}
+.fc.front .fc-main{justify-content:center; justify-content:safe center}
+.fc .front-tag{font-size:13px; font-weight:700; color:var(--blue); margin-bottom:10px}
+.fc .meaning{font-size:26px; font-weight:800; letter-spacing:-.02em; line-height:1.35}
+.fc .cloze{font-size:18px; line-height:1.6; margin-top:12px; color:var(--tx)}
 .fc .blank{display:inline-block; min-width:60px; border-bottom:2.5px solid var(--blue); color:var(--blue); font-weight:700; text-align:center}
-.fc .term{font-size:30px; font-weight:800; letter-spacing:-.02em; line-height:1.2; word-break:break-word}
-.fc .tap{font-size:12px; color:var(--tx3); margin-top:auto; text-align:center; padding-top:14px}
+.fc .term{font-size:var(--ts,36px); font-weight:800; letter-spacing:-.025em; line-height:1.15; word-break:break-word; overflow-wrap:anywhere}
+.fc .ipa{font-size:15px; padding:3px 8px}
+.fc .fc-meaning{font-weight:800; font-size:20px; line-height:1.4; margin-top:12px; letter-spacing:-.01em}
+.fc .wave{padding:12px 14px; margin-top:12px; font-size:15.5px; line-height:1.55}
+.fc .wave .btn.sm{min-height:36px}
+.fc .small{font-size:14px; line-height:1.6}
+.fc .tap{font-size:12.5px; color:var(--tx3); margin-top:0; text-align:center; padding-top:8px}
 .grades{display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:10px}
 .grades button{border-radius:14px; min-height:54px; font-weight:800; font-size:14px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px}
 .grades .lbl{font-size:11px; font-weight:600; opacity:.8}
 .g-again{background:var(--red-weak); color:var(--red)} .g-hard{background:var(--orange-weak); color:var(--orange)}
 .g-good{background:var(--blue-weak); color:var(--blue)} .g-easy{background:var(--green-weak); color:var(--green)}
-.progress{height:6px; border-radius:99px; background:var(--line); overflow:hidden; margin:8px 0 2px}
+.progress{height:4px; border-radius:99px; background:var(--line); overflow:hidden; margin:4px 0 0}
 .progress i{display:block; height:100%; background:var(--blue); border-radius:99px}
 /* list rows */
 .list{display:flex; flex-direction:column}
@@ -165,24 +179,22 @@ summary{font-weight:700; font-size:14px; cursor:pointer}
 .sl-nav .btn{padding:0 8px; min-width:0}
 .sl-nav .btn[disabled]{opacity:.35}
 
-/* ===== 학습 탭 한 화면 개편 v2 (2026-12-24) ===== */
+/* ===== 학습 탭 한 화면 개편 v3 (2026-12-24) — 중앙 카드·글자 확대 ===== */
+body.is-study{overflow:hidden}
 body.is-study header.top{display:none}
 body.is-study .page{padding-bottom:0}
-.study-wrap{display:flex; flex-direction:column; height:calc(100vh - 62px - env(safe-area-inset-bottom)); height:calc(100dvh - 62px - env(safe-area-inset-bottom)); padding-top:6px; max-width:100%; min-width:0}
-.st-top{flex:none; display:flex; align-items:center; gap:8px; min-height:44px}
+.study-wrap{display:flex; flex-direction:column; height:calc(100vh - var(--tabh) - env(safe-area-inset-bottom)); height:calc(100dvh - var(--tabh) - env(safe-area-inset-bottom)); padding-top:2px; max-width:100%; min-width:0}
+.st-top{flex:none; display:flex; align-items:center; gap:8px; min-height:38px}
 .st-title{font-size:18px; font-weight:800; letter-spacing:-.03em; flex:none}
 .st-pos{flex:1; min-width:0; font-size:13px; color:var(--tx2); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
-.st-opts{flex:none; min-height:40px; padding:0 12px; font-size:13px; background:var(--card); border:1px solid var(--line); border-radius:999px}
-.st-quick{flex:none; padding:4px 0; gap:6px; flex-wrap:nowrap}
-.st-quick .chip{min-height:36px; background:var(--card); border:1px solid var(--line)}
+.st-opts{flex:none; min-height:36px; padding:0 12px; font-size:13px; background:var(--card); border:1px solid var(--line); border-radius:999px}
+.st-quick{flex:none; padding:4px 0 2px; gap:6px; flex-wrap:nowrap}
+.st-quick .chip{min-height:34px; padding:0 12px; background:var(--card); border:1px solid var(--line)}
 .st-quick .chip.on{background:var(--blue); color:#fff; border-color:var(--blue)}
-.st-body{flex:1; min-height:0; min-width:0; display:flex; flex-direction:column; padding:4px 0 76px}
+.st-body{flex:1; min-height:0; min-width:0; display:flex; flex-direction:column; padding:2px 0 4px}
 #studyCard{flex:1; min-height:0; display:flex; flex-direction:column}
-#studyCard>.row{flex:none}
-#studyCard .fc{flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:16px 16px 12px; border-radius:22px; box-shadow:var(--shadow)}
-#studyCard .fc .term{word-break:break-word; overflow-wrap:anywhere}
-#studyCard .fc .tap{padding-top:10px}
-.st-bar{position:fixed; left:0; right:0; bottom:calc(62px + env(safe-area-inset-bottom)); z-index:29; background:var(--bg); padding:6px 16px 8px; border-top:1px solid var(--line)}
+#studyCard .fc{flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch}
+.st-bar{flex:none; margin:4px -16px 0; padding:5px 16px 6px; background:var(--bg); border-top:1px solid var(--line)}
 .st-bar-in{max-width:688px; margin:0 auto; min-height:48px; display:flex; align-items:center}
 .st-bar-in>*{width:100%}
 .st-bar .sl-nav{margin-top:0}
@@ -192,3 +204,16 @@ body.is-study .page{padding-bottom:0}
 .opt-sec{margin-top:14px}
 .opt-lbl{font-size:12px; font-weight:700; color:var(--tx3); margin-bottom:6px}
 .sheet h2{font-size:18px; font-weight:800}
+/* 짧은 모바일 뷰포트(주소창+툴바 있는 샘플러·안드로이드 브라우저)에서는 크롬을 더 조인다 */
+@media (max-height:760px){
+  :root{--tabh:52px}
+  .study-wrap{padding-top:0}
+  .st-top{min-height:36px}
+  .st-quick{padding:3px 0 1px}
+  .st-quick .chip{min-height:32px; padding:0 11px; font-size:12.5px}
+  .progress{margin:3px 0 1px}
+  .st-bar{margin-top:3px; padding:4px 16px 5px}
+  .st-bar .btn{min-height:44px}
+  .st-bar .grades button{min-height:48px}
+  .fc .tap{padding-top:6px}
+}

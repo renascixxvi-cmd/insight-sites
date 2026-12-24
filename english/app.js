@@ -20,6 +20,11 @@
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const nf = (n) => Number(n || 0).toLocaleString('ko-KR');
+  // 표제어 길이에 맞춘 큰 글자 크기(중앙 카드 확대 v3). 짧은 단어일수록 크게.
+  function termPx(t, base) {
+    const n = String(t == null ? '' : t).length;
+    return n > 46 ? Math.round(base * 0.52) : n > 34 ? Math.round(base * 0.61) : n > 26 ? Math.round(base * 0.70) : n > 18 ? Math.round(base * 0.80) : n > 12 ? Math.round(base * 0.91) : base;
+  }
   // 발음 기호(IPA)는 단어·짧은 표현(4단어 이하)에만 보여 준다. 문장(it.s === 'sentence')과 긴 표현·예문은 생략.
   function ipaOf(it) {
     if (!it || !it.p) return '';
@@ -603,42 +608,45 @@
     const wf = prefs.wordFront || {};
     const anim = slideState.dir > 0 ? ' anim-next' : slideState.dir < 0 ? ' anim-prev' : '';
     slideState.dir = 0;
-    const len = String(it.t || '').length;
-    const termSize = len > 34 ? 19 : len > 26 ? 22 : len > 16 ? 26 : 32;
-    const head = `<div class="row between mb8"><div class="row wrap" style="gap:6px"><span class="badge blue">${SRC_LABEL[it.s] || it.s}</span>${it.b ? `<span class="badge">${esc(it.b)}${it.pg ? ' · ' + esc(it.pg) : ''}</span>` : ''}${(it.fl || []).includes('조각') ? '<span class="badge orange">원문 조각</span>' : ''}</div><div class="row"><button class="iconbtn ${bm ? 'on' : ''}" id="cardBm" aria-label="저장">${IC.star(bm)}</button><button class="iconbtn" id="cardInfo" aria-label="상세">${IC.more}</button></div></div>`;
+    const termSize = termPx(it.t, 44);
+    const head = `<div class="fc-head"><div class="fc-badges"><span class="badge blue">${SRC_LABEL[it.s] || it.s}</span>${it.b ? `<span class="badge">${esc(it.b)}${it.pg ? ' · ' + esc(it.pg) : ''}</span>` : ''}${(it.fl || []).includes('조각') ? '<span class="badge orange">원문 조각</span>' : ''}</div><div class="fc-acts"><button class="iconbtn ${bm ? 'on' : ''}" id="cardBm" aria-label="저장">${IC.star(bm)}</button><button class="iconbtn" id="cardInfo" aria-label="상세">${IC.more}</button></div></div>`;
     if (!studyState.flipped) {
-      box.innerHTML = `${head}
-        <div class="fc wordfc sl-card${anim}" id="fcCard">
+      box.innerHTML = `<div class="fc wordfc sl-card${anim} front" id="fcCard">
+        ${head}
+        <div class="fc-main">
           <div class="front-tag">전체 슬라이드 · 탭하면 뒤집혀요</div>
           <div class="row between" style="align-items:flex-start;gap:10px">
-            <div class="grow"><div class="term" style="font-size:${termSize}px">${esc(it.t)}</div>
+            <div class="grow"><div class="term" style="--ts:${termSize}px">${esc(it.t)}</div>
               ${wf.ipa && ipa ? `<div class="ipa mt8" style="display:inline-block">${esc(ipa)}</div>` : ''}
             </div>
             ${wf.listen ? `<button class="iconbtn" data-speak="${esc(it.t)}" aria-label="발음 듣기">${IC.spk}</button>` : ''}
           </div>
-          ${wf.meaning ? `<div class="mt12" style="font-weight:800;font-size:18px">${esc(it.m)}</div>` : ''}
-          ${wf.example && it.e ? `<div class="cloze" style="font-size:15px">${esc(it.e)}</div>${it.k ? `<div class="small dim mt8">${esc(it.k)}</div>` : ''}` : ''}
+          ${wf.meaning ? `<div class="mt12" style="font-weight:800;font-size:19px">${esc(it.m)}</div>` : ''}
+          ${wf.example && it.e ? `<div class="cloze" style="font-size:16px">${esc(it.e)}</div>${it.k ? `<div class="small dim mt8">${esc(it.k)}</div>` : ''}` : ''}
           ${wf.nuance ? (it.h ? `<div class="small muted mt12">💡 ${esc(it.h)}</div>` : '') + (it.n ? `<div class="small muted mt12">${esc(it.n)}</div>` : '') : ''}
           ${wf.related && (it.r || it.x) ? `<div class="small muted mt12">${esc(it.r || it.x)}</div>` : ''}
-          <div class="tap">탭하면 뒤집혀요 · 좌우로 밀어 넘기기</div>
-        </div>`;
+        </div>
+        <div class="tap">탭하면 뒤집혀요 · 좌우로 밀어 넘기기</div>
+      </div>`;
     } else {
-      box.innerHTML = `${head}
-        <div class="fc sl-card${anim}" id="fcCard">
+      box.innerHTML = `<div class="fc sl-card${anim}" id="fcCard">
+        ${head}
+        <div class="fc-main">
           <div class="front-tag">뜻과 예문</div>
           <div class="row between" style="align-items:flex-start;gap:10px">
-            <div class="grow"><div class="term" style="font-size:${Math.max(18, termSize - 5)}px">${esc(it.t)}</div>${ipa ? `<div class="ipa mt8" style="display:inline-block">${esc(ipa)}</div>` : ''}${it.o ? ` <span class="badge mt8">${esc(it.o)}</span>` : ''}</div>
+            <div class="grow"><div class="term" style="--ts:${termPx(it.t, 34)}px">${esc(it.t)}</div>${ipa ? `<div class="ipa mt8" style="display:inline-block">${esc(ipa)}</div>` : ''}${it.o ? ` <span class="badge mt8">${esc(it.o)}</span>` : ''}</div>
             <button class="iconbtn" data-speak="${esc(it.t)}" aria-label="발음 듣기">${IC.spk}</button>
           </div>
-          <div class="mt12" style="font-weight:700;font-size:17px">${esc(it.m)}</div>
+          <div class="fc-meaning">${esc(it.m)}</div>
           ${it.h ? `<div class="small muted mt8">💡 ${esc(it.h)}</div>` : ''}
           ${it.e ? `<div class="wave" style="background:var(--card2)"><div class="row between"><b class="small">예문</b><button class="btn sm" data-speak="${esc(it.e)}">듣기</button></div><div class="mt8">${esc(it.e)}</div>${it.k ? `<div class="small muted mt8">${esc(it.k)}</div>` : ''}</div>` : ''}
           ${it.n ? `<div class="small mt12"><b class="dim">원어민 뉘앙스</b><br>${esc(it.n)}</div>` : ''}
           ${it.r ? `<div class="small mt8"><b class="dim">${it.s === 'sentence' ? '핵심 표현' : it.o === '문장 틀' ? '관련 틀' : '관련 표현'}</b><br>${esc(it.r)}</div>` : ''}
           ${it.x ? `<div class="small mt8"><b class="dim">${it.s === 'bw' ? '원본 하이라이트' : it.s === 'phrase' ? '구문 구조' : it.s === 'sentence' ? '문장 구조·문법' : '핵심 표현'}</b><br>${esc(it.x)}</div>` : ''}
           <div class="row wrap mt12" style="gap:10px"><a href="${esc(ppUrl(it.t))}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="small" style="font-weight:700">PlayPhrase에서 실제 쓰임 보기 ↗</a></div>
-          <div class="tap">탭하면 앞면으로</div>
-        </div>`;
+        </div>
+        <div class="tap">탭하면 앞면으로</div>
+      </div>`;
     }
     studyBar(`<div class="sl-nav">
       <button class="btn sl-prev" id="slPrev" ${slideState.idx <= 0 ? 'disabled' : ''}>← 이전</button>
@@ -734,8 +742,8 @@
         <div class="st-body" id="studyBody">
           ${it ? `<div id="studyCard"></div>` : `<div class="card"><div class="empty">지금 복습할 카드가 없어요.<br><span class="small">다른 필터를 고르거나 새 카드를 불러와 보세요.</span></div>${isSlide ? '' : '<button class="btn primary" id="moreCards">새 카드 20장 더 보기</button>'}</div>`}
         </div>
-      </div>
-      <div class="st-bar" id="studyBar"><div class="st-bar-in" id="studyBarIn"></div></div>`;
+        <div class="st-bar" id="studyBar"><div class="st-bar-in" id="studyBarIn"></div></div>
+      </div>`;
     $$('[data-quick]').forEach(b => b.onclick = () => {
       prefs.quick = b.dataset.quick; prefs.deckSrc = 'all'; savePrefs();
       studyState.queue = []; buildQueue();
@@ -812,45 +820,49 @@
     if (!box) return;
     const s = srsGet(it.i);
     const bm = isBm(it.i);
-    const head = `<div class="row between mb8"><div class="row wrap" style="gap:6px"><span class="badge blue">${SRC_LABEL[it.s] || it.s}</span>${(it.fl || []).includes('조각') ? '<span class="badge orange">원문 조각</span>' : ''}${s.reps ? `<span class="badge green">${dueLabel(s.last)} → ${dueLabel(s.due)}</span>` : '<span class="badge">새 카드</span>'}</div><div class="row"><button class="iconbtn ${bm ? 'on' : ''}" id="cardBm" aria-label="저장">${IC.star(bm)}</button><button class="iconbtn" id="cardInfo" aria-label="상세">${IC.more}</button></div></div>`;
+    const head = `<div class="fc-head"><div class="fc-badges"><span class="badge blue">${SRC_LABEL[it.s] || it.s}</span>${(it.fl || []).includes('조각') ? '<span class="badge orange">원문 조각</span>' : ''}${s.reps ? `<span class="badge green">${dueLabel(s.last)} → ${dueLabel(s.due)}</span>` : '<span class="badge">새 카드</span>'}</div><div class="fc-acts"><button class="iconbtn ${bm ? 'on' : ''}" id="cardBm" aria-label="저장">${IC.star(bm)}</button><button class="iconbtn" id="cardInfo" aria-label="상세">${IC.more}</button></div></div>`;
 
     if (studyState.mode === 'word') {
       const wf = prefs.wordFront || {};
       if (!studyState.flipped) {
-        box.innerHTML = `${head}
-          <div class="fc wordfc" id="fcCard">
+        box.innerHTML = `<div class="fc wordfc front" id="fcCard">
+          ${head}
+          <div class="fc-main">
             <div class="front-tag">단어 카드 · 탭하면 뜻이 펼쳐져요</div>
             <div class="row between" style="align-items:flex-start;gap:10px">
-              <div class="grow"><div class="term" style="font-size:32px">${esc(it.t)}</div>
+              <div class="grow"><div class="term" style="--ts:${termPx(it.t, 44)}px">${esc(it.t)}</div>
                 ${wf.ipa && ipaOf(it) ? `<div class="ipa mt8" style="display:inline-block">${esc(ipaOf(it))}</div>` : ''}
               </div>
               ${wf.listen ? `<button class="iconbtn" data-speak="${esc(it.t)}" aria-label="발음 듣기">${IC.spk}</button>` : ''}
             </div>
-            ${wf.meaning ? `<div class="mt12" style="font-weight:800;font-size:18px">${esc(it.m)}</div>` : ''}
-            ${wf.example && it.e ? `<div class="cloze" style="font-size:15px">${esc(it.e)}</div>${it.k ? `<div class="small dim mt8">${esc(it.k)}</div>` : ''}` : ''}
+            ${wf.meaning ? `<div class="mt12" style="font-weight:800;font-size:19px">${esc(it.m)}</div>` : ''}
+            ${wf.example && it.e ? `<div class="cloze" style="font-size:16px">${esc(it.e)}</div>${it.k ? `<div class="small dim mt8">${esc(it.k)}</div>` : ''}` : ''}
             ${wf.nuance ? (it.h ? `<div class="small muted mt12">💡 ${esc(it.h)}</div>` : '') + (it.n ? `<div class="small muted mt12">${esc(it.n)}</div>` : '') : ''}
             ${wf.related && (it.r || it.x) ? `<div class="small muted mt12">${esc(it.r || it.x)}</div>` : ''}
-            <div class="tap">카드를 탭하면 뒤집혀요</div>
-          </div>`;
+          </div>
+          <div class="tap">카드를 탭하면 뒤집혀요</div>
+        </div>`;
         studyBar(`<div class="row" style="gap:8px"><button class="btn primary grow" id="btnFlip">뒤집기</button></div>`);
         const card = $('#fcCard'); if (card) card.onclick = () => { studyState.flipped = true; if (prefs.autoSpeak) speak(it.t); renderStudyCard(it); };
         const bf = $('#btnFlip'); if (bf) bf.onclick = () => { studyState.flipped = true; renderStudyCard(it); };
       } else {
-        box.innerHTML = `${head}
-          <div class="fc" id="fcCard">
+        box.innerHTML = `<div class="fc" id="fcCard">
+          ${head}
+          <div class="fc-main">
             <div class="front-tag">뜻과 예문</div>
             <div class="row between" style="align-items:flex-start;gap:10px">
-              <div class="grow"><div class="term" style="font-size:28px">${esc(it.t)}</div>${ipaOf(it) ? `<div class="ipa mt8" style="display:inline-block">${esc(ipaOf(it))}</div>` : ''}${it.o ? ` <span class="badge mt8">${esc(it.o)}</span>` : ''}</div>
+              <div class="grow"><div class="term" style="--ts:${termPx(it.t, 34)}px">${esc(it.t)}</div>${ipaOf(it) ? `<div class="ipa mt8" style="display:inline-block">${esc(ipaOf(it))}</div>` : ''}${it.o ? ` <span class="badge mt8">${esc(it.o)}</span>` : ''}</div>
               <button class="iconbtn" data-speak="${esc(it.t)}" aria-label="발음 듣기">${IC.spk}</button>
             </div>
-            <div class="mt12" style="font-weight:700;font-size:17px">${esc(it.m)}</div>
+            <div class="fc-meaning">${esc(it.m)}</div>
             ${it.h ? `<div class="small muted mt8">💡 ${esc(it.h)}</div>` : ''}
             ${it.e ? `<div class="wave" style="background:var(--card2)"><div class="row between"><b class="small">예문</b><button class="btn sm" data-speak="${esc(it.e)}">듣기</button></div><div class="mt8">${esc(it.e)}</div>${it.k ? `<div class="small muted mt8">${esc(it.k)}</div>` : ''}</div>` : ''}
             ${it.n ? `<div class="small mt12"><b class="dim">원어민 뉘앙스</b><br>${esc(it.n)}</div>` : ''}
             ${it.r ? `<div class="small mt8"><b class="dim">${it.s === 'sentence' ? '핵심 표현' : it.o === '문장 틀' ? '관련 틀' : '관련 표현'}</b><br>${esc(it.r)}</div>` : ''}
             ${it.x ? `<div class="small mt8"><b class="dim">${it.s === 'bw' ? '원본 하이라이트' : it.s === 'phrase' ? '구문 구조' : it.s === 'sentence' ? '문장 구조·문법' : '핵심 표현'}</b><br>${esc(it.x)}</div>` : ''}
             <div class="row wrap mt12" style="gap:10px"><a href="${esc(ppUrl(it.t))}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="small" style="font-weight:700">PlayPhrase ↗</a></div>
-          </div>`;
+          </div>
+        </div>`;
         studyBar(gradeButtonsHTML(it));
         const card = $('#fcCard'); if (card) card.onclick = () => { studyState.flipped = false; renderStudyCard(it); };
         bindGrades(it);
@@ -858,24 +870,28 @@
     } else if (studyState.mode === 'card') {
       if (!studyState.flipped) {
         const cz = clozeify(it);
-        box.innerHTML = `${head}
-          <div class="fc" id="fcCard">
+        box.innerHTML = `<div class="fc front" id="fcCard">
+          ${head}
+          <div class="fc-main">
             <div class="front-tag">뜻을 보고 영어 표현 떠올리기</div>
             <div class="meaning">${esc(it.m)}</div>
             ${cz ? `<div class="cloze">${esc(cz).replace('_____', '<span class="blank">_____</span>')}</div>` : (it.h ? `<div class="small muted mt12">💡 ${esc(it.h)}</div>` : '')}
-            <div class="tap">카드를 탭하면 뒤집혀요</div>
-          </div>`;
+          </div>
+          <div class="tap">카드를 탭하면 뒤집혀요</div>
+        </div>`;
         studyBar(`<div class="row" style="gap:8px"><button class="btn primary grow" id="btnFlip">뒤집기</button><button class="btn sm" id="btnHint">힌트</button></div>`);
       } else {
-        box.innerHTML = `${head}
-          <div class="fc" id="fcCard">
+        box.innerHTML = `<div class="fc" id="fcCard">
+          ${head}
+          <div class="fc-main">
             <div class="front-tag">정답</div>
-            <div class="row between" style="align-items:flex-start"><div class="grow"><div class="term">${esc(it.t)}</div>${ipaOf(it) ? `<div class="ipa mt8" style="display:inline-block">${esc(ipaOf(it))}</div>` : ''}</div><button class="iconbtn" id="btnSpeakTerm" aria-label="발음 듣기">${IC.spk}</button></div>
-            <div class="mt12" style="font-weight:700">${esc(it.m)}</div>
-            ${it.e ? `<div class="cloze" style="font-size:15px">${esc(it.e)}</div>${it.k ? `<div class="small dim mt8">${esc(it.k)}</div>` : ''}` : ''}
+            <div class="row between" style="align-items:flex-start"><div class="grow"><div class="term" style="--ts:${termPx(it.t, 34)}px">${esc(it.t)}</div>${ipaOf(it) ? `<div class="ipa mt8" style="display:inline-block">${esc(ipaOf(it))}</div>` : ''}</div><button class="iconbtn" id="btnSpeakTerm" aria-label="발음 듣기">${IC.spk}</button></div>
+            <div class="fc-meaning">${esc(it.m)}</div>
+            ${it.e ? `<div class="cloze" style="font-size:16px">${esc(it.e)}</div>${it.k ? `<div class="small dim mt8">${esc(it.k)}</div>` : ''}` : ''}
             ${it.n ? `<div class="small muted mt12">${esc(it.n)}</div>` : ''}
             <div class="row wrap mt12" style="gap:10px"><a href="${esc(ppUrl(it.t))}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="small" style="font-weight:700">PlayPhrase ↗</a></div>
-          </div>`;
+          </div>
+        </div>`;
         studyBar(gradeButtonsHTML(it));
       }
       const card = $('#fcCard'); if (card) card.onclick = () => { studyState.flipped = !studyState.flipped; if (studyState.flipped && prefs.autoSpeak) speak(it.t); renderStudyCard(it); };
@@ -892,28 +908,32 @@
         quizOptions = shuffle([it.t].concat(wrong), r);
       }
       const done = studyState.answered;
-      box.innerHTML = `${head}
-        <div class="fc" style="cursor:default">
+      box.innerHTML = `<div class="fc" style="cursor:default">
+        ${head}
+        <div class="fc-main">
           <div class="front-tag">${cz ? '빈칸에 들어갈 표현 고르기' : '뜻에 맞는 영어 표현 고르기'}</div>
-          <div class="cloze" style="font-size:18px">${cz ? esc(cz).replace('_____', '<span class="blank">_____</span>') : esc(it.m)}</div>
+          <div class="cloze" style="font-size:19px">${cz ? esc(cz).replace('_____', '<span class="blank">_____</span>') : esc(it.m)}</div>
           ${cz ? `<div class="small muted mt8">${esc(it.m)}</div>` : ''}
           <div class="mt12" style="display:flex;flex-direction:column;gap:8px">
             ${quizOptions.map((o, n) => { const cls = done == null ? '' : (o === it.t ? 'background:var(--green-weak);color:var(--green)' : (o === done ? 'background:var(--red-weak);color:var(--red)' : '')); return `<button class="btn" style="${cls};justify-content:flex-start" data-opt="${esc(o)}">${n + 1}. ${esc(o)}</button>`; }).join('')}
           </div>
           ${done != null ? `<div class="card flat mt12"><div style="font-weight:800">${done === it.t ? '정답이에요!' : '아쉬워요. 정답은 ' + esc(it.t)}</div><div class="small mt8">${esc(it.m)}</div>${it.e ? `<div class="small muted mt8">${esc(it.e)}</div>` : ''}</div>` : ''}
-        </div>`;
+        </div>
+      </div>`;
       if (done == null) { studyBar(`<div class="st-bar-hint">보기에서 답을 고르면 채점 버튼이 나타나요</div>`); $$('[data-opt]').forEach(b => b.onclick = () => { studyState.answered = b.dataset.opt; renderStudyCard(it); }); }
       else { studyBar(gradeButtonsHTML(it)); bindGrades(it); }
     } else {
-      box.innerHTML = `${head}
-        <div class="fc" style="cursor:default">
+      box.innerHTML = `<div class="fc front" style="cursor:default">
+        ${head}
+        <div class="fc-main">
           <div class="front-tag">뜻을 보고 영어로 말하거나 써 보세요</div>
           <div class="meaning">${esc(it.m)}</div>
           ${it.h ? `<div class="small muted mt8">💡 ${esc(it.h)}</div>` : ''}
           <div class="mt12"><input class="input" id="recallInput" placeholder="영어 표현 입력" autocomplete="off" autocapitalize="off"></div>
           <button class="btn primary mt12" id="recallCheck">확인</button>
           <div id="recallResult" class="mt12"></div>
-        </div>`;
+        </div>
+      </div>`;
       studyBar(`<div class="st-bar-hint">답을 입력하고 확인을 누르면 채점 버튼이 나타나요</div>`);
       const check = () => {
         const inp = ($('#recallInput').value || '').trim();
