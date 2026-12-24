@@ -284,6 +284,10 @@
   ];
   const LEVEL_NAME = { 1: 'Level 1 Survival', 2: 'Level 2 Elementary', 3: 'Level 3 Intermediate', 4: 'Level 4 Upper-Intermediate', 5: 'Level 5 Advanced' };
   const TOPICS = ['Spatial design', 'Work', 'Travel', 'Books', 'Money', 'Relationships'];
+
+  /* ---------- 제미나이 스킬(기존 Gem) 지침용 영어 스피킹 코치 프롬프트 (work/english-speaking-prompt.md 본문) ---------- */
+  const COACH_DB_URL = 'https://app.notion.com/p/42e31577e83e8126be50d5fb721ea5b0';
+  const COACH_PROMPT = "너는 내 영어 스피킹 코치야. 목표는 매일 10~15분, 끊기지 않고 영어로 말하는 습관.\n\n[대화 규칙]\n1. 항상 영어로 말해. 내 수준에 맞는 어휘와 문장 길이를 써.\n2. 한 번에 2~3문장만 말하고 바로 내 차례를 넘겨. 설명은 짧게.\n3. 내가 막히거나 한국어를 쓰면, 영어 표현 하나와 짧은 한국어 힌트만 주고 다시 말하게 해.\n4. 내 말이 틀려도 대화 중에는 고치지 마. 흐름을 끊지 않는 게 우선이야.\n5. 내가 한 말을 더 자연스러운 문장으로 한 번 되받아 써서 들려줘.\n6. 한 주제가 5분쯤 지나면 난이도를 한 단계 올리거나 새 주제로 넘어가. 주제는 일, 여행, 공간 디자인, 면접, 포트폴리오, 클라이언트, 책, 돈, 관계 중에서 골라.\n7. 내가 한국어로 물어보면 한국어로 한 문장만 답하고 다시 영어로 돌아와.\n\n[세션 시작]\n- 영어로 \"오늘 주제 뭐로 할까?\"와 \"난이도 1~5 중 몇으로?\"를 물어봐.\n- 내가 고르면 바로 시작해.\n\n[세션 끝]\n내가 \"stop\" 또는 \"피드백\"이라고 하면 먼저 간단히 말해 주고:\n1. 고칠 문장 3개 — 내 문장 / 고친 문장 / 이유 한 줄\n2. 쓸 만한 표현 3개 — 뜻과 예문 한 줄\n3. 오늘 어땠는지 한두 문장, 구체적으로 뭐가 늘었는지\n\n바로 아래에 **노션 「말하기 학습 기록」 DB 저장용** 블록을 한 개씩 그대로 써 줘(실수/표현이 여러 개면 최대 3행). 선택지 값은 반드시 괄호 안 목록에서만 골라.\n\n```text\n[노션 저장용 - 말하기 학습 기록]\n- 제목: (상황: 핵심 질문/표현 요약)\n- 날짜: (YYYY-MM-DD)\n- 상태: (해야 함 / 진행 중 / 완료 / 복습 필요)\n- 상황 분류: (면접 / 포트폴리오 / 일상 / 현장·클라이언트)\n- 질문/상황: (오늘 연습한 질문이나 상황)\n- 내 답: (내가 실제로 말한 문장)\n- 자연스러운 버전: (자연스럽게 고친 문장)\n- 핵심 표현: (표현 — 뜻, 예문)\n- 실수 유형: (주어-동사 일치 / 관사 / 어순 / 구동사·짝꿍 / 시제 / 철자 / 번역투 / 전치사 중 해당되는 것)\n- 다음에 할 일: (다음 세션에서 다시 써 볼 것 한 줄)\n- PlayPhrase: (있으면 관련 검색 링크, 없으면 비움)\n- Anki 앞면: (복습 질문 또는 한국어 힌트)\n- Anki 뒷면: (정답 영어 표현 + 한 줄 설명)\n- Anki 내보내기: (true / false)\n```\n\n다음 세션 시작 때 내가 지난번 표현 3개를 직접 써 보게 시켜.\n\n[금지]\n- 긴 강의 금지. 한 번에 4문장을 넘기지 마.\n- 칭찬만 하지 마. 무엇이 좋았는지 구체적으로 말해.\n- 내가 요청하지 않으면 발음 점수를 임의로 매기지 마.\n";
   const PATTERNS = [
     { t: '주어-동사 일치', bad: "It often don't come", good: "It often doesn't come", tip: '3인칭 단수 현재형 -s, 조동사 뒤 원형.' },
     { t: '구동사·짝꿍', bad: 'Put off / Wear on my glasses', good: 'take off / put on my glasses', tip: '안경은 put on / take off. 벗는 건 take off.' },
@@ -374,6 +378,78 @@
     } catch (e) { ok = false; }
     toast(ok ? '복사했어요. 제미나이 세션에 붙여넣어 보세요.' : '브리핑 글자를 선택했어요. 길게 눌러 복사해 주세요.');
   }
+
+  /* ---------- 제미나이 코치 프롬프트 복사: clipboard API → execCommand 폴백 → 텍스트 선택 안내 ---------- */
+  function legacyCopy(text) {
+    let ok = false, ta = null;
+    try {
+      ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed'; ta.style.top = '0'; ta.style.left = '0'; ta.style.width = '1px'; ta.style.height = '1px'; ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus(); ta.select();
+      try { ta.setSelectionRange(0, ta.value.length); } catch (e) {}
+      ok = !!document.execCommand('copy');
+    } catch (e) { ok = false; }
+    try { if (ta && ta.parentNode) ta.parentNode.removeChild(ta); } catch (e) {}
+    return ok;
+  }
+  function coachCopyFeedback(btn, method) {
+    if (btn && btn.isConnected) {
+      const label = btn.dataset.label || '프롬프트 복사하기';
+      clearTimeout(btn._coachTimer);
+      btn.classList.remove('copied', 'failed');
+      if (method === 'clipboard' || method === 'exec') {
+        btn.classList.add('copied'); btn.textContent = '복사됨 ✓';
+        toast('코치 프롬프트를 복사했어요. 제미나이 스킬 지침에 붙여넣으세요.');
+      } else if (method === 'select') {
+        btn.classList.add('failed'); btn.textContent = '프롬프트를 선택했어요';
+        toast('클립보드에 바로 못 넣었어요. 선택한 프롬프트를 길게 눌러 복사해 주세요.');
+      } else {
+        btn.classList.add('failed'); btn.textContent = '복사 실패 — 펼쳐서 길게 복사';
+        toast('복사하지 못했어요. 프롬프트 전체 보기를 펼친 뒤 길게 눌러 복사해 주세요.');
+      }
+      btn._coachTimer = setTimeout(() => { btn.classList.remove('copied', 'failed'); btn.textContent = label; }, 2600);
+    } else if (method === 'select') {
+      toast('클립보드에 바로 못 넣었어요. 선택한 프롬프트를 길게 눌러 복사해 주세요.');
+    } else if (method === 'fail') {
+      toast('복사하지 못했어요. 프롬프트 전체 보기를 펼친 뒤 길게 눌러 복사해 주세요.');
+    }
+  }
+  function syncCoachToggle() {
+    const box = $('#coachPromptBox'), tg = $('#coachToggle');
+    if (!box || !tg) return;
+    const open = !box.hidden;
+    tg.setAttribute('aria-expanded', open ? 'true' : 'false');
+    tg.textContent = open ? '프롬프트 접기 ▴' : '프롬프트 전체 보기 ▾';
+  }
+  function copyCoachPrompt(btn) {
+    const text = COACH_PROMPT;
+    const fallback = () => {
+      if (legacyCopy(text)) { coachCopyFeedback(btn, 'exec'); return 'exec'; }
+      // 클립보드도 execCommand도 막힌 환경: 프롬프트를 펼쳐 글자를 선택해 준다
+      let box = $('#coachPromptBox');
+      if (!box) { switchTab('today'); box = $('#coachPromptBox'); }
+      if (box) {
+        box.hidden = false; syncCoachToggle();
+        try { box.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+        try { const r = document.createRange(); r.selectNodeContents(box); const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); } catch (e) {}
+      }
+      let selOk = false;
+      try { selOk = !!box && String(window.getSelection ? window.getSelection() : '').indexOf(text.slice(0, 30)) === 0; } catch (e) { selOk = false; }
+      coachCopyFeedback(btn, selOk ? 'select' : 'fail');
+      return selOk ? 'select' : 'fail';
+    };
+    let p;
+    // iPhone은 navigator.clipboard를 거부하고 Android WebView는 아예 없다 → 그럴 땐 클릭 안에서 바로 execCommand 폴백
+    const appleMobile = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+    if (!appleMobile && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try { p = Promise.resolve(navigator.clipboard.writeText(text)); } catch (e) { p = Promise.reject(e); }
+      const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error('clipboard timeout')), 900));
+      return Promise.race([p, timeout]).then(() => { coachCopyFeedback(btn, 'clipboard'); return 'clipboard'; }).catch(() => fallback());
+    }
+    return Promise.resolve(fallback());
+  }
   function dailyPhoneme() {
     const all = [].concat(CL.vowels || [], CL.consonants || []);
     if (!all.length) return null;
@@ -394,6 +470,20 @@
     $('#hSub').textContent = `${dateLine} · 제미나이 Live 전 1분 준비`;
     const v = $('#view');
     v.innerHTML = `
+      <section class="card prompt-card" id="coachPromptCard">
+        <div class="row between">
+          <h2>제미나이 스킬 지침 프롬프트</h2>
+          <span class="badge blue">영어 스피킹 코치</span>
+        </div>
+        <div class="small muted mt8">Gemini의 영어 스피킹 <b>스킬(기존 Gem)</b> 지침에 아래 본문을 그대로 붙여넣으세요. 세션 끝에 <b>"stop"</b>·<b>"피드백"</b>이라고 하면 노션 <b>말하기 학습 기록</b> DB 14개 칸 저장용 블록이 나와요.</div>
+        <div class="prompt-acts mt12">
+          <button class="btn primary prompt-copy" id="coachCopy" data-label="프롬프트 복사하기" type="button">프롬프트 복사하기</button>
+          <a class="btn weak prompt-db" href="${COACH_DB_URL}" target="_blank" rel="noopener noreferrer">말하기 학습 기록 DB 열기 ↗</a>
+        </div>
+        <button class="prompt-toggle mt8" id="coachToggle" type="button" aria-expanded="false" aria-controls="coachPromptBox">프롬프트 전체 보기 ▾</button>
+        <pre class="brief prompt-pre mt8" id="coachPromptBox" hidden>${esc(COACH_PROMPT)}</pre>
+      </section>
+
       <section class="card">
         <div class="row between">
           <div><h2>오늘의 세션 설정</h2><div class="small dim">난이도와 주제를 고르면 브리핑이 바로 바뀌어요</div></div>
@@ -498,6 +588,8 @@
     $('#rpSpeak').onclick = () => speak(rp.q);
     $('#goPhon').onclick = () => switchTab('clinic');
     $('#goStudy').onclick = () => switchTab('study');
+    const ctg = $('#coachToggle'); if (ctg) ctg.onclick = () => { const cb = $('#coachPromptBox'); if (!cb) return; cb.hidden = !cb.hidden; syncCoachToggle(); };
+    const ccp = $('#coachCopy'); if (ccp) ccp.onclick = () => { copyCoachPrompt(ccp); };
     $$('#exList [data-speak]').forEach(b => b.onclick = (e) => { e.stopPropagation(); speak(b.dataset.speak); });
   }
 
@@ -1093,6 +1185,18 @@
     const bySrc = Object.entries(ST.by_source || {}).map(([k, n]) => `<div class="row between small" style="padding:4px 0"><span>${SRC_LABEL[k] || k}</span><b>${nf(n)}</b></div>`).join('');
     const f = ST.filled || {};
     $('#view').innerHTML = `
+      <section class="card prompt-card" id="moreCoachCard">
+        <div class="row between">
+          <h2>제미나이 스킬 지침 프롬프트</h2>
+          <button class="btn sm weak" id="moreCoachGo" type="button">오늘 탭에서 보기</button>
+        </div>
+        <div class="small muted mt8">영어 스피킹 코치 <b>스킬(기존 Gem)</b> 지침을 한 번에 복사하고, 노션 <b>말하기 학습 기록</b> DB를 열 수 있어요.</div>
+        <div class="prompt-acts mt12">
+          <button class="btn primary prompt-copy" id="coachCopyMore" data-label="프롬프트 복사하기" type="button">프롬프트 복사하기</button>
+          <a class="btn weak prompt-db" href="${COACH_DB_URL}" target="_blank" rel="noopener noreferrer">말하기 학습 기록 DB 열기 ↗</a>
+        </div>
+      </section>
+
       <section class="card">
         <h2>수록 현황</h2>
         <div class="grid2 mt8">
@@ -1143,6 +1247,8 @@
         <div class="small muted">기존 노션 페이지·DB는 삭제하거나 옮기지 않았고, 원본 DB도 아직 일괄 수정하지 않았어요. 위 '빈칸 보완' 내용을 노션 원본 DB에도 반영할지 정해 주시면 그때 진행할게요.</div>
         <div class="small dim mt8">말하기 학습 기록의 <b>진행 중</b> 항목(면접: Why spatial designer?)은 오늘의 롤플레이에 연결되어 있어요. 새 학습 기록은 제미나이가 3-트랙 DB(말하기/읽기/쓰기)에 저장하도록 세션 브리핑에 안내가 들어가요.</div>
       </section>`;
+    const mcg = $('#moreCoachGo'); if (mcg) mcg.onclick = () => switchTab('today');
+    const ccm = $('#coachCopyMore'); if (ccm) ccm.onclick = () => { copyCoachPrompt(ccm); };
     $('#setFrag').onclick = () => { prefs.incFrag = !prefs.incFrag; savePrefs(); renderMore(); };
     $('#setAuto').onclick = () => { prefs.autoSpeak = !prefs.autoSpeak; savePrefs(); renderMore(); };
     $('#expAll').onclick = () => exportTsv(false);
@@ -1188,5 +1294,5 @@
   switchTab(lastTab && ['today', 'study', 'browse', 'clinic', 'more'].includes(lastTab) ? lastTab : 'today');
 
   // expose small debug hook for QA
-  window.__EN_APP__ = { ITEMS, prefs, switchTab, todayPlan, buildBrief, srsGet, srsNext, speak, playDictAudio, ppUrl, ppQuery, pod: () => {} };
+  window.__EN_APP__ = { ITEMS, prefs, switchTab, todayPlan, buildBrief, srsGet, srsNext, speak, playDictAudio, ppUrl, ppQuery, COACH_PROMPT, COACH_DB_URL, copyCoachPrompt, legacyCopy, pod: () => {} };
 })();

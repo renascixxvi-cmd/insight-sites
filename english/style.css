@@ -201,6 +201,15 @@ body.is-study .page{padding-bottom:0}
 .st-bar .grades{margin-top:0}
 .st-bar .row{width:100%}
 .st-bar-hint{text-align:center; font-size:12px; color:var(--tx3); padding:12px 4px}
+/* ===== 제미나이 코치 프롬프트 카드 (2026-12-24) ===== */
+.prompt-card .prompt-acts{display:grid; grid-template-columns:1fr; gap:8px}
+@media (min-width:640px){ .prompt-card .prompt-acts{grid-template-columns:1fr 1fr} }
+.prompt-card .prompt-db{text-align:center}
+.prompt-card .prompt-toggle{display:flex; align-items:center; justify-content:center; width:100%; min-height:44px; border-radius:12px; background:var(--card2); color:var(--blue); font-weight:700; font-size:14px}
+.prompt-card .prompt-toggle:active{filter:brightness(.97)}
+.prompt-card .prompt-pre{max-height:260px; overflow:auto; white-space:pre-wrap; word-break:break-word; overflow-wrap:anywhere; -webkit-overflow-scrolling:touch; margin:0}
+.btn.copied{background:var(--green); color:#fff}
+.btn.failed{background:var(--orange-weak); color:var(--orange)}
 .opt-sec{margin-top:14px}
 .opt-lbl{font-size:12px; font-weight:700; color:var(--tx3); margin-bottom:6px}
 .sheet h2{font-size:18px; font-weight:800}
