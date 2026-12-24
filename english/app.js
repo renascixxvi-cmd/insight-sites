@@ -1,4 +1,4 @@
-/* 영어 발음·단어 학습 미니앱 v1
+/* Loom 미니앱 v1
    - 데이터: window.EN_DATA (노션 6개 영어 DB + 말하기 기록) / window.CLINIC (잉클 발음 클리닉) / window.CHANNEL_SURVEY (유튜브 전수조사 126편) / window.EN_STATS
    - 저장: localStorage 키를 항목별로 분리 (en.srs.<id>, en.bm.<id>, en.prefs, en.activity)
    - 수정 포인트: 데이터는 data.js / clinic.js / channel.js (재생성 스크립트 work/english-app/prep_data.py), 화면·로직은 이 파일과 style.css */

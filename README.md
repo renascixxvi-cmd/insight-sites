@@ -14,7 +14,7 @@
 | `/sound/` | https://sound-daniel-insight.vercel.app/ | 사운드 사운드 인사이트 | Sound Sound 다니엘의 영상·뉴스레터·도서 인사이트 카드와 단어장 |
 | `/nyc/` | https://nyc-counsel-insight.vercel.app/ | 털게의 상담실 | 뉴욕털게(@newyorkcrab) 상담 카드·실천·핵심 단어 |
 | `/gaenyum/` | https://gaenyum-insight.vercel.app/ | 개념쌓기 | 홍준성의 인문학·철학·정신분석 강의 카드·개념 사전·강의 타임라인 |
-| `/english/` | https://english-clinic-insight.vercel.app/ | 영어 발음·단어 학습 | 단어·표현·문장 학습 카드, 발음 클리닉, Anki·PlayPhrase 링크 |
+| `/english/` | https://english-clinic-insight.vercel.app/ | Loom | 영어 말하기·문장 틀·발음·단어 학습, 발음 클리닉, Anki·PlayPhrase 링크 |
 
 ## 구조
 
@@ -26,7 +26,7 @@ nyc/index.html        털게의 상담실 (화면)
 nyc/data.json         채널·영상·카드·단어 데이터
 gaenyum/index.html    개념쌓기 (화면)
 gaenyum/data.json     영상·카드·개념 사전·강의 데이터
-english/              영어 발음·단어 학습 (index.html·style.css·app.js·data.js·aud_*.js·img/)
+english/              Loom (index.html·style.css·app.js·data.js·aud_*.js·img/)
 ```
 
 ### 사이트별 아이콘
