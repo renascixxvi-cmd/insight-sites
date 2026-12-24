@@ -96,7 +96,14 @@ nav.tabs button.on{color:var(--blue)}
 .fc .meaning{font-size:26px; font-weight:800; letter-spacing:-.02em; line-height:1.35}
 .fc .cloze{font-size:18px; line-height:1.6; margin-top:12px; color:var(--tx)}
 .fc .blank{display:inline-block; min-width:60px; border-bottom:2.5px solid var(--blue); color:var(--blue); font-weight:700; text-align:center}
-.fc .term{font-size:var(--ts,36px); font-weight:800; letter-spacing:-.025em; line-height:1.15; word-break:break-word; overflow-wrap:anywhere}
+.fc .term{font-size:var(--ts,36px); font-weight:800; letter-spacing:-.025em; line-height:1.15; word-break:normal; overflow-wrap:normal}
+/* 2026-12-24 긴 단어 자동 폰트 맞춤: 단일 단어는 중간 줄바꿈 금지(term-single), 표현·문장만 자연 줄바꿈(term-multi) */
+.term.term-single{white-space:nowrap; word-break:normal; overflow-wrap:normal}
+.term.term-multi{white-space:normal; word-break:break-word; overflow-wrap:anywhere}
+.term.term-break{white-space:normal; word-break:break-word; overflow-wrap:anywhere}
+/* 표제어 행: 스피커 버튼 간격을 조여 긴 단어가 더 크게 들어갈 자리를 만든다 */
+.fc .term-row{gap:4px; align-items:flex-start}
+.fc .term-row .iconbtn{margin-right:-8px}
 .fc .ipa{font-size:15px; padding:3px 8px}
 .fc .fc-meaning{font-weight:800; font-size:20px; line-height:1.4; margin-top:12px; letter-spacing:-.01em}
 .fc .wave{padding:12px 14px; margin-top:12px; font-size:15.5px; line-height:1.55}

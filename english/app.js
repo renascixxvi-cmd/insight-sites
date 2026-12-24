@@ -25,6 +25,55 @@
     const n = String(t == null ? '' : t).length;
     return n > 46 ? Math.round(base * 0.52) : n > 34 ? Math.round(base * 0.61) : n > 26 ? Math.round(base * 0.70) : n > 18 ? Math.round(base * 0.80) : n > 12 ? Math.round(base * 0.91) : base;
   }
+  /* ---------- 긴 단어 자동 폰트 맞춤 (2026-12-24) ----------
+     - 공백 없는 단일 단어는 단어 중간에서 절대 끊지 않는다(term-single + nowrap).
+     - 렌더링 뒤 실제 컨테이너 폭(scrollWidth > clientWidth)을 재어 한 줄에 들어갈 때까지 1px씩 줄인다(최소 20px).
+     - 30자 이상 초대형 복합어만 예외적으로 줄바꿈을 허용(term-break).
+     - 공백 있는 표현·문장 틀·문장은 기존처럼 자연 줄바꿈(term-multi).
+     - window.resize / 탭 전환 / 폰트 로드(document.fonts.ready) 때마다 다시 계산. */
+  const TERM_MIN_PX = 20;
+  const TERM_BREAK_LEN = 30;
+  function fitTermEl(el) {
+    if (!el || !el.isConnected || !el.clientWidth) return;
+    const text = (el.textContent || '').trim();
+    if (!text) return;
+    let base = parseFloat(el.dataset.fitBase || '');
+    if (!base) {
+      // 처음 만난 표제어의 원래 크기(--ts 또는 인라인 font-size)를 기억한다
+      base = parseFloat(getComputedStyle(el).fontSize) || 36;
+      el.dataset.fitBase = String(base);
+    }
+    el.classList.remove('term-single', 'term-multi', 'term-break');
+    if (/\s/.test(text)) { // 표현·문장 틀·문장: 낱말 경계에서 자연스럽게 줄바꿈
+      el.classList.add('term-multi');
+      el.style.fontSize = base + 'px';
+      return;
+    }
+    if (text.length >= TERM_BREAK_LEN) { // 30자 이상 초대형 복합어만 줄바꿈 허용
+      el.classList.add('term-break');
+      let size = base;
+      el.style.fontSize = size + 'px';
+      while (size > TERM_MIN_PX && el.scrollWidth > el.clientWidth) { size -= 1; el.style.fontSize = size + 'px'; }
+      return;
+    }
+    el.classList.add('term-single');
+    let size = base;
+    el.style.fontSize = size + 'px';
+    while (size > TERM_MIN_PX && el.scrollWidth > el.clientWidth) { size -= 1; el.style.fontSize = size + 'px'; }
+    if (el.scrollWidth > el.clientWidth) {
+      // 최소 크기에서도 안 들어가는 매우 좁은 화면: 단어 중간 줄바꿈이라도 화면 밖으로 넘치지 않게
+      el.classList.remove('term-single');
+      el.classList.add('term-break');
+    }
+  }
+  function fitTerms(root) {
+    $$('.term', root || document).forEach(fitTermEl);
+  }
+  let termFitRaf = 0;
+  function scheduleTermFit() {
+    if (termFitRaf) cancelAnimationFrame(termFitRaf);
+    termFitRaf = requestAnimationFrame(() => { termFitRaf = 0; fitTerms(document); });
+  }
   // 발음 기호(IPA)는 단어·짧은 표현(4단어 이하)에만 보여 준다. 문장(it.s === 'sentence')과 긴 표현·예문은 생략.
   function ipaOf(it) {
     if (!it || !it.p) return '';
@@ -707,7 +756,7 @@
         ${head}
         <div class="fc-main">
           <div class="front-tag">전체 슬라이드 · 탭하면 뒤집혀요</div>
-          <div class="row between" style="align-items:flex-start;gap:10px">
+          <div class="row between term-row">
             <div class="grow"><div class="term" style="--ts:${termSize}px">${esc(it.t)}</div>
               ${wf.ipa && ipa ? `<div class="ipa mt8" style="display:inline-block">${esc(ipa)}</div>` : ''}
             </div>
@@ -725,7 +774,7 @@
         ${head}
         <div class="fc-main">
           <div class="front-tag">뜻과 예문</div>
-          <div class="row between" style="align-items:flex-start;gap:10px">
+          <div class="row between term-row">
             <div class="grow"><div class="term" style="--ts:${termPx(it.t, 34)}px">${esc(it.t)}</div>${ipa ? `<div class="ipa mt8" style="display:inline-block">${esc(ipa)}</div>` : ''}${it.o ? ` <span class="badge mt8">${esc(it.o)}</span>` : ''}</div>
             <button class="iconbtn" data-speak="${esc(it.t)}" aria-label="발음 듣기">${IC.spk}</button>
           </div>
@@ -753,6 +802,7 @@
     $$('#studyCard [data-speak]').forEach(b => b.onclick = (e) => { e.stopPropagation(); speak(b.dataset.speak); });
     const cb = $('#cardBm'); if (cb) cb.onclick = (e) => { e.stopPropagation(); setBm(it.i, !isBm(it.i)); renderStudyCard(it); };
     const ci = $('#cardInfo'); if (ci) ci.onclick = (e) => { e.stopPropagation(); openItemSheet(it); };
+    fitTerms(box); scheduleTermFit();
   }
 
   function openStudyOptions() {
@@ -904,6 +954,7 @@
   function openItemSheet(it) {
     openSheet(`<button class="iconbtn close" id="sheetClose" aria-label="닫기">${IC.x}</button><div id="sheetBody">${detailHTML(it)}</div>`);
     $('#sheetClose').onclick = closeSheet; bindDetail(it);
+    fitTerms($('#sheetWrap')); scheduleTermFit();
   }
 
   function renderStudyCard(it) {
@@ -921,7 +972,7 @@
           ${head}
           <div class="fc-main">
             <div class="front-tag">단어 카드 · 탭하면 뜻이 펼쳐져요</div>
-            <div class="row between" style="align-items:flex-start;gap:10px">
+            <div class="row between term-row">
               <div class="grow"><div class="term" style="--ts:${termPx(it.t, 44)}px">${esc(it.t)}</div>
                 ${wf.ipa && ipaOf(it) ? `<div class="ipa mt8" style="display:inline-block">${esc(ipaOf(it))}</div>` : ''}
               </div>
@@ -942,7 +993,7 @@
           ${head}
           <div class="fc-main">
             <div class="front-tag">뜻과 예문</div>
-            <div class="row between" style="align-items:flex-start;gap:10px">
+            <div class="row between term-row">
               <div class="grow"><div class="term" style="--ts:${termPx(it.t, 34)}px">${esc(it.t)}</div>${ipaOf(it) ? `<div class="ipa mt8" style="display:inline-block">${esc(ipaOf(it))}</div>` : ''}${it.o ? ` <span class="badge mt8">${esc(it.o)}</span>` : ''}</div>
               <button class="iconbtn" data-speak="${esc(it.t)}" aria-label="발음 듣기">${IC.spk}</button>
             </div>
@@ -977,7 +1028,7 @@
           ${head}
           <div class="fc-main">
             <div class="front-tag">정답</div>
-            <div class="row between" style="align-items:flex-start"><div class="grow"><div class="term" style="--ts:${termPx(it.t, 34)}px">${esc(it.t)}</div>${ipaOf(it) ? `<div class="ipa mt8" style="display:inline-block">${esc(ipaOf(it))}</div>` : ''}</div><button class="iconbtn" id="btnSpeakTerm" aria-label="발음 듣기">${IC.spk}</button></div>
+            <div class="row between term-row"><div class="grow"><div class="term" style="--ts:${termPx(it.t, 34)}px">${esc(it.t)}</div>${ipaOf(it) ? `<div class="ipa mt8" style="display:inline-block">${esc(ipaOf(it))}</div>` : ''}</div><button class="iconbtn" id="btnSpeakTerm" aria-label="발음 듣기">${IC.spk}</button></div>
             <div class="fc-meaning">${esc(it.m)}</div>
             ${it.e ? `<div class="cloze" style="font-size:16px">${esc(it.e)}</div>${it.k ? `<div class="small dim mt8">${esc(it.k)}</div>` : ''}` : ''}
             ${it.n ? `<div class="small muted mt12">${esc(it.n)}</div>` : ''}
@@ -1045,6 +1096,7 @@
     $$('#studyCard [data-speak]').forEach(b => b.onclick = (e) => { e.stopPropagation(); speak(b.dataset.speak); });
     const cb = $('#cardBm'); if (cb) cb.onclick = (e) => { e.stopPropagation(); setBm(it.i, !isBm(it.i)); renderStudyCard(it); };
     const ci = $('#cardInfo'); if (ci) ci.onclick = (e) => { e.stopPropagation(); openItemSheet(it); };
+    fitTerms(box); scheduleTermFit();
   }
 
   /* =========================================================
@@ -1287,12 +1339,22 @@
     else if (tab === 'browse') renderBrowse();
     else if (tab === 'clinic') renderClinic();
     else renderMore();
+    scheduleTermFit();
     try { sessionStorage.setItem('en.tab', tab); } catch (e) {}
   }
   $$('nav.tabs button').forEach(b => b.onclick = () => switchTab(b.dataset.tab));
   const lastTab = (() => { try { return sessionStorage.getItem('en.tab'); } catch (e) { return null; } })();
   switchTab(lastTab && ['today', 'study', 'browse', 'clinic', 'more'].includes(lastTab) ? lastTab : 'today');
 
+  // 긴 단어 폰트 맞춤 재계산: 창 크기·방향·폰트 로드 변화
+  window.addEventListener('resize', scheduleTermFit);
+  window.addEventListener('orientationchange', scheduleTermFit);
+  if (window.visualViewport) { try { window.visualViewport.addEventListener('resize', scheduleTermFit); } catch (e) {} }
+  if (document.fonts) {
+    try { document.fonts.ready.then(scheduleTermFit); } catch (e) {}
+    try { document.fonts.addEventListener('loadingdone', scheduleTermFit); } catch (e) {}
+  }
+
   // expose small debug hook for QA
-  window.__EN_APP__ = { ITEMS, prefs, switchTab, todayPlan, buildBrief, srsGet, srsNext, speak, playDictAudio, ppUrl, ppQuery, COACH_PROMPT, COACH_DB_URL, copyCoachPrompt, legacyCopy, pod: () => {} };
+  window.__EN_APP__ = { ITEMS, prefs, switchTab, todayPlan, buildBrief, srsGet, srsNext, speak, playDictAudio, ppUrl, ppQuery, COACH_PROMPT, COACH_DB_URL, copyCoachPrompt, legacyCopy, fitTerms, pod: () => {} };
 })();
