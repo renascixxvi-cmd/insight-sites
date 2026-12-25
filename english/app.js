@@ -270,16 +270,19 @@
     try {
       const a = new Audio(uri);
       a.preload = 'auto';
+      const ar = audioRateFor();
+      a.defaultPlaybackRate = ar; a.playbackRate = ar;
       curAudio = a;
       const p = a.play();
       if (p && p.then) {
         p.then(() => { audioUnlocked = true; }).catch((err) => {
-          if (seq !== speakSeq) return;
+          if (seq !== speakSeq || curAudio !== a) return;
           const nm = (err && err.name) || '';
           if (nm === 'NotAllowedError') {
             if (opts && opts.auto && lastAutoKey) blockedAuto = { text: clean, key: lastAutoKey, kind: opts.kind };
             return;
           }
+          if (nm === 'AbortError') return; // 새 요청·정지로 끊긴 경우
           // mp3 재생 실패(디코딩·네트워크 등) → 자동 TTS 폴백
           speakSynth(clean, null, opts && opts.kind, seq, opts);
         });
@@ -313,6 +316,98 @@
     return true;
   }
 
+
+  /* ---------- Neural MP3 (전수 원어민 신경망 음성, audio_neural.js → EN_NAUDIO) ----------
+     1) Merriam-Webster 단어 mp3(EN_AUDIO) → 2) Neural MP3(t·e 해시 매니페스트) → 3) 브라우저 TTS 폴백.
+     Neural 오디오는 새 Audio() 로 스트리밍+캐시하고, 속도 칩을 playbackRate(0.85/1.0/1.15)로 반영한다. */
+  const neuralCache = new Map(); // url → Audio (재생 + 다음 카드 미리받기)
+  const NEURAL_CACHE_MAX = 16;
+  function neuralUrlFor(clean) {
+    const man = window.EN_NAUDIO;
+    if (!man || !clean) return null;
+    let g = null;
+    if (man.t && man.t[clean]) g = 't';
+    else if (man.e && man.e[clean]) g = 'e';
+    if (!g) return null;
+    return (man.base || '') + g + '/' + man[g][clean] + '.mp3';
+  }
+  function audioRateFor() {
+    const sp = (typeof prefs !== 'undefined' && prefs && prefs.speechRate) ? prefs.speechRate : 'normal';
+    return sp === 'slow' ? 0.85 : sp === 'fast' ? 1.15 : 1.0;
+  }
+  function neuralCachePut(url, a) {
+    if (neuralCache.has(url)) neuralCache.delete(url);
+    neuralCache.set(url, a);
+    while (neuralCache.size > NEURAL_CACHE_MAX) {
+      const k0 = neuralCache.keys().next().value;
+      const old = neuralCache.get(k0);
+      if (old && old !== curAudio) { try { old.pause(); } catch (e) {} }
+      neuralCache.delete(k0);
+    }
+  }
+  function preloadNeuralClean(clean) {
+    const url = neuralUrlFor(clean);
+    if (!url || neuralCache.has(url)) return;
+    try {
+      const a = new Audio(url);
+      a.preload = 'auto';
+      neuralCachePut(url, a);
+    } catch (e) {}
+  }
+  function preloadNearbyCards(it) {
+    try {
+      const m = studyState.mode;
+      let list, idx;
+      if (m === 'vocat') { list = vocatState.list; idx = vocatState.idx; }
+      else if (m === 'slide') { list = slideState.list; idx = slideState.idx; }
+      else { list = studyState.queue; idx = studyState.idx; }
+      const ups = [it];
+      if (list && idx >= 0) { for (let d = 1; d <= 2; d++) { const nx = list[idx + d]; if (nx) ups.push(nx); } }
+      ups.forEach((x) => {
+        if (!x || x.s === 'speaking') return;
+        preloadNeuralClean(normalizeSpeechText(x.t));
+        if (x.e) preloadNeuralClean(normalizeSpeechText(x.e));
+      });
+    } catch (e) {}
+  }
+  function scheduleNeuralPreload(it) {
+    try { setTimeout(() => preloadNearbyCards(it), 300); } catch (e) {}
+  }
+  function playNeuralAudio(clean, seq, opts) {
+    if (seq !== speakSeq) return false;
+    const url = neuralUrlFor(clean);
+    if (!url) return false;
+    try {
+      let a = neuralCache.get(url);
+      if (a) {
+        neuralCache.delete(url); neuralCache.set(url, a); // 최근 사용으로 승격(LRU)
+        try { a.currentTime = 0; } catch (e) {}
+      } else {
+        a = new Audio(url);
+        a.preload = 'auto';
+        neuralCachePut(url, a);
+      }
+      const ar = audioRateFor();
+      a.defaultPlaybackRate = ar; a.playbackRate = ar;
+      curAudio = a;
+      const p = a.play();
+      if (p && p.then) {
+        p.then(() => { audioUnlocked = true; }).catch((err) => {
+          if (seq !== speakSeq || curAudio !== a) return;
+          const nm = (err && err.name) || '';
+          if (nm === 'NotAllowedError') {
+            if (opts && opts.auto && lastAutoKey) blockedAuto = { text: clean, key: lastAutoKey, kind: opts.kind || 'term' };
+            return;
+          }
+          if (nm === 'AbortError') return; // 새 요청·정지로 끊긴 경우는 폴백하지 않음
+          // mp3 로드·디코딩 실패(404·오프라인 등) → 브라우저 TTS 폴백
+          speakSynth(clean, null, opts && opts.kind, seq, opts);
+        });
+      }
+      return true;
+    } catch (e) { return false; }
+  }
+
   function speak(text, opts) {
     const o = (typeof opts === 'number') ? { rate: opts } : (opts || {});
     const clean = normalizeSpeechText(text);
@@ -324,6 +419,7 @@
     stopAllSpeech();
     if (o.rate != null) { speakSynth(clean, o.rate, kind, seq, o); return; }
     if (kind === 'word' && playDictAudio(clean, seq, Object.assign({}, o, { kind }))) return;
+    if (playNeuralAudio(clean, seq, Object.assign({}, o, { kind }))) return;
     speakSynth(clean, null, kind, seq, Object.assign({}, o, { kind }));
   }
 
@@ -1058,6 +1154,7 @@
   }
   function maybeAutoSpeakShownCard(it) {
     if (!it) return;
+    scheduleNeuralPreload(it); // 현재 카드·다음 1~2장 Neural MP3 조용히 미리 받기
     const m = studyState.mode;
     if (m === 'word' || m === 'slide') {
       if (studyState.flipped) return; // 앞면(표제어·표현이 보이는 면)이 새 카드로 나올 때만 재생
@@ -1515,7 +1612,7 @@
         <div class="mt8">${wfChips || '<div class="tiny dim">이 학습 방식에 해당하는 앞면 표시 옵션이 없어요.</div>'}</div>
         <div class="row between mt12"><span class="opt-lbl" style="margin:0">자동 발음 (새 카드)</span><button class="chip soft ${prefs.autoSpeak ? 'on' : ''}" id="optAuto" aria-pressed="${prefs.autoSpeak ? 'true' : 'false'}">${prefs.autoSpeak ? '켜짐' : '꺼짐'}</button></div>
         <div class="tiny dim mt8">새 카드가 나올 때마다 단어·표현 발음을 자동으로 재생해요. (뜻→영어·빈칸은 정답 공개 시)</div>
-        <div class="mt12"><div class="opt-lbl">발음 속도</div><div class="chips modes">${[['slow', '느리게'], ['normal', '보통'], ['fast', '빠르게']].map(([k, l]) => `<button class="chip soft ${(prefs.speechRate || 'normal') === k ? 'on' : ''}" data-rate="${k}" aria-pressed="${(prefs.speechRate || 'normal') === k ? 'true' : 'false'}">${l}</button>`).join('')}</div><div class="tiny dim mt8">단어 0.9 · 표현·문장 틀·예문 0.95 기준 (느리게 ×0.85 · 빠르게 ×1.16)</div></div>
+        <div class="mt12"><div class="opt-lbl">발음 속도</div><div class="chips modes">${[['slow', '느리게'], ['normal', '보통'], ['fast', '빠르게']].map(([k, l]) => `<button class="chip soft ${(prefs.speechRate || 'normal') === k ? 'on' : ''}" data-rate="${k}" aria-pressed="${(prefs.speechRate || 'normal') === k ? 'true' : 'false'}">${l}</button>`).join('')}</div><div class="tiny dim mt8">원어민 Neural 음성 1.0 기준 · TTS 폴백 0.9/0.95 (느리게 0.85 · 빠르게 ×1.16)</div></div>
       </details>
       <button class="btn primary mt12" id="optDone" style="width:100%">완료</button>`;
     openSheet(inner);
@@ -2115,5 +2212,5 @@
   }
 
   // expose small debug hook for QA
-  window.__EN_APP__ = { ITEMS, prefs, switchTab, todayPlan, buildBrief, srsGet, srsNext, speak, playDictAudio, ppUrl, ppQuery, COACH_PROMPT, COACH_DB_URL, copyCoachPrompt, legacyCopy, fitTerms, normalizeSpeechText, pickBestEnVoice, pickEnVoice, speechRateFor, guessSpeechKind, stopAllSpeech, getLastAutoKey: () => lastAutoKey, pod: () => {} };
+  window.__EN_APP__ = { ITEMS, prefs, switchTab, todayPlan, buildBrief, srsGet, srsNext, speak, playDictAudio, ppUrl, ppQuery, COACH_PROMPT, COACH_DB_URL, copyCoachPrompt, legacyCopy, fitTerms, normalizeSpeechText, pickBestEnVoice, pickEnVoice, speechRateFor, guessSpeechKind, stopAllSpeech, getLastAutoKey: () => lastAutoKey, pod: () => {}, playNeuralAudio, neuralUrlFor, audioRateFor, preloadNearbyCards, getNeuralCacheUrls: () => Array.from(neuralCache.keys()), getStudyNextTerms: () => { const q = studyState.queue; return [q[studyState.idx], q[studyState.idx + 1], q[studyState.idx + 2]].map(x => x ? x.t : null); }, hasNeural: (t) => !!neuralUrlFor(normalizeSpeechText(t)) };
 })();
