@@ -232,15 +232,16 @@
   function vocatSetMark(id, v) { const m = vocatAll(); if (v) m[id] = v; else delete m[id]; LS.set(VOCAT_KEY, m); }
   function vocatPosAll() { const v = LS.get(VOCAT_POS_KEY, {}); return (v && typeof v === 'object') ? v : {}; }
   function vocatBasePool() {
+    const gs = SRC_GROUP[prefs.srcGroup || 'all'];
     return ITEMS.filter(it => {
       if (!it.t || !it.m) return false;
       if (it.s === 'speaking') return false;
-      if (!prefs.incFrag && (it.fl || []).includes('조각')) return false;
+      if (gs && !gs.includes(it.s)) return false;
       return true;
     });
   }
   const VOCAT_FILTERS = [
-    ['all', '전체'], ['word', '단어'], ['phrase', '표현'], ['frame', '문장 틀'], ['new', '새 추천'],
+    ['all', '전체'], ['word', '단어'], ['phrase', '표현'], ['frame', '문장 틀'],
     ['unknown', '모름'], ['fuzzy', '헷갈림'], ['review', '다시 볼 것'], ['bm', '표시한 것']
   ];
   function vocatPoolFor(filter) {
@@ -250,7 +251,7 @@
     if (filter === 'fuzzy') return base.filter(it => marks[it.i] === 'fuzzy');
     if (filter === 'review') return base.filter(it => marks[it.i] === 'unknown' || marks[it.i] === 'fuzzy');
     if (filter === 'bm') return base.filter(it => isBm(it.i));
-    if (filter === 'word' || filter === 'phrase' || filter === 'frame' || filter === 'new') {
+    if (filter === 'word' || filter === 'phrase' || filter === 'frame') {
       const srcs = QUICK_SRC[filter] || [];
       return base.filter(it => srcs.includes(it.s));
     }
@@ -262,7 +263,7 @@
     base.forEach(it => { const m = marks[it.i]; if (m === 'unknown') unknown++; else if (m === 'fuzzy') fuzzy++; if (isBm(it.i)) bm++; });
     return { unknown, fuzzy, review: unknown + fuzzy, bm, total: base.length };
   }
-  const vocatState = { filter: 'all', idx: 0, flipped: false, list: [], dir: 0, built: false };
+  const vocatState = { filter: 'all', idx: 0, flipped: false, list: [], dir: 0, built: false, shuffled: false, seed: 0 };
   let vocatSwipedAt = 0;
   function vocatSavePos() {
     const p = vocatPosAll(); const cur = vocatState.list[vocatState.idx];
@@ -270,7 +271,11 @@
     LS.set(VOCAT_POS_KEY, p);
   }
   function buildVocatList(reset) {
-    const list = vocatPoolFor(vocatState.filter);
+    let list = vocatPoolFor(vocatState.filter);
+    if (vocatState.shuffled) {
+      if (!vocatState.seed) vocatState.seed = (Date.now() % 1e7) || 1;
+      list = shuffle(list, rng(vocatState.seed));
+    }
     vocatState.list = list;
     let idx = 0;
     if (!reset) {
@@ -343,24 +348,52 @@
   }
 
   /* ---------- prefs ---------- */
-  const prefs = Object.assign({ level: 3, topic: 'Spatial design', incFrag: false, deckSrc: 'all', quick: 'all', autoSpeak: false }, LS.get('en.prefs', {}));
-  if (!prefs.quick) prefs.quick = 'all';
-  prefs.wordFront = Object.assign({ listen: true, ipa: true, meaning: false, example: false, nuance: false, related: false }, prefs.wordFront || {});
-  function savePrefs() { LS.set('en.prefs', prefs); }
+  const prefs = Object.assign({ level: 3, topic: 'Spatial design', srcGroup: 'all', quick: 'all', autoSpeak: false }, LS.get('en.prefs', {}));
+  // 출처 4그룹(시트) × 유형 4칩(상단)의 AND 조합. 기존 deckSrc(개별 출처)는 그룹으로 안전하게 이관한다.
+  const SRC_GROUP = {
+    all: null,
+    note: ['word', 'phrase', 'sentence', 'integrated'],
+    blinkist: ['bw', 'bs'],
+    pickle: ['pickle_word', 'pickle_phrase', 'pickle_frame']
+  };
+  const SRC_GROUP_LABEL = { all: '전체', note: '내 노트', blinkist: 'Blinkist', pickle: '피클 추천' };
   const QUICK_SRC = {
+    all: null,
     word: ['word', 'bw', 'integrated', 'pickle_word'],
     phrase: ['phrase', 'bs', 'pickle_phrase'],
-    frame: ['pickle_frame'],
-    new: ['pickle_word', 'pickle_phrase', 'pickle_frame']
+    frame: ['pickle_frame']
   };
+  if (prefs.deckSrc && prefs.deckSrc !== 'all') {
+    const oldSrc = prefs.deckSrc;
+    if (oldSrc === 'word') { prefs.srcGroup = 'note'; if (prefs.quick === 'all') prefs.quick = 'word'; }
+    else if (oldSrc === 'phrase') { prefs.srcGroup = 'note'; if (prefs.quick === 'all') prefs.quick = 'phrase'; }
+    else if (oldSrc === 'sentence') { prefs.srcGroup = 'note'; prefs.quick = 'all'; }
+    else if (oldSrc === 'bw') { prefs.srcGroup = 'blinkist'; prefs.quick = 'word'; }
+    else if (oldSrc === 'bs') { prefs.srcGroup = 'blinkist'; prefs.quick = 'phrase'; }
+    else if (oldSrc === 'pickle_word') { prefs.srcGroup = 'pickle'; prefs.quick = 'word'; }
+    else if (oldSrc === 'pickle_phrase') { prefs.srcGroup = 'pickle'; prefs.quick = 'phrase'; }
+    else if (oldSrc === 'pickle_frame') { prefs.srcGroup = 'pickle'; prefs.quick = 'frame'; }
+    else { prefs.srcGroup = 'all'; }
+  }
+  if (prefs.quick === 'new') { prefs.quick = 'all'; if (!prefs.srcGroup || prefs.srcGroup === 'all') prefs.srcGroup = 'pickle'; }
+  if (!Object.prototype.hasOwnProperty.call(QUICK_SRC, prefs.quick)) prefs.quick = 'all';
+  if (!Object.prototype.hasOwnProperty.call(SRC_GROUP, prefs.srcGroup)) prefs.srcGroup = 'all';
+  delete prefs.deckSrc; delete prefs.incFrag;
+  prefs.wordFront = Object.assign({ listen: true, ipa: true, meaning: false, example: false, nuance: false, related: false }, prefs.wordFront || {});
+  function savePrefs() { LS.set('en.prefs', prefs); }
+  function itemMatchesFilter(it, quick, group) {
+    const qs = QUICK_SRC[quick];
+    if (qs && !qs.includes(it.s)) return false;
+    const gs = SRC_GROUP[group];
+    if (gs && !gs.includes(it.s)) return false;
+    return true;
+  }
   function deckPool() {
+    const quick = prefs.quick || 'all', group = prefs.srcGroup || 'all';
     return ITEMS.filter(it => {
       if (!it.t || !it.m) return false;
       if (it.s === 'speaking') return false;
-      if (!prefs.incFrag && (it.fl || []).includes('조각')) return false;
-      if (prefs.deckSrc !== 'all') { if (it.s !== prefs.deckSrc) return false; }
-      else if (prefs.quick && prefs.quick !== 'all') { if (!(QUICK_SRC[prefs.quick] || []).includes(it.s)) return false; }
-      return true;
+      return itemMatchesFilter(it, quick, group);
     });
   }
 
@@ -769,17 +802,19 @@
   const slideState = { list: [], idx: 0, shuffled: false, seed: 0, dir: 0 };
   let slideSwipedAt = 0;
   let quizOptions = null;
+  let optDetailsOpen = false;
 
-  const QUICK = [['all', '전체'], ['word', '단어'], ['phrase', '표현'], ['frame', '문장 틀'], ['new', '새 추천']];
-  const MODE_LABEL = { word: '단어 카드', card: '카드', cloze: '빈칸 채우기', recall: '뜻 보고 떠올리기', slide: '전체 슬라이드', vocat: '훑어보기(Vocat)' };
+  const QUICK = [['all', '전체'], ['word', '단어'], ['phrase', '표현'], ['frame', '문장 틀']];
+  const MODE_LABEL = { word: '카드', card: '카드', cloze: '빈칸', recall: '뜻→영어', slide: '전체 슬라이드', vocat: '훑어보기(Vocat)' };
+  // 구 학습 모드 키 호환: 'card'(일반 카드)는 'word'(카드)로, 알 수 없는 값은 'word'로 안전하게 되돌린다.
+  function normMode(m) {
+    if (m === 'card') return 'word';
+    return ['word', 'cloze', 'recall', 'slide', 'vocat'].includes(m) ? m : 'word';
+  }
 
   function buildQueue() {
     const now = Date.now();
-    let pool = deckPool();
-    if (studyState.mode === 'word' && prefs.deckSrc === 'all' && (!prefs.quick || prefs.quick === 'all' || prefs.quick === 'word')) {
-      const wp = pool.filter(it => ['word', 'phrase', 'bw', 'bs', 'pickle_word', 'pickle_phrase'].includes(it.s));
-      if (wp.length) pool = wp;
-    }
+    const pool = deckPool();
     const due = [], neu = [];
     pool.forEach(it => { const s = LS.get(srsKey(it.i), null); if (!s) neu.push(it); else if (s.due <= now) due.push(it); });
     due.sort((a, b) => (LS.get(srsKey(a.i)).due) - (LS.get(srsKey(b.i)).due));
@@ -1000,18 +1035,19 @@
     const isSlide = studyState.mode === 'slide';
     const isVocat = studyState.mode === 'vocat';
     const wf = prefs.wordFront || {};
-    const modes = [['word', '단어 카드'], ['card', '카드'], ['cloze', '빈칸 채우기'], ['recall', '뜻 보고 떠올리기'], ['slide', '전체 슬라이드'], ['vocat', '훑어보기(Vocat)']];
-    const srcs = [['all', '전체']].concat(SRC_ORDER.filter(s => s !== 'speaking' && s !== 'integrated').map(s => [s, SRC_LABEL[s]]));
+    const reviewModes = [['word', '카드'], ['cloze', '빈칸'], ['recall', '뜻→영어'], ['slide', '전체 슬라이드']];
+    const srcGroups = [['all', '전체'], ['note', '내 노트'], ['blinkist', 'Blinkist'], ['pickle', '피클 추천']];
+    const curQuick = prefs.quick || 'all';
+    const curGroup = prefs.srcGroup || 'all';
     const slideN = Math.max(1, slideState.list.length || deckPool().length);
-    const wfChips = (studyState.mode === 'word' || isSlide || isVocat) ? `<div class="opt-sec"><div class="opt-lbl">앞면에 표시</div><div class="chips modes">${[['listen', '발음 듣기'], ['ipa', '발음기호'], ['meaning', '뜻'], ['example', '예문'], ['nuance', '뉘앙스'], ['related', '관련 표현']].map(([k, l]) => `<button class="chip soft ${wf[k] ? 'on' : ''}" data-wf="${k}" aria-pressed="${wf[k] ? 'true' : 'false'}">${l}</button>`).join('')}</div></div>` : '';
-    const vocatCtrl = isVocat ? `<div class="opt-sec"><div class="opt-lbl">훑어보기</div>
+    const wfApplicable = (studyState.mode === 'word' || isSlide || isVocat);
+    const wfChips = wfApplicable ? `<div class="opt-lbl">앞면에 표시</div><div class="chips modes">${[['listen', '발음 듣기'], ['ipa', '발음기호'], ['meaning', '뜻'], ['example', '예문'], ['nuance', '뉘앙스'], ['related', '관련 표현']].map(([k, l]) => `<button class="chip soft ${wf[k] ? 'on' : ''}" data-wf="${k}" aria-pressed="${wf[k] ? 'true' : 'false'}">${l}</button>`).join('')}</div>` : '';
+    const orderCtrl = isVocat ? `<div class="opt-sec"><div class="opt-lbl">순서</div>
         <div class="row wrap" style="gap:6px">
-          <button class="chip soft" id="vcHomeOpt">이 필터 처음으로</button>
-          <button class="chip soft" id="vcClearMarksOpt">모름·헷갈림 표시 모두 지우기</button>
+          <button class="chip soft ${vocatState.shuffled ? 'on' : ''}" id="vcShuffle" aria-pressed="${vocatState.shuffled ? 'true' : 'false'}">랜덤 순서</button>
+          <button class="chip soft" id="vcHomeOpt">처음부터</button>
         </div>
-        <div class="tiny dim mt8">훑어보기(모름·헷갈림) 표시는 SRS 복습 기록(en.srs.*)과 따로 저장돼요. 현재 필터 ${nf(vocatState.list.length)}개 · 위치 ${vocatState.idx + 1}</div>
-      </div>` : '';
-    const slideCtrl = isSlide ? `<div class="opt-sec"><div class="opt-lbl">전체 슬라이드 이동</div>
+      </div>` : isSlide ? `<div class="opt-sec"><div class="opt-lbl">순서</div>
         <div class="row wrap" style="gap:6px">
           <button class="chip soft ${slideState.shuffled ? 'on' : ''}" id="slShuffle" aria-pressed="${slideState.shuffled ? 'true' : 'false'}">랜덤 순서</button>
           <button class="chip soft" id="slHome">처음부터</button>
@@ -1023,32 +1059,47 @@
         </div>
         <div class="tiny dim mt8">SRS 기록 없이 덱 전체(${nf(deckPool().length)}개)를 자유롭게 넘겨 보는 모드</div>
       </div>` : '';
+    const vocatCtrl = isVocat ? `<div class="opt-sec"><div class="opt-lbl">훑어보기 표시</div>
+        <div class="row wrap" style="gap:6px">
+          <button class="chip soft" id="vcClearMarksOpt">모름·헷갈림 표시 모두 지우기</button>
+        </div>
+        <div class="tiny dim mt8">훑어보기(모름·헷갈림) 표시는 SRS 복습 기록(en.srs.*)과 따로 저장돼요. 현재 필터 ${nf(vocatState.list.length)}개 · 위치 ${vocatState.idx + 1}</div>
+      </div>` : '';
+    const modeSec = isVocat ? '' : `<div class="opt-sec"><div class="opt-lbl">학습 방식</div><div class="chips modes">${reviewModes.map(([k, l]) => `<button class="chip soft ${studyState.mode === k ? 'on' : ''}" data-mode="${k}">${l}</button>`).join('')}</div></div>`;
     const inner = `<button class="iconbtn close" id="sheetClose" aria-label="닫기">${IC.x}</button>
-      <div class="row between"><h2 style="margin:0">필터·옵션</h2><span class="small dim">현재 ${nf(deckPool().length)}개</span></div>
-      <div class="opt-sec"><div class="opt-lbl">학습 모드</div><div class="chips modes">${modes.map(([k, l]) => `<button class="chip soft ${studyState.mode === k ? 'on' : ''}" data-mode="${k}">${l}</button>`).join('')}</div></div>
-      ${wfChips}
-      <div class="opt-sec"><div class="opt-lbl">출처·범위</div><div class="chips modes">${srcs.map(([k, l]) => `<button class="chip ${prefs.deckSrc === k ? 'on' : ''}" data-src="${k}">${l}</button>`).join('')}</div>
-        <div class="row wrap mt8"><button class="chip soft ${prefs.incFrag ? 'on' : ''}" data-frag="1">원문 조각 포함</button></div>
-      </div>
-      ${slideCtrl}
+      <div class="row between"><h2 style="margin:0">필터·옵션</h2><span class="small dim">현재 ${nf(isVocat ? vocatState.list.length : deckPool().length)}개</span></div>
+      <div class="tiny dim mt8">상단 유형 <b>${(QUICK.find(q => q[0] === curQuick) || ['', '전체'])[1]}</b> × 출처 <b>${SRC_GROUP_LABEL[curGroup] || '전체'}</b>${isVocat ? ' · 훑어보기' : ''}</div>
+      ${modeSec}
+      <div class="opt-sec"><div class="opt-lbl">출처</div><div class="chips modes">${srcGroups.map(([k, l]) => `<button class="chip ${curGroup === k ? 'on' : ''}" data-src="${k}">${l}</button>`).join('')}</div></div>
+      ${orderCtrl}
       ${vocatCtrl}
-      <div class="opt-sec"><div class="row between"><span class="opt-lbl" style="margin:0">카드 뒤집을 때 자동 발음</span><button class="chip soft ${prefs.autoSpeak ? 'on' : ''}" id="optAuto">${prefs.autoSpeak ? '켜짐' : '꺼짐'}</button></div></div>
+      <details class="opt-sec" id="optDetails"${optDetailsOpen ? ' open' : ''}><summary>세부 표시</summary>
+        <div class="mt8">${wfChips || '<div class="tiny dim">이 학습 방식에 해당하는 앞면 표시 옵션이 없어요.</div>'}</div>
+        <div class="row between mt12"><span class="opt-lbl" style="margin:0">카드 뒤집을 때 자동 발음</span><button class="chip soft ${prefs.autoSpeak ? 'on' : ''}" id="optAuto">${prefs.autoSpeak ? '켜짐' : '꺼짐'}</button></div>
+      </details>
       <button class="btn primary mt12" id="optDone" style="width:100%">완료</button>`;
     openSheet(inner);
     const close = () => closeSheet();
     $('#sheetClose').onclick = close; $('#optDone').onclick = close;
+    const dt = $('#optDetails'); if (dt) dt.addEventListener('toggle', () => { optDetailsOpen = dt.open; });
     $$('#sheetWrap [data-mode]').forEach(b => b.onclick = () => {
-      const prev = studyState.mode; const next = b.dataset.mode;
-      if (next === 'vocat') { if (prev !== 'vocat') studyState.srsMode = prev; studyState.mode = 'vocat'; vocatState.built = false; buildVocatList(false); studyState.flipped = false; studyState.answered = null; quizOptions = null; renderStudy(); openStudyOptions(); return; }
+      const prev = studyState.mode; const next = normMode(b.dataset.mode);
+      if (next === prev) return;
       if (prev === 'vocat') studyState.srsMode = next;
       studyState.mode = next; studyState.flipped = false; studyState.answered = null; quizOptions = null;
-      if (studyState.mode === 'slide') buildSlideList();
-      else if ((prev === 'word') !== (studyState.mode === 'word') || prev === 'vocat') { studyState.queue = []; buildQueue(); }
+      if (next === 'slide') buildSlideList();
+      else if (prev === 'slide' || prev === 'vocat') { studyState.queue = []; buildQueue(); }
       renderStudy(); openStudyOptions();
     });
     $$('#sheetWrap [data-wf]').forEach(b => b.onclick = () => { prefs.wordFront[b.dataset.wf] = !prefs.wordFront[b.dataset.wf]; savePrefs(); renderStudy(); openStudyOptions(); });
-    $$('#sheetWrap [data-src]').forEach(b => b.onclick = () => { prefs.deckSrc = b.dataset.src; prefs.quick = 'all'; savePrefs(); studyState.queue = []; buildQueue(); if (studyState.mode === 'slide') buildSlideList(); if (studyState.mode === 'vocat') { vocatState.built = true; buildVocatList(false); } renderStudy(); openStudyOptions(); });
-    $$('#sheetWrap [data-frag]').forEach(b => b.onclick = () => { prefs.incFrag = !prefs.incFrag; savePrefs(); studyState.queue = []; buildQueue(); if (studyState.mode === 'slide') buildSlideList(); if (studyState.mode === 'vocat') { vocatState.built = true; buildVocatList(false); } renderStudy(); openStudyOptions(); });
+    $$('#sheetWrap [data-src]').forEach(b => b.onclick = () => {
+      prefs.srcGroup = b.dataset.src; savePrefs();
+      studyState.queue = []; buildQueue();
+      if (studyState.mode === 'slide') buildSlideList();
+      if (studyState.mode === 'vocat') { vocatState.built = true; buildVocatList(false); vocatSavePos(); }
+      renderStudy(); openStudyOptions();
+    });
+    const vcs = $('#vcShuffle'); if (vcs) vcs.onclick = () => { vocatState.shuffled = !vocatState.shuffled; vocatState.seed = vocatState.shuffled ? ((Date.now() % 1e7) || 1) : 0; buildVocatList(false); vocatSavePos(); renderStudy(); openStudyOptions(); };
     const vch = $('#vcHomeOpt'); if (vch) vch.onclick = () => { vocatState.idx = 0; vocatState.flipped = false; vocatSavePos(); renderStudy(); openStudyOptions(); };
     const vcm = $('#vcClearMarksOpt'); if (vcm) vcm.onclick = () => { LS.del(VOCAT_KEY); buildVocatList(false); vocatSavePos(); renderStudy(); openStudyOptions(); toast('모름·헷갈림 표시를 모두 지웠어요'); };
     const sh = $('#slShuffle'); if (sh) sh.onclick = () => { slideState.shuffled = !slideState.shuffled; slideState.seed = slideState.shuffled ? ((Date.now() % 1e7) || 1) : 0; buildSlideList(); renderStudy(); openStudyOptions(); };
@@ -1080,12 +1131,11 @@
     const it = isVocat ? vocatState.list[vocatState.idx] : isSlide ? slideState.list[slideState.idx] : studyState.queue[studyState.idx];
     const posText = isVocat ? (vocN ? `${nf(vocatState.idx + 1)} / ${nf(vocN)}` : '0 / 0') : isSlide ? (slideN ? `${nf(slideState.idx + 1)} / ${nf(slideN)}` : '0 / 0') : (studyState.queue.length ? `${Math.min(studyState.idx + 1, studyState.queue.length)} / ${studyState.queue.length}` : `0 / ${nf(deckPool().length)}`);
     const prog = isVocat ? (vocN > 1 ? Math.round(vocatState.idx / (vocN - 1) * 100) : 0) : isSlide ? (slideN > 1 ? Math.round(slideState.idx / (slideN - 1) * 100) : 0) : (studyState.queue.length ? Math.round(studyState.idx / studyState.queue.length * 100) : 0);
-    const quickChips = QUICK.map(([k, l]) => `<button class="chip soft ${prefs.deckSrc === 'all' && (prefs.quick || 'all') === k ? 'on' : ''}" data-quick="${k}">${l}</button>`).join('');
+    const quickChips = QUICK.map(([k, l]) => `<button class="chip soft ${(prefs.quick || 'all') === k ? 'on' : ''}" data-quick="${k}">${l}</button>`).join('');
     const vocatChips = VOCAT_FILTERS.map(([k, l]) => {
       const c = k === 'unknown' ? vcnt.unknown : k === 'fuzzy' ? vcnt.fuzzy : k === 'review' ? vcnt.review : k === 'bm' ? vcnt.bm : (k === 'all' ? vcnt.total : vocatPoolFor(k).length);
       return `<button class="chip soft ${vocatState.filter === k ? 'on' : ''}" data-vfilter="${k}">${l} <span class="vc-cnt">${nf(c)}</span></button>`;
     }).join('') + '<button class="chip soft" id="vcHome">처음으로</button>';
-    const activeSrc = prefs.deckSrc === 'all' ? `빠른 필터: ${(QUICK.find(q => q[0] === (prefs.quick || 'all')) || ['', '전체'])[1]}` : `${SRC_LABEL[prefs.deckSrc] || prefs.deckSrc}`;
     v.innerHTML = `
       <div class="study-wrap">
         <div class="st-top">
@@ -1110,13 +1160,13 @@
         studyState.srsMode = studyState.mode === 'vocat' ? (studyState.srsMode || 'word') : studyState.mode;
         studyState.mode = 'vocat'; vocatState.built = false; studyState.flipped = false;
       } else {
-        studyState.mode = studyState.srsMode || 'word'; studyState.flipped = false;
-        if (studyState.mode === 'slide') buildSlideList(); else if (!studyState.queue.length) buildQueue();
+        studyState.mode = normMode(studyState.srsMode || 'word'); studyState.flipped = false;
+        if (studyState.mode === 'slide') buildSlideList(); else { studyState.queue = []; buildQueue(); }
       }
       renderStudy();
     });
     $$('[data-quick]').forEach(b => b.onclick = () => {
-      prefs.quick = b.dataset.quick; prefs.deckSrc = 'all'; savePrefs();
+      prefs.quick = b.dataset.quick; savePrefs();
       studyState.queue = []; buildQueue();
       if (studyState.mode === 'slide') buildSlideList();
       renderStudy();
@@ -1207,7 +1257,7 @@
         box.innerHTML = `<div class="fc wordfc front" id="fcCard">
           ${head}
           <div class="fc-main">
-            <div class="front-tag">단어 카드 · 탭하면 뜻이 펼쳐져요</div>
+            <div class="front-tag">카드 · 탭하면 뜻이 펼쳐져요</div>
             <div class="row between term-row">
               <div class="grow"><div class="term" style="--ts:${termPx(it.t, 44)}px">${esc(it.t)}</div>
                 ${wf.ipa && ipaOf(it) ? `<div class="ipa mt8" style="display:inline-block">${esc(ipaOf(it))}</div>` : ''}
@@ -1503,14 +1553,13 @@
           <li>· 영어 학습 통합 DB의 빈칸: 발음 IPA <b>${f.int_ipa_filled}건</b>, 발음 힌트 <b>${f.int_hint_filled}건</b>, 원어민 뉘앙스 <b>${f.int_nuance_filled + (f.int_nuance_manual || 0)}건</b>, 주제 <b>${f.int_tags_filled}건</b>, 예문 <b>${f.int_example_filled}건</b> — 분리된 단어·구문·문장 DB의 같은 항목 값으로 대조해 채움</li>
           <li>· 통합 DB에만 있던 고유 항목 <b>${ST.int_only || 5}건</b> 추가</li>
           <li>· Blinkist 단어 잘린 표기 교정 <b>${ST.bw_fixed || 0}건</b> (immediacy·vicious·gratification·restless·upheaval·misaligned 등), 일반 어휘로 확인 <b>${ST.bw_valid || 0}건</b></li>
-          <li>· Blinkist 문장·표현 표기·잘림 교정 <b>${ST.bs_fixed || 0}건</b>, 원문 조각으로 표시 <b>${ST.frag_total || 0}건</b></li>
+          <li>· Blinkist 문장·표현 표기·잘림 교정 <b>${ST.bs_fixed || 0}건</b>, 원문 조각 정리 완료 <b>${(ST.frag_cleanup && ST.frag_cleanup.source_fragments) || 92}개</b> (편입 <b>${(ST.frag_cleanup && ST.frag_cleanup.imported) || 46}</b> · 삭제 <b>${(ST.frag_cleanup && ST.frag_cleanup.deleted) || 46}</b>, 잔여 <b>${ST.frag_total || 0}건</b>)</li>
           <li>· 모든 항목에 Anki 앞·뒷면과 PlayPhrase 링크 자동 생성</li>
         </ul>
       </section>
 
       <section class="card">
         <h2>학습 설정</h2>
-        <div class="row between mt8"><span>원문 조각 카드도 학습에 포함</span><button class="chip soft ${prefs.incFrag ? 'on' : ''}" id="setFrag">${prefs.incFrag ? '켜짐' : '꺼짐'}</button></div>
         <div class="row between mt8"><span>카드 뒤집을 때 자동 발음</span><button class="chip soft ${prefs.autoSpeak ? 'on' : ''}" id="setAuto">${prefs.autoSpeak ? '켜짐' : '꺼짐'}</button></div>
         <div class="hr"></div>
         <div class="row between"><div><b>Anki TSV 내보내기</b><div class="tiny dim">Anki 내보내기 규격 필드 순서: Word · POS · IPA · Meaning · MeaningHint · ExampleEN · ExampleKO · Nuance · Related</div></div></div>
@@ -1537,7 +1586,6 @@
       </section>`;
     const mcg = $('#moreCoachGo'); if (mcg) mcg.onclick = () => switchTab('today');
     const ccm = $('#coachCopyMore'); if (ccm) ccm.onclick = () => { copyCoachPrompt(ccm); };
-    $('#setFrag').onclick = () => { prefs.incFrag = !prefs.incFrag; savePrefs(); renderMore(); };
     $('#setAuto').onclick = () => { prefs.autoSpeak = !prefs.autoSpeak; savePrefs(); renderMore(); };
     $('#expAll').onclick = () => exportTsv(false);
     $('#expBm').onclick = () => exportTsv(true);
