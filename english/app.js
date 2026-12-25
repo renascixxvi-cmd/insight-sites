@@ -764,19 +764,71 @@
     document.body.style.overflow = 'hidden';
   }
   function closeSheet() { $('#sheetWrap').innerHTML = ''; document.body.style.overflow = ''; }
+  /* ---------- PC 키보드 단축키 (2026-12-26) ----------
+     - 훑어보기(Vocat) > 카드: 1 모름 · 2 헷갈림 · 3 앎 · ←/→ 이전/다음 · Space 뒤집기
+     - 복습>카드 · 전체 슬라이드 · 훑어보기 카드: R 표제어 발음 · E 예문 발음
+       (빈칸 · 뜻→영어는 스포일러 방지를 위해 정답 공개 후에만 R/E 허용)
+     - input/textarea/select/contentEditable 포커스, 옵션 시트 열림, 리스트 보기, 다른 탭,
+       Ctrl/Meta/Alt 조합키, e.repeat(연타)에서는 무시한다. */
+  let lastKeyHit = { key: '', until: 0 };
+  function noteKeyHit(key) { lastKeyHit = { key: String(key), until: Date.now() + 220 }; }
+  function flashKeyControl(sel) {
+    try {
+      document.querySelectorAll(sel).forEach((el) => {
+        el.classList.add('keyhit');
+        setTimeout(() => { try { el.classList.remove('keyhit'); } catch (e) {} }, 150);
+      });
+    } catch (e) {}
+  }
+  function currentStudyItem() {
+    const m = studyState.mode;
+    if (m === 'vocat') return vocatState.list[vocatState.idx] || null;
+    if (m === 'slide') return slideState.list[slideState.idx] || null;
+    return studyState.queue[studyState.idx] || null;
+  }
+  function shortcutsBlocked(e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return true;
+    if (e.repeat) return true;
+    const tgt = e.target; const tag = tgt && tgt.tagName ? tgt.tagName : '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (tgt && tgt.isContentEditable)) return true;
+    const sw = $('#sheetWrap'); if (sw && sw.children.length) return true; // 옵션 시트·모달 열림
+    return false;
+  }
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { closeSheet(); return; }
-    const isVocatKey = currentTab === 'study' && studyState.mode === 'vocat';
-    if (currentTab !== 'study' || (studyState.mode !== 'slide' && !isVocatKey)) return;
-    if (isVocatKey && vocatView() === 'list') return; // 리스트 보기에서는 ←/→ 자동 넘김·뒤집기 단축키를 쓰지 않는다
-    const sw = $('#sheetWrap'); if (sw && sw.children.length) return;
-    const tgt = e.target; const tag = tgt && tgt.tagName ? tgt.tagName : '';
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (tgt && tgt.isContentEditable)) return;
-    if (e.key === 'ArrowRight') { e.preventDefault(); if (isVocatKey) vocatGo(1); else slideGo(1); }
-    else if (e.key === 'ArrowLeft') { e.preventDefault(); if (isVocatKey) vocatGo(-1); else slideGo(-1); }
-    else if (e.key === ' ' || e.key === 'Enter') {
+    if (currentTab !== 'study' || shortcutsBlocked(e)) return;
+    const mode = studyState.mode;
+    const isVocat = mode === 'vocat';
+    const isSlide = mode === 'slide';
+    if (isVocat && vocatView() === 'list') return; // 리스트 보기에서는 단축키를 쓰지 않는다
+    const k = e.key;
+    const tag = e.target && e.target.tagName ? e.target.tagName : '';
+    // R(표제어) · E(예문) 발음 재생
+    if (k === 'r' || k === 'R' || k === 'e' || k === 'E') {
+      const it = currentStudyItem(); if (!it) return;
+      if (mode === 'cloze' && studyState.answered == null) return; // 정답 공개 전 스포일러 방지
+      if (mode === 'recall') { const rr = $('#recallResult'); if (!rr || !rr.innerHTML.trim()) return; }
+      e.preventDefault();
+      if (k === 'r' || k === 'R') {
+        flashKeyControl('#studyCard .term-row .iconbtn[data-speak], #btnSpeakTerm, #recallSpeak');
+        speak(it.t, { kind: 'term' });
+      } else if (it.e) {
+        flashKeyControl('#studyCard [data-speak-kind="ex"]');
+        speak(it.e, { kind: 'ex' });
+      }
+      return;
+    }
+    // 훑어보기 카드: 1 모름 · 2 헷갈림 · 3 앎 (기존 버튼과 동일 동작)
+    if (isVocat) {
+      const mk = k === '1' ? 'unknown' : k === '2' ? 'fuzzy' : k === '3' ? 'known' : '';
+      if (mk) { e.preventDefault(); noteKeyHit(k); vocatMarkCurrent(mk); return; }
+    }
+    if (!isSlide && !isVocat) return;
+    if (k === 'ArrowRight') { e.preventDefault(); if (isVocat) vocatGo(1); else slideGo(1); }
+    else if (k === 'ArrowLeft') { e.preventDefault(); if (isVocat) vocatGo(-1); else slideGo(-1); }
+    else if (k === ' ' || k === 'Enter') {
       if (tag === 'BUTTON' || tag === 'A') return;
-      e.preventDefault(); if (isVocatKey) vocatFlip(); else slideFlip();
+      e.preventDefault(); if (isVocat) vocatFlip(); else slideFlip();
     }
   });
 
@@ -1393,6 +1445,12 @@
     const bp = $('#vcPrev'); if (bp) bp.onclick = (e) => { e.currentTarget.blur(); vocatGo(-1); };
     const bn = $('#vcNext'); if (bn) bn.onclick = (e) => { e.currentTarget.blur(); vocatGo(1); };
     $$('#studyBar [data-vmark]').forEach(b => b.onclick = (e) => { e.currentTarget.blur(); vocatMarkCurrent(b.dataset.vmark); });
+    // 키보드 1/2/3 직후 다음 카드의 해당 버튼을 잠깐 눌린 느낌으로 표시
+    if (lastKeyHit.key && Date.now() < lastKeyHit.until) {
+      const hitSel = { '1': '#vcUnknown', '2': '#vcFuzzy', '3': '#vcKnown' }[lastKeyHit.key];
+      const hb = hitSel && $(hitSel);
+      if (hb) { hb.classList.add('keyhit'); setTimeout(() => { try { hb.classList.remove('keyhit'); } catch (e) {} }, 170); }
+    }
     bindVocatSwipe(card);
     $$('#studyCard [data-speak]').forEach(b => b.onclick = (e) => { e.stopPropagation(); speak(b.dataset.speak, { kind: b.dataset.speakKind || 'auto' }); });
     const cb = $('#cardBm'); if (cb) cb.onclick = (e) => { e.stopPropagation(); setBm(it.i, !isBm(it.i)); renderStudy(); };
@@ -2212,5 +2270,5 @@
   }
 
   // expose small debug hook for QA
-  window.__EN_APP__ = { ITEMS, prefs, switchTab, todayPlan, buildBrief, srsGet, srsNext, speak, playDictAudio, ppUrl, ppQuery, COACH_PROMPT, COACH_DB_URL, copyCoachPrompt, legacyCopy, fitTerms, normalizeSpeechText, pickBestEnVoice, pickEnVoice, speechRateFor, guessSpeechKind, stopAllSpeech, getLastAutoKey: () => lastAutoKey, pod: () => {}, playNeuralAudio, neuralUrlFor, audioRateFor, preloadNearbyCards, getNeuralCacheUrls: () => Array.from(neuralCache.keys()), getStudyNextTerms: () => { const q = studyState.queue; return [q[studyState.idx], q[studyState.idx + 1], q[studyState.idx + 2]].map(x => x ? x.t : null); }, hasNeural: (t) => !!neuralUrlFor(normalizeSpeechText(t)) };
+  window.__EN_APP__ = { ITEMS, prefs, switchTab, todayPlan, buildBrief, srsGet, srsNext, speak, playDictAudio, ppUrl, ppQuery, COACH_PROMPT, COACH_DB_URL, copyCoachPrompt, legacyCopy, fitTerms, normalizeSpeechText, pickBestEnVoice, pickEnVoice, speechRateFor, guessSpeechKind, stopAllSpeech, getLastAutoKey: () => lastAutoKey, pod: () => {}, playNeuralAudio, neuralUrlFor, audioRateFor, preloadNearbyCards, getNeuralCacheUrls: () => Array.from(neuralCache.keys()), getStudyNextTerms: () => { const q = studyState.queue; return [q[studyState.idx], q[studyState.idx + 1], q[studyState.idx + 2]].map(x => x ? x.t : null); }, getStudyMode: () => studyState.mode, getVocatCurrent: () => { const it = vocatState.list[vocatState.idx]; return it ? { i: it.i, t: it.t, e: it.e || '' } : null; }, getStudyCurrent: () => { const it = currentStudyItem(); return it ? { i: it.i, t: it.t, e: it.e || '' } : null; }, hasNeural: (t) => !!neuralUrlFor(normalizeSpeechText(t)) };
 })();

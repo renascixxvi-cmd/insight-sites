@@ -300,3 +300,31 @@ body.is-study .toast{bottom:calc(146px + env(safe-area-inset-bottom))}
 .vc-more{width:100%; min-height:44px; background:var(--bg); color:var(--blue); font-size:13.5px}
 .vc-sentinel{width:100%; height:2px}
 .vc-lend{font-size:12px; color:var(--tx3); padding:4px 0}
+
+/* ---------- PC 키보드 단축키 힌트 · 피드백 (2026-12-26) ---------- */
+.keyhit{animation:kbHit .15s ease}
+@keyframes kbHit{0%{transform:scale(1)}45%{transform:scale(.93)}100%{transform:scale(1)}}
+@media (hover:hover) and (pointer:fine){
+  /* 훑어보기 카드 하단: 1 모름 · 2 헷갈림 · 3 앎 */
+  .vc-bar #vcUnknown::after, .vc-bar #vcFuzzy::after, .vc-bar #vcKnown::after{
+    display:inline-block; margin-left:5px; min-width:15px; padding:1px 3px; border-radius:4px;
+    background:rgba(127,127,127,.16); color:inherit; opacity:.72;
+    font:800 10px/13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; text-align:center; vertical-align:1px;
+  }
+  .vc-bar #vcUnknown::after{content:'1'}
+  .vc-bar #vcFuzzy::after{content:'2'}
+  .vc-bar #vcKnown::after{content:'3'}
+  .vc-bar .vc-unknown.on::after, .vc-bar .vc-fuzzy.on::after, .vc-bar .vc-known.on::after{background:rgba(255,255,255,.26); opacity:.95}
+  /* 표제어 발음 버튼 R · 예문 듣기 버튼 E */
+  #studyCard .term-row .iconbtn[data-speak], #btnSpeakTerm, #recallSpeak{position:relative}
+  #studyCard .term-row .iconbtn[data-speak]::after, #btnSpeakTerm::after, #recallSpeak::after{
+    content:'R'; position:absolute; right:0; bottom:0; min-width:13px; padding:0 3px; border-radius:4px;
+    background:var(--bg); color:var(--tx3); border:1px solid var(--line);
+    font:800 9.5px/13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; text-align:center; pointer-events:none;
+  }
+  #studyCard [data-speak-kind="ex"]::after{
+    content:'E'; display:inline-block; margin-left:5px; min-width:13px; padding:0 3px; border-radius:4px;
+    background:var(--bg); color:var(--tx3); border:1px solid var(--line);
+    font:800 9.5px/13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; text-align:center;
+  }
+}
