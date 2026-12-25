@@ -238,7 +238,7 @@ body.is-study .page{padding-bottom:0}
 .st-seg{flex:none; display:inline-flex; align-items:center; gap:0; background:var(--card); border:1px solid var(--line); border-radius:999px; padding:2px; min-width:0}
 .st-seg-b{min-height:30px; padding:0 10px; border-radius:999px; font-size:12.5px; font-weight:700; color:var(--tx3); white-space:nowrap; line-height:1}
 .st-seg-b.on{background:var(--blue); color:#fff}
-.vc-cnt{font-variant-numeric:tabular-nums; opacity:.75; font-weight:600}
+.vc-cnt{font-variant-numeric:tabular-nums; opacity:.75; font-weight:600; margin-left:2px}
 .chip.on .vc-cnt{opacity:.9}
 .vc-bar{display:grid; grid-template-columns:44px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 44px; gap:6px; width:100%}
 .vc-bar .btn{min-height:44px; padding:0 6px; font-size:13.5px; font-weight:800; border-radius:12px; min-width:0; white-space:nowrap}
@@ -253,3 +253,50 @@ body.is-study .page{padding-bottom:0}
 .fc.vc-mark-fuzzy{box-shadow:inset 0 0 0 2px var(--orange)}
 /* 훑어보기·복습 중 토스트가 하단 조작 바를 가리지 않게 위로 */
 body.is-study .toast{bottom:calc(146px + env(safe-area-inset-bottom))}
+
+/* ===== Vocat 앎(알고 있음)·리스트 보기 추가 (2026-12-25) ===== */
+.vc-bar .vc-mark{padding:0 4px; font-size:13px}
+.vc-bar .vc-known.on{background:var(--green); color:#fff; border-color:var(--green)}
+.fc.vc-mark-known{box-shadow:inset 0 0 0 2px var(--green)}
+.vc-viewseg .st-seg-b{padding:0 9px}
+.vc-sum{flex:none; font-size:12.5px; line-height:1.45; color:var(--tx2); font-weight:600; padding:2px 2px 0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-variant-numeric:tabular-nums}
+.st-quick .vc-fchip{padding:0 9px}
+.vc-div{flex:none; width:1px; height:20px; background:var(--line); margin:0 2px; align-self:center}
+/* 리스트 보기 */
+.vc-listmode .st-bar{display:none}
+.vc-listmode #studyCard{overflow:hidden}
+.vc-lhead{flex:none; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:2px 2px 6px}
+.vc-lhint{font-size:12px; color:var(--tx3); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.vc-hidebtn{flex:none; min-height:32px; padding:0 11px; font-size:12px; background:var(--card); border:1px solid var(--line)}
+.vc-list{flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; background:var(--card); border-radius:18px; padding:0 12px; overscroll-behavior:contain}
+.vc-row{padding:10px 0 9px; border-bottom:1px solid var(--line); position:relative}
+.vc-row:last-child{border-bottom:0}
+.vc-row.mark-unknown::before,.vc-row.mark-fuzzy::before,.vc-row.mark-known::before{content:''; position:absolute; left:-8px; top:10px; bottom:9px; width:3px; border-radius:3px}
+.vc-row.mark-unknown::before{background:var(--red)}
+.vc-row.mark-fuzzy::before{background:var(--orange)}
+.vc-row.mark-known::before{background:var(--green)}
+.vc-rmain{cursor:pointer; -webkit-tap-highlight-color:transparent}
+.vc-rtop{display:flex; align-items:center; gap:6px; min-width:0}
+.vc-rterm{font-size:15.5px; font-weight:800; letter-spacing:-.02em; line-height:1.3; min-width:0; flex:0 1 auto; overflow-wrap:anywhere; word-break:break-word}
+.vc-rsrc{flex:none}
+.vc-spk{flex:none; margin-left:auto; width:34px; height:34px; border-radius:10px; display:inline-flex; align-items:center; justify-content:center; color:var(--tx3)}
+.vc-spk svg{width:18px; height:18px}
+.vc-rsub{display:flex; align-items:center; gap:8px; margin-top:1px; min-width:0}
+.vc-mean{font-size:13px; color:var(--tx2); line-height:1.45; overflow-wrap:anywhere}
+.vc-racts{flex:none; display:flex; gap:4px; margin-left:auto}
+.vc-mb{min-height:30px; padding:0 8px; border-radius:9px; font-size:11.5px; font-weight:700; background:var(--bg); color:var(--tx2); border:1px solid var(--line); white-space:nowrap; line-height:1}
+.vc-mb.vc-m-unknown.on{background:var(--red); border-color:var(--red); color:#fff}
+.vc-mb.vc-m-fuzzy.on{background:var(--orange); border-color:var(--orange); color:#fff}
+.vc-mb.vc-m-known.on{background:var(--green); border-color:var(--green); color:#fff}
+.vc-list.hide-mean .vc-row:not(.open) .vc-mean, .vc-row.open .vc-mean{display:none}
+.vc-detail{display:grid; grid-template-rows:0fr; transition:grid-template-rows .2s ease}
+.vc-detail>.vc-dinner{overflow:hidden; min-height:0}
+.vc-row.open .vc-detail{grid-template-rows:1fr}
+.vc-dinner{padding-top:0}
+.vc-dmean{font-weight:800; font-size:16px; letter-spacing:-.01em; line-height:1.4; padding-top:8px}
+.vc-ex{background:var(--card2); border-radius:12px; padding:10px 12px; margin-top:8px; font-size:14px; line-height:1.55}
+.btn.sm.vc-mini{min-height:30px; padding:0 10px; font-size:12px; border-radius:9px; background:var(--card)}
+.vc-lfoot{display:flex; flex-direction:column; align-items:center; gap:6px; padding:12px 0 16px}
+.vc-more{width:100%; min-height:44px; background:var(--bg); color:var(--blue); font-size:13.5px}
+.vc-sentinel{width:100%; height:2px}
+.vc-lend{font-size:12px; color:var(--tx3); padding:4px 0}

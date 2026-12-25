@@ -223,14 +223,19 @@
     return { due, learned, neu, total: pool.length };
   }
 
-  /* ---------- Vocat: 훑어보기 + 모름/헷갈림 표시 (2026-12-25) ----------
+  /* ---------- Vocat: 훑어보기 + 모름/헷갈림/앎 표시 + 카드·리스트 보기 (2026-12-25) ----------
      - en.srs.* / en.activity / en.todayPlan 과 완전히 분리된 키만 쓴다.
-     - en.vocat = { [itemId]: 'unknown' | 'fuzzy' }, en.vocatPos = { [filter]: {idx, id} } */
+     - en.vocat = { [itemId]: 'unknown' | 'fuzzy' | 'known' }, en.vocatPos = { ['상태:유형']: {idx, id} } (구 키 'all'·'unknown' 등에서도 읽기 호환)
+     - en.vocatView = 'card' | 'list', en.vocatHideMeaning = true | false */
   const VOCAT_KEY = 'en.vocat', VOCAT_POS_KEY = 'en.vocatPos';
+  const VOCAT_VIEW_KEY = 'en.vocatView', VOCAT_HIDE_KEY = 'en.vocatHideMeaning';
+  const VOCAT_MARK_LABEL = { unknown: '모름', fuzzy: '헷갈림', known: '앎' };
   function vocatAll() { const v = LS.get(VOCAT_KEY, {}); return (v && typeof v === 'object') ? v : {}; }
   function vocatMark(id) { return vocatAll()[id] || ''; }
   function vocatSetMark(id, v) { const m = vocatAll(); if (v) m[id] = v; else delete m[id]; LS.set(VOCAT_KEY, m); }
   function vocatPosAll() { const v = LS.get(VOCAT_POS_KEY, {}); return (v && typeof v === 'object') ? v : {}; }
+  function vocatView() { return LS.get(VOCAT_VIEW_KEY, 'card') === 'list' ? 'list' : 'card'; }
+  function vocatHideMeaning() { return LS.get(VOCAT_HIDE_KEY, false) === true; }
   function vocatBasePool() {
     const gs = SRC_GROUP[prefs.srcGroup || 'all'];
     return ITEMS.filter(it => {
@@ -240,46 +245,76 @@
       return true;
     });
   }
-  const VOCAT_FILTERS = [
-    ['all', '전체'], ['word', '단어'], ['phrase', '표현'], ['frame', '문장 틀'],
-    ['unknown', '모름'], ['fuzzy', '헷갈림'], ['review', '다시 볼 것'], ['bm', '표시한 것']
+  // 상태 필터(전체·안 봄·모름·헷갈림·앎·다시 볼 것) × 유형 필터(전체·단어·표현·문장 틀·표시한 것) × 출처 그룹 = AND
+  const VOCAT_STATUSES = [
+    ['all', '전체'], ['unseen', '안 봄'], ['unknown', '모름'], ['fuzzy', '헷갈림'], ['known', '앎'], ['review', '다시 볼 것']
   ];
-  function vocatPoolFor(filter) {
-    const base = vocatBasePool();
-    const marks = vocatAll();
-    if (filter === 'unknown') return base.filter(it => marks[it.i] === 'unknown');
-    if (filter === 'fuzzy') return base.filter(it => marks[it.i] === 'fuzzy');
-    if (filter === 'review') return base.filter(it => marks[it.i] === 'unknown' || marks[it.i] === 'fuzzy');
-    if (filter === 'bm') return base.filter(it => isBm(it.i));
-    if (filter === 'word' || filter === 'phrase' || filter === 'frame') {
-      const srcs = QUICK_SRC[filter] || [];
+  const VOCAT_TYPES = [['all', '전체'], ['word', '단어'], ['phrase', '표현'], ['frame', '문장 틀'], ['bm', '표시한 것']];
+  const VOCAT_CHUNK = 80;
+  function vocatMatchesStatus(it, status) {
+    const m = vocatAll()[it.i] || '';
+    if (status === 'unknown') return m === 'unknown';
+    if (status === 'fuzzy') return m === 'fuzzy';
+    if (status === 'known') return m === 'known';
+    if (status === 'unseen') return !m;
+    if (status === 'review') return m === 'unknown' || m === 'fuzzy';
+    return true;
+  }
+  function vocatTypeList(base, type) {
+    if (type === 'bm') return base.filter(it => isBm(it.i));
+    if (type === 'word' || type === 'phrase' || type === 'frame') {
+      const srcs = QUICK_SRC[type] || [];
       return base.filter(it => srcs.includes(it.s));
     }
     return base;
   }
-  function vocatCounts() {
-    const base = vocatBasePool(); const marks = vocatAll();
-    let unknown = 0, fuzzy = 0, bm = 0;
-    base.forEach(it => { const m = marks[it.i]; if (m === 'unknown') unknown++; else if (m === 'fuzzy') fuzzy++; if (isBm(it.i)) bm++; });
-    return { unknown, fuzzy, review: unknown + fuzzy, bm, total: base.length };
+  function vocatPoolFor(status, type) {
+    const base = vocatBasePool();
+    const tl = vocatTypeList(base, type == null ? vocatState.type : type);
+    const st = status == null ? vocatState.status : status;
+    return tl.filter(it => vocatMatchesStatus(it, st));
   }
-  const vocatState = { filter: 'all', idx: 0, flipped: false, list: [], dir: 0, built: false, shuffled: false, seed: 0 };
+  function vocatCountsFrom(list) {
+    const marks = vocatAll();
+    let unknown = 0, fuzzy = 0, known = 0, bm = 0;
+    list.forEach(it => { const m = marks[it.i]; if (m === 'unknown') unknown++; else if (m === 'fuzzy') fuzzy++; else if (m === 'known') known++; if (isBm(it.i)) bm++; });
+    const total = list.length;
+    return { unknown, fuzzy, known, unseen: total - unknown - fuzzy - known, review: unknown + fuzzy, bm, total };
+  }
+  function vocatTypePool() { return vocatTypeList(vocatBasePool(), vocatState.type); }
+  function vocatCounts() { return vocatCountsFrom(vocatTypePool()); }
+  const vocatState = { status: 'all', type: 'all', idx: 0, flipped: false, list: [], dir: 0, built: false, shuffled: false, seed: 0 };
+  const vocatListState = { count: 0, expanded: new Set() };
   let vocatSwipedAt = 0;
+  let vocatObserver = null;
+  function vocatPosKey() { return vocatState.status + ':' + vocatState.type; }
+  function vocatLegacyPosKey() {
+    if (vocatState.status === 'all' && vocatState.type === 'all') return 'all';
+    if (vocatState.type === 'all' && (vocatState.status === 'unknown' || vocatState.status === 'fuzzy' || vocatState.status === 'review')) return vocatState.status;
+    if (vocatState.status === 'all' && (vocatState.type === 'word' || vocatState.type === 'phrase' || vocatState.type === 'frame' || vocatState.type === 'bm')) return vocatState.type;
+    return '';
+  }
   function vocatSavePos() {
     const p = vocatPosAll(); const cur = vocatState.list[vocatState.idx];
-    p[vocatState.filter] = { idx: vocatState.idx, id: cur ? cur.i : '' };
+    p[vocatPosKey()] = { idx: vocatState.idx, id: cur ? cur.i : '' };
     LS.set(VOCAT_POS_KEY, p);
   }
-  function buildVocatList(reset) {
-    let list = vocatPoolFor(vocatState.filter);
+  function vocatComputeList() {
+    let list = vocatPoolFor(vocatState.status, vocatState.type);
     if (vocatState.shuffled) {
       if (!vocatState.seed) vocatState.seed = (Date.now() % 1e7) || 1;
       list = shuffle(list, rng(vocatState.seed));
     }
+    return list;
+  }
+  function buildVocatList(reset) {
+    const list = vocatComputeList();
     vocatState.list = list;
     let idx = 0;
     if (!reset) {
-      const sav = vocatPosAll()[vocatState.filter];
+      const p = vocatPosAll();
+      let sav = p[vocatPosKey()];
+      if (!sav) { const lk = vocatLegacyPosKey(); if (lk) sav = p[lk]; }
       if (sav) {
         if (sav.id) { const j = list.findIndex(x => x.i === sav.id); idx = j >= 0 ? j : (sav.idx || 0); }
         else idx = sav.idx || 0;
@@ -287,6 +322,14 @@
     }
     vocatState.idx = Math.max(0, Math.min(idx, Math.max(0, list.length - 1)));
     vocatState.flipped = false; vocatState.dir = 0;
+    vocatListState.count = 0; vocatListState.expanded.clear();
+  }
+  function rebuildVocatListAt(index) {
+    const list = vocatComputeList();
+    vocatState.list = list;
+    vocatState.idx = Math.max(0, Math.min(index, Math.max(0, list.length - 1)));
+    vocatState.flipped = false;
+    vocatListState.count = 0; vocatListState.expanded.clear();
   }
   function vocatGo(d) {
     const n = vocatState.list.length; if (!n) return;
@@ -300,21 +343,42 @@
     if (vocatState.flipped && prefs.autoSpeak) speak(it.t);
     renderStudy();
   }
-  function vocatSetFilter(f) {
-    vocatState.filter = f; vocatState.built = true;
+  function vocatSetStatus(f) {
+    if (vocatState.status === f) return;
+    vocatState.status = f; vocatState.built = true;
     buildVocatList(false); vocatSavePos(); renderStudy();
+  }
+  function vocatSetType(f) {
+    if (vocatState.type === f) return;
+    vocatState.type = f; vocatState.built = true;
+    buildVocatList(false); vocatSavePos(); renderStudy();
+  }
+  function vocatSetView(v) {
+    LS.set(VOCAT_VIEW_KEY, v === 'list' ? 'list' : 'card');
+    vocatListState.count = 0; vocatListState.expanded.clear();
+    renderStudy();
   }
   function vocatMarkCurrent(kind) {
     const it = vocatState.list[vocatState.idx]; if (!it) return;
     const cur = vocatMark(it.i);
     const next = (cur === kind) ? '' : kind;
     vocatSetMark(it.i, next);
-    if (vocatState.filter === 'unknown' || vocatState.filter === 'fuzzy' || vocatState.filter === 'review') {
-      buildVocatList(false);
+    const oldIdx = vocatState.idx;
+    const leaving = !vocatMatchesStatus(it, vocatState.status);
+    if (leaving) {
+      // 현재 상태 필터에서 빠지는 카드: 같은 자리에 다음 카드가 들어오도록 목록을 다시 만든다
+      rebuildVocatListAt(oldIdx);
+      vocatState.dir = next ? 1 : 0;
+    } else if (next) {
+      // 새로 표시·다른 상태로 변경 → 바로 다음 카드로 자동 넘김 (마지막 카드면 그대로)
+      const ni = Math.min(oldIdx + 1, vocatState.list.length - 1);
+      vocatState.idx = ni; vocatState.dir = (ni > oldIdx) ? 1 : 0; vocatState.flipped = false;
+    } else {
+      // 같은 상태를 다시 눌러 해제 → 현재 카드에 그대로 머문다
+      vocatState.dir = 0; vocatState.flipped = false;
     }
     vocatSavePos(); renderStudy();
-    if (next === 'unknown') toast('모름으로 표시했어요 · 다시 누르면 해제');
-    else if (next === 'fuzzy') toast('헷갈림으로 표시했어요 · 다시 누르면 해제');
+    if (next) toast((VOCAT_MARK_LABEL[next] || '') + '으로 표시했어요 · 다시 누르면 해제');
     else toast('표시를 해제했어요');
   }
   function bindVocatSwipe(card) {
@@ -444,6 +508,7 @@
     if (e.key === 'Escape') { closeSheet(); return; }
     const isVocatKey = currentTab === 'study' && studyState.mode === 'vocat';
     if (currentTab !== 'study' || (studyState.mode !== 'slide' && !isVocatKey)) return;
+    if (isVocatKey && vocatView() === 'list') return; // 리스트 보기에서는 ←/→ 자동 넘김·뒤집기 단축키를 쓰지 않는다
     const sw = $('#sheetWrap'); if (sw && sw.children.length) return;
     const tgt = e.target; const tag = tgt && tgt.tagName ? tgt.tagName : '';
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (tgt && tgt.isContentEditable)) return;
@@ -971,9 +1036,9 @@
     const anim = vocatState.dir > 0 ? ' anim-next' : vocatState.dir < 0 ? ' anim-prev' : '';
     vocatState.dir = 0;
     const termSize = termPx(it.t, 44);
-    const mkBadge = mk === 'unknown' ? '<span class="badge red" id="vocatMarkBadge">모름</span>' : mk === 'fuzzy' ? '<span class="badge orange" id="vocatMarkBadge">헷갈림</span>' : '';
+    const mkBadge = mk === 'unknown' ? '<span class="badge red" id="vocatMarkBadge">모름</span>' : mk === 'fuzzy' ? '<span class="badge orange" id="vocatMarkBadge">헷갈림</span>' : mk === 'known' ? '<span class="badge green" id="vocatMarkBadge">앎</span>' : '';
     const head = `<div class="fc-head"><div class="fc-badges"><span class="badge blue">${SRC_LABEL[it.s] || it.s}</span>${it.b ? `<span class="badge">${esc(it.b)}${it.pg ? ' · ' + esc(it.pg) : ''}</span>` : ''}${(it.fl || []).includes('조각') ? '<span class="badge orange">원문 조각</span>' : ''}${mkBadge}</div><div class="fc-acts"><button class="iconbtn ${bm ? 'on' : ''}" id="cardBm" aria-label="저장">${IC.star(bm)}</button><button class="iconbtn" id="cardInfo" aria-label="상세">${IC.more}</button></div></div>`;
-    const tint = mk === 'unknown' ? ' vc-mark-unknown' : mk === 'fuzzy' ? ' vc-mark-fuzzy' : '';
+    const tint = mk === 'unknown' ? ' vc-mark-unknown' : mk === 'fuzzy' ? ' vc-mark-fuzzy' : mk === 'known' ? ' vc-mark-known' : '';
     if (!vocatState.flipped) {
       box.innerHTML = `<div class="fc wordfc sl-card${anim} front${tint}" id="fcCard">
         ${head}
@@ -1016,19 +1081,182 @@
       <button class="btn vc-nav" id="vcPrev" aria-label="이전" ${vocatState.idx <= 0 ? 'disabled' : ''}>←</button>
       <button class="btn vc-mark vc-unknown ${mk === 'unknown' ? 'on' : ''}" id="vcUnknown" data-vmark="unknown" aria-pressed="${mk === 'unknown' ? 'true' : 'false'}">모름</button>
       <button class="btn vc-mark vc-fuzzy ${mk === 'fuzzy' ? 'on' : ''}" id="vcFuzzy" data-vmark="fuzzy" aria-pressed="${mk === 'fuzzy' ? 'true' : 'false'}">헷갈림</button>
-      <button class="btn vc-clear" id="vcClear" ${mk ? '' : 'disabled'}>해제</button>
+      <button class="btn vc-mark vc-known ${mk === 'known' ? 'on' : ''}" id="vcKnown" data-vmark="known" aria-pressed="${mk === 'known' ? 'true' : 'false'}">앎</button>
       <button class="btn vc-nav" id="vcNext" aria-label="다음" ${vocatState.idx >= vocatState.list.length - 1 ? 'disabled' : ''}>→</button>
     </div>`);
     const card = $('#fcCard'); if (card) card.onclick = () => { if (Date.now() - vocatSwipedAt < 350) return; vocatFlip(); };
     const bp = $('#vcPrev'); if (bp) bp.onclick = (e) => { e.currentTarget.blur(); vocatGo(-1); };
     const bn = $('#vcNext'); if (bn) bn.onclick = (e) => { e.currentTarget.blur(); vocatGo(1); };
     $$('#studyBar [data-vmark]').forEach(b => b.onclick = (e) => { e.currentTarget.blur(); vocatMarkCurrent(b.dataset.vmark); });
-    const bc = $('#vcClear'); if (bc) bc.onclick = (e) => { e.currentTarget.blur(); vocatMarkCurrent(''); };
     bindVocatSwipe(card);
     $$('#studyCard [data-speak]').forEach(b => b.onclick = (e) => { e.stopPropagation(); speak(b.dataset.speak); });
     const cb = $('#cardBm'); if (cb) cb.onclick = (e) => { e.stopPropagation(); setBm(it.i, !isBm(it.i)); renderStudy(); };
     const ci = $('#cardInfo'); if (ci) ci.onclick = (e) => { e.stopPropagation(); openItemSheet(it); };
     fitTerms(box); scheduleTermFit();
+  }
+
+  /* ---------- Vocat 리스트 보기 (2026-12-25) — 80개씩 지연 렌더·뜻 가리기·아코디언·제자리 표시 ---------- */
+  function vocatDetailHTML(it) {
+    const ipa = ipaOf(it);
+    return `
+      <div class="vc-dmean">${esc(it.m)}</div>
+      ${ipa || it.o ? `<div class="mt8">${ipa ? `<span class="ipa">${esc(ipa)}</span>` : ''}${it.o ? ` <span class="badge">${esc(it.o)}</span>` : ''}</div>` : ''}
+      ${it.h ? `<div class="small muted mt8">💡 ${esc(it.h)}</div>` : ''}
+      ${it.e ? `<div class="vc-ex"><div class="row between"><b class="small">예문</b><button class="btn sm vc-mini" data-speak="${esc(it.e)}">듣기</button></div><div class="mt8">${esc(it.e)}</div>${it.k ? `<div class="small muted mt8">${esc(it.k)}</div>` : ''}</div>` : ''}
+      ${it.n ? `<div class="small mt8"><b class="dim">원어민 뉘앙스</b><br>${esc(it.n)}</div>` : ''}
+      ${it.r ? `<div class="small mt8"><b class="dim">${it.s === 'sentence' ? '핵심 표현' : it.o === '문장 틀' ? '관련 틀' : '관련 표현'}</b><br>${esc(it.r)}</div>` : ''}
+      ${it.x ? `<div class="small mt8"><b class="dim">${it.s === 'bw' ? '원본 하이라이트' : it.s === 'phrase' ? '구문 구조' : it.s === 'sentence' ? '문장 구조·문법' : '핵심 표현'}</b><br>${esc(it.x)}</div>` : ''}
+      <div class="row wrap mt8" style="gap:10px"><a href="${esc(ppUrl(it.t))}" target="_blank" rel="noopener" class="small" style="font-weight:700" onclick="event.stopPropagation()">PlayPhrase에서 실제 쓰임 보기 ↗</a></div>`;
+  }
+  function vocatListRowHTML(it) {
+    const mk = vocatMark(it.i);
+    const open = vocatListState.expanded.has(it.i);
+    const cls = 'vc-row' + (mk ? ' mark-' + mk : '') + (open ? ' open' : '');
+    const btn = (k, label) => `<button class="vc-mb vc-m-${k}${mk === k ? ' on' : ''}" data-vlmark="${k}" data-id="${esc(it.i)}" aria-pressed="${mk === k ? 'true' : 'false'}">${label}</button>`;
+    return `<div class="${cls}" data-id="${esc(it.i)}" data-mark="${mk}">
+      <div class="vc-rmain" data-vtoggle="${esc(it.i)}" role="button" tabindex="0" aria-expanded="${open ? 'true' : 'false'}">
+        <div class="vc-rtop">
+          <div class="vc-rterm">${esc(it.t)}</div>
+          <span class="badge blue vc-rsrc">${SRC_LABEL[it.s] || it.s}</span>
+          <button class="vc-spk" data-speak="${esc(it.t)}" aria-label="발음 듣기">${IC.spk}</button>
+        </div>
+        <div class="vc-rsub">
+          <div class="vc-mean grow">${esc(it.m)}</div>
+          <div class="vc-racts">${btn('unknown', '모름')}${btn('fuzzy', '헷갈림')}${btn('known', '앎')}</div>
+        </div>
+      </div>
+      <div class="vc-detail"><div class="vc-dinner">${vocatDetailHTML(it)}</div></div>
+    </div>`;
+  }
+  function vocatSummaryText() {
+    const c = vocatCounts();
+    const n = vocatState.list.length;
+    const inList = vocatView() === 'list';
+    const pos = inList ? `${nf(Math.min(vocatListState.count, n))} / ${nf(n)}` : (n ? `${nf(vocatState.idx + 1)} / ${nf(n)}` : '0 / 0');
+    return `${pos} · 앎 ${nf(c.known)} · 모름 ${nf(c.unknown)} · 헷갈림 ${nf(c.fuzzy)} · 안 봄 ${nf(c.unseen)}`;
+  }
+  function vocatUpdateSummary() {
+    const sp = $('#studyPos'); if (sp) sp.textContent = vocatSummaryText();
+    const c = vocatCounts();
+    const hs = $('#hSub'); if (hs) hs.textContent = `훑어보기 · 앎 ${nf(c.known)} · 모름 ${nf(c.unknown)} · 헷갈림 ${nf(c.fuzzy)}`;
+  }
+  function vocatUpdateChipCounts() {
+    const c = vocatCounts();
+    const map = { all: c.total, unseen: c.unseen, unknown: c.unknown, fuzzy: c.fuzzy, known: c.known, review: c.review };
+    $$('#vocatChips [data-vstatus]').forEach(b => {
+      const span = b.querySelector('.vc-cnt');
+      if (span && Object.prototype.hasOwnProperty.call(map, b.dataset.vstatus)) span.textContent = nf(map[b.dataset.vstatus]);
+    });
+    const bmSpan = $('#vocatChips [data-vtype="bm"] .vc-cnt'); if (bmSpan) bmSpan.textContent = nf(c.bm);
+    vocatUpdateSummary();
+  }
+  function vocatListFooter() {
+    const listEl = $('#vcList'); if (!listEl) return;
+    const old = $('#vcListFooter'); if (old) old.remove();
+    const oldEmpty = $('#vcListEmpty'); if (oldEmpty) oldEmpty.remove();
+    if (vocatObserver) { try { vocatObserver.disconnect(); } catch (e) {} vocatObserver = null; }
+    const list = vocatState.list;
+    if (!list.length) {
+      listEl.insertAdjacentHTML('beforeend', `<div class="empty" id="vcListEmpty">이 필터에 표시된 항목이 없어요.<br><span class="small">다른 필터를 골라 보세요.</span></div>`);
+      return;
+    }
+    const remain = list.length - vocatListState.count;
+    const foot = document.createElement('div'); foot.id = 'vcListFooter'; foot.className = 'vc-lfoot';
+    foot.innerHTML = remain > 0
+      ? `<button class="btn vc-more" id="vcMore">더 보기 · ${nf(remain)}개 남음</button><div class="vc-sentinel" id="vcSentinel" aria-hidden="true"></div>`
+      : `<div class="tiny dim vc-lend">끝 · ${nf(list.length)}개</div>`;
+    listEl.appendChild(foot);
+    const more = $('#vcMore'); if (more) more.onclick = () => vocatListAppendChunk();
+    const sent = $('#vcSentinel');
+    if (sent && 'IntersectionObserver' in window) {
+      vocatObserver = new IntersectionObserver((ents) => {
+        if (!ents.some(e => e.isIntersecting)) return;
+        if (vocatObserver) { try { vocatObserver.disconnect(); } catch (e) {} vocatObserver = null; }
+        if (vocatListState.count < vocatState.list.length) vocatListAppendChunk();
+      }, { root: listEl, rootMargin: '240px 0px' });
+      vocatObserver.observe(sent);
+    }
+  }
+  function vocatListAppendChunk() {
+    const listEl = $('#vcList'); if (!listEl) return;
+    const list = vocatState.list;
+    const start = vocatListState.count;
+    const end = Math.min(list.length, start + VOCAT_CHUNK);
+    const old = $('#vcListFooter'); if (old) old.remove();
+    if (end > start) {
+      let html = '';
+      for (let i = start; i < end; i++) html += vocatListRowHTML(list[i]);
+      listEl.insertAdjacentHTML('beforeend', html);
+      vocatListState.count = end;
+    }
+    vocatListFooter();
+    vocatUpdateSummary();
+  }
+  function vocatListToggleRow(tg) {
+    const row = tg.closest ? tg.closest('.vc-row') : null; if (!row) return;
+    const id = row.dataset.id;
+    const open = !row.classList.contains('open');
+    row.classList.toggle('open', open);
+    tg.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) vocatListState.expanded.add(id); else vocatListState.expanded.delete(id);
+  }
+  function vocatListMark(id, kind) {
+    const idx = vocatState.list.findIndex(x => x.i === id); if (idx < 0) return;
+    const it = vocatState.list[idx];
+    const cur = vocatMark(id);
+    const next = (cur === kind) ? '' : kind;
+    vocatSetMark(id, next);
+    const row = $('#vcList .vc-row[data-id="' + id + '"]');
+    if (row) {
+      row.classList.remove('mark-unknown', 'mark-fuzzy', 'mark-known');
+      if (next) row.classList.add('mark-' + next);
+      row.dataset.mark = next;
+      $$('[data-vlmark]', row).forEach(b => { const on = b.dataset.vlmark === next; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    }
+    if (!vocatMatchesStatus(it, vocatState.status)) {
+      // 현재 상태 필터에서 빠지는 행은 그 자리에서 목록에서도 뺀다
+      if (row) row.remove();
+      vocatState.list.splice(idx, 1);
+      vocatListState.count = Math.max(0, vocatListState.count - 1);
+      vocatListState.expanded.delete(id);
+      vocatListFooter();
+      if (!vocatState.list.length) { renderStudy(); return; }
+    }
+    vocatUpdateChipCounts();
+  }
+  function renderVocatList() {
+    const box = $('#studyCard');
+    if (!box) return;
+    const hide = vocatHideMeaning();
+    box.innerHTML = `<div class="vc-lhead">
+        <div class="vc-lhint" id="vcListHint">${hide ? '뜻을 가렸어요 · 행을 탭하면 그 행만 펼쳐요' : '탭하면 예문·뉘앙스가 펼쳐져요'}</div>
+        <button class="chip soft vc-hidebtn${hide ? ' on' : ''}" id="vcHideToggle" aria-pressed="${hide ? 'true' : 'false'}">${hide ? '뜻 보기' : '뜻 가리기'}</button>
+      </div>
+      <div class="vc-list${hide ? ' hide-mean' : ''}" id="vcList"></div>`;
+    const listEl = $('#vcList');
+    vocatListState.count = 0;
+    vocatListAppendChunk();
+    listEl.onclick = (e) => {
+      const t = e.target;
+      const spk = t.closest && t.closest('[data-speak]'); if (spk) { e.stopPropagation(); speak(spk.dataset.speak); return; }
+      const mb = t.closest && t.closest('[data-vlmark]'); if (mb) { e.stopPropagation(); vocatListMark(mb.dataset.id, mb.dataset.vlmark); return; }
+      const tg = t.closest && t.closest('[data-vtoggle]'); if (tg) { vocatListToggleRow(tg); return; }
+    };
+    listEl.onkeydown = (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const tg = e.target.closest && e.target.closest('[data-vtoggle]'); if (!tg) return;
+      e.preventDefault(); vocatListToggleRow(tg);
+    };
+    const ht = $('#vcHideToggle');
+    if (ht) ht.onclick = () => {
+      const nh = !vocatHideMeaning();
+      LS.set(VOCAT_HIDE_KEY, nh);
+      const le = $('#vcList'); if (le) le.classList.toggle('hide-mean', nh);
+      ht.classList.toggle('on', nh);
+      ht.setAttribute('aria-pressed', nh ? 'true' : 'false');
+      ht.textContent = nh ? '뜻 보기' : '뜻 가리기';
+      const hint = $('#vcListHint'); if (hint) hint.textContent = nh ? '뜻을 가렸어요 · 행을 탭하면 그 행만 펼쳐요' : '탭하면 예문·뉘앙스가 펼쳐져요';
+    };
   }
 
   function openStudyOptions() {
@@ -1061,9 +1289,9 @@
       </div>` : '';
     const vocatCtrl = isVocat ? `<div class="opt-sec"><div class="opt-lbl">훑어보기 표시</div>
         <div class="row wrap" style="gap:6px">
-          <button class="chip soft" id="vcClearMarksOpt">모름·헷갈림 표시 모두 지우기</button>
+          <button class="chip soft" id="vcClearMarksOpt">모름·헷갈림·앎 표시 모두 지우기</button>
         </div>
-        <div class="tiny dim mt8">훑어보기(모름·헷갈림) 표시는 SRS 복습 기록(en.srs.*)과 따로 저장돼요. 현재 필터 ${nf(vocatState.list.length)}개 · 위치 ${vocatState.idx + 1}</div>
+        <div class="tiny dim mt8">훑어보기(모름·헷갈림·앎) 표시는 SRS 복습 기록(en.srs.*)과 따로 저장돼요. 현재 필터 ${nf(vocatState.list.length)}개 · 위치 ${vocatState.idx + 1}</div>
       </div>` : '';
     const modeSec = isVocat ? '' : `<div class="opt-sec"><div class="opt-lbl">학습 방식</div><div class="chips modes">${reviewModes.map(([k, l]) => `<button class="chip soft ${studyState.mode === k ? 'on' : ''}" data-mode="${k}">${l}</button>`).join('')}</div></div>`;
     const inner = `<button class="iconbtn close" id="sheetClose" aria-label="닫기">${IC.x}</button>
@@ -1100,8 +1328,8 @@
       renderStudy(); openStudyOptions();
     });
     const vcs = $('#vcShuffle'); if (vcs) vcs.onclick = () => { vocatState.shuffled = !vocatState.shuffled; vocatState.seed = vocatState.shuffled ? ((Date.now() % 1e7) || 1) : 0; buildVocatList(false); vocatSavePos(); renderStudy(); openStudyOptions(); };
-    const vch = $('#vcHomeOpt'); if (vch) vch.onclick = () => { vocatState.idx = 0; vocatState.flipped = false; vocatSavePos(); renderStudy(); openStudyOptions(); };
-    const vcm = $('#vcClearMarksOpt'); if (vcm) vcm.onclick = () => { LS.del(VOCAT_KEY); buildVocatList(false); vocatSavePos(); renderStudy(); openStudyOptions(); toast('모름·헷갈림 표시를 모두 지웠어요'); };
+    const vch = $('#vcHomeOpt'); if (vch) vch.onclick = () => { vocatState.idx = 0; vocatState.flipped = false; vocatListState.count = 0; vocatListState.expanded.clear(); vocatSavePos(); renderStudy(); openStudyOptions(); };
+    const vcm = $('#vcClearMarksOpt'); if (vcm) vcm.onclick = () => { LS.del(VOCAT_KEY); buildVocatList(false); vocatSavePos(); renderStudy(); openStudyOptions(); toast('모름·헷갈림·앎 표시를 모두 지웠어요'); };
     const sh = $('#slShuffle'); if (sh) sh.onclick = () => { slideState.shuffled = !slideState.shuffled; slideState.seed = slideState.shuffled ? ((Date.now() % 1e7) || 1) : 0; buildSlideList(); renderStudy(); openStudyOptions(); };
     const hm = $('#slHome'); if (hm) hm.onclick = () => { slideJump(1); openStudyOptions(); };
     const rg = $('#slRange'); if (rg) { rg.oninput = () => { const nEl = $('#slNum'); if (nEl) nEl.value = rg.value; }; rg.onchange = () => { slideJump(rg.value); openStudyOptions(); }; }
@@ -1116,8 +1344,10 @@
     const cnt = srsCounts();
     const isVocat = studyState.mode === 'vocat';
     const isSlide = studyState.mode === 'slide';
+    const vocView = isVocat ? vocatView() : 'card';
+    const vocInList = isVocat && vocView === 'list';
     const vcnt = vocatCounts();
-    $('#hSub').textContent = isVocat ? `훑어보기 · 모름 ${vcnt.unknown} · 헷갈림 ${vcnt.fuzzy}` : `복습 대기 ${cnt.due} · 새 카드 ${cnt.neu} · 배운 카드 ${cnt.learned}`;
+    $('#hSub').textContent = isVocat ? `훑어보기 · 앎 ${vcnt.known} · 모름 ${vcnt.unknown} · 헷갈림 ${vcnt.fuzzy}` : `복습 대기 ${cnt.due} · 새 카드 ${cnt.neu} · 배운 카드 ${cnt.learned}`;
     if (isVocat) {
       if (!vocatState.built) { buildVocatList(false); vocatState.built = true; }
     } else if (isSlide) {
@@ -1130,30 +1360,40 @@
     const vocN = vocatState.list.length;
     const it = isVocat ? vocatState.list[vocatState.idx] : isSlide ? slideState.list[slideState.idx] : studyState.queue[studyState.idx];
     const posText = isVocat ? (vocN ? `${nf(vocatState.idx + 1)} / ${nf(vocN)}` : '0 / 0') : isSlide ? (slideN ? `${nf(slideState.idx + 1)} / ${nf(slideN)}` : '0 / 0') : (studyState.queue.length ? `${Math.min(studyState.idx + 1, studyState.queue.length)} / ${studyState.queue.length}` : `0 / ${nf(deckPool().length)}`);
-    const prog = isVocat ? (vocN > 1 ? Math.round(vocatState.idx / (vocN - 1) * 100) : 0) : isSlide ? (slideN > 1 ? Math.round(slideState.idx / (slideN - 1) * 100) : 0) : (studyState.queue.length ? Math.round(studyState.idx / studyState.queue.length * 100) : 0);
+    const vocListShown = Math.min(VOCAT_CHUNK, vocN);
+    const vcSummary = isVocat ? `${vocInList ? `${nf(vocListShown)} / ${nf(vocN)}` : (vocN ? `${nf(vocatState.idx + 1)} / ${nf(vocN)}` : '0 / 0')} · 앎 ${nf(vcnt.known)} · 모름 ${nf(vcnt.unknown)} · 헷갈림 ${nf(vcnt.fuzzy)} · 안 봄 ${nf(vcnt.unseen)}` : '';
+    const prog = isVocat ? (vocInList ? (vocN > 0 ? Math.round(vocListShown / vocN * 100) : 0) : (vocN > 1 ? Math.round(vocatState.idx / (vocN - 1) * 100) : 0)) : isSlide ? (slideN > 1 ? Math.round(slideState.idx / (slideN - 1) * 100) : 0) : (studyState.queue.length ? Math.round(studyState.idx / studyState.queue.length * 100) : 0);
     const quickChips = QUICK.map(([k, l]) => `<button class="chip soft ${(prefs.quick || 'all') === k ? 'on' : ''}" data-quick="${k}">${l}</button>`).join('');
-    const vocatChips = VOCAT_FILTERS.map(([k, l]) => {
-      const c = k === 'unknown' ? vcnt.unknown : k === 'fuzzy' ? vcnt.fuzzy : k === 'review' ? vcnt.review : k === 'bm' ? vcnt.bm : (k === 'all' ? vcnt.total : vocatPoolFor(k).length);
-      return `<button class="chip soft ${vocatState.filter === k ? 'on' : ''}" data-vfilter="${k}">${l} <span class="vc-cnt">${nf(c)}</span></button>`;
-    }).join('') + '<button class="chip soft" id="vcHome">처음으로</button>';
+    const vcStatusCount = (k) => k === 'all' ? vcnt.total : k === 'unseen' ? vcnt.unseen : k === 'unknown' ? vcnt.unknown : k === 'fuzzy' ? vcnt.fuzzy : k === 'known' ? vcnt.known : vcnt.review;
+    const vocatChips = VOCAT_STATUSES.map(([k, l]) =>
+      `<button class="chip soft vc-fchip ${vocatState.status === k ? 'on' : ''}" data-vstatus="${k}" aria-pressed="${vocatState.status === k ? 'true' : 'false'}">${l} <span class="vc-cnt">${nf(vcStatusCount(k))}</span></button>`
+    ).join('') + '<span class="vc-div" aria-hidden="true"></span>' + VOCAT_TYPES.map(([k, l]) =>
+      `<button class="chip soft vc-fchip ${vocatState.type === k ? 'on' : ''}" data-vtype="${k}" aria-pressed="${vocatState.type === k ? 'true' : 'false'}">${l}${k === 'bm' ? ` <span class="vc-cnt">${nf(vcnt.bm)}</span>` : ''}</button>`
+    ).join('') + '<button class="chip soft vc-fchip" id="vcHome">처음으로</button>';
     v.innerHTML = `
-      <div class="study-wrap">
+      <div class="study-wrap${vocInList ? ' vc-listmode' : ''}">
         <div class="st-top">
           <div class="st-seg" role="tablist" aria-label="학습 방식">
             <button class="st-seg-b ${!isVocat ? 'on' : ''}" data-seg="srs" role="tab" aria-selected="${!isVocat}">복습</button>
             <button class="st-seg-b ${isVocat ? 'on' : ''}" data-seg="vocat" role="tab" aria-selected="${isVocat}">훑어보기</button>
           </div>
-          <div class="st-pos" id="studyPos">${isVocat ? `${posText} · 모름 ${nf(vcnt.unknown)} · 헷갈림 ${nf(vcnt.fuzzy)}` : `${posText} · 대기 ${cnt.due}`}</div>
+          ${isVocat
+            ? `<div class="st-seg vc-viewseg" role="tablist" aria-label="보기 방식">
+            <button class="st-seg-b ${vocView === 'card' ? 'on' : ''}" data-vview="card" role="tab" aria-selected="${vocView === 'card'}">카드</button>
+            <button class="st-seg-b ${vocView === 'list' ? 'on' : ''}" data-vview="list" role="tab" aria-selected="${vocView === 'list'}">리스트</button>
+          </div>`
+            : `<div class="st-pos" id="studyPos">${posText} · 대기 ${cnt.due}</div>`}
           <button class="btn sm st-opts" id="openOpts" aria-label="필터와 옵션">필터·옵션</button>
         </div>
         <div class="progress"><i style="width:${prog}%"></i></div>
+        ${isVocat ? `<div class="vc-sum" id="studyPos">${vcSummary}</div>` : ''}
         ${isVocat ? `<div class="chips st-quick" id="vocatChips">${vocatChips}</div>` : `<div class="chips st-quick" id="quickChips">${quickChips}</div>`}
         <div class="st-body" id="studyBody">
           ${it ? `<div id="studyCard"></div>` : `<div class="card"><div class="empty">${isVocat ? '이 필터에 표시된 항목이 없어요.' : '지금 복습할 카드가 없어요.'}<br><span class="small">${isVocat ? '다른 필터를 골라 보세요.' : '다른 필터를 고르거나 새 카드를 불러와 보세요.'}</span></div>${(isSlide || isVocat) ? '' : '<button class="btn primary" id="moreCards">새 카드 20장 더 보기</button>'}</div>`}
         </div>
         <div class="st-bar" id="studyBar"><div class="st-bar-in" id="studyBarIn"></div></div>
       </div>`;
-    $$('.st-seg-b').forEach(b => b.onclick = () => {
+    $$('.st-seg-b[data-seg]').forEach(b => b.onclick = () => {
       const toVocat = b.dataset.seg === 'vocat';
       if (toVocat === (studyState.mode === 'vocat')) return;
       if (toVocat) {
@@ -1165,17 +1405,24 @@
       }
       renderStudy();
     });
+    $$('[data-vview]').forEach(b => b.onclick = () => {
+      if (b.dataset.vview === vocatView()) return;
+      vocatSetView(b.dataset.vview);
+    });
     $$('[data-quick]').forEach(b => b.onclick = () => {
       prefs.quick = b.dataset.quick; savePrefs();
       studyState.queue = []; buildQueue();
       if (studyState.mode === 'slide') buildSlideList();
       renderStudy();
     });
-    $$('[data-vfilter]').forEach(b => b.onclick = () => { vocatSetFilter(b.dataset.vfilter); });
-    const vh = $('#vcHome'); if (vh) vh.onclick = () => { vocatState.idx = 0; vocatState.flipped = false; vocatSavePos(); renderStudy(); };
+    $$('[data-vstatus]').forEach(b => b.onclick = () => { vocatSetStatus(b.dataset.vstatus); });
+    $$('[data-vtype]').forEach(b => b.onclick = () => { vocatSetType(b.dataset.vtype); });
+    const vh = $('#vcHome'); if (vh) vh.onclick = () => { vocatState.idx = 0; vocatState.flipped = false; vocatListState.count = 0; vocatListState.expanded.clear(); vocatSavePos(); renderStudy(); };
     $('#openOpts').onclick = openStudyOptions;
     const mc = $('#moreCards'); if (mc) mc.onclick = () => { buildQueue(); renderStudy(); };
-    if (it) renderStudyCard(it); else studyBar('');
+    if (vocInList) {
+      if (vocatState.list.length) renderVocatList(); else studyBar('');
+    } else if (it) renderStudyCard(it); else studyBar('');
   }
 
   function gradeButtonsHTML(it) {
