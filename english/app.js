@@ -11,9 +11,9 @@
 
   const SRC_LABEL = {
     word: '단어', phrase: '구문', sentence: '문장', integrated: '통합DB', bw: 'Blinkist 단어', bs: 'Blinkist 표현',
-    pickle_word: '피클 단어', pickle_phrase: '피클 표현', pickle_frame: '문장 틀', speaking: '말하기 기록'
+    pickle_word: '피클 단어', pickle_phrase: '피클 표현', pickle_frame: '문장 틀', speaking: '말하기 기록', kuseul: '구슬쌤'
   };
-  const SRC_ORDER = ['word', 'phrase', 'sentence', 'bw', 'bs', 'integrated', 'pickle_word', 'pickle_phrase', 'pickle_frame', 'speaking'];
+  const SRC_ORDER = ['word', 'phrase', 'sentence', 'bw', 'bs', 'integrated', 'pickle_word', 'pickle_phrase', 'pickle_frame', 'kuseul', 'speaking'];
 
   /* ---------- tiny helpers ---------- */
   const $ = (s, r) => (r || document).querySelector(s);
@@ -260,11 +260,23 @@
     if (status === 'review') return m === 'unknown' || m === 'fuzzy';
     return true;
   }
+  // 구슬쌤(kuseul)은 한 출처 안에 단어·표현·문장 틀이 섞여 있어 o(품사/유형)로 구분한다.
+  function kuseulType(it) {
+    const o = String(it.o || '');
+    if (o === '문장 틀' || o === '문형') return 'frame';
+    if (o === '단어' || o === '명사' || o === '동사' || o === '형용사' || o === '부사') return 'word';
+    return 'phrase';
+  }
+  function itemQuickMatch(it, quick) {
+    if (quick === 'all') return true;
+    if (it.s === 'kuseul') return kuseulType(it) === quick;
+    const qs = QUICK_SRC[quick] || [];
+    return qs.includes(it.s);
+  }
   function vocatTypeList(base, type) {
     if (type === 'bm') return base.filter(it => isBm(it.i));
     if (type === 'word' || type === 'phrase' || type === 'frame') {
-      const srcs = QUICK_SRC[type] || [];
-      return base.filter(it => srcs.includes(it.s));
+      return base.filter(it => (it.s === 'kuseul' ? kuseulType(it) === type : (QUICK_SRC[type] || []).includes(it.s)));
     }
     return base;
   }
@@ -418,9 +430,10 @@
     all: null,
     note: ['word', 'phrase', 'sentence', 'integrated'],
     blinkist: ['bw', 'bs'],
-    pickle: ['pickle_word', 'pickle_phrase', 'pickle_frame']
+    pickle: ['pickle_word', 'pickle_phrase', 'pickle_frame'],
+    kuseul: ['kuseul']
   };
-  const SRC_GROUP_LABEL = { all: '전체', note: '내 노트', blinkist: 'Blinkist', pickle: '피클 추천' };
+  const SRC_GROUP_LABEL = { all: '전체', note: '내 노트', blinkist: 'Blinkist', pickle: '피클 추천', kuseul: '구슬쌤' };
   const QUICK_SRC = {
     all: null,
     word: ['word', 'bw', 'integrated', 'pickle_word'],
@@ -446,10 +459,9 @@
   prefs.wordFront = Object.assign({ listen: true, ipa: true, meaning: false, example: false, nuance: false, related: false }, prefs.wordFront || {});
   function savePrefs() { LS.set('en.prefs', prefs); }
   function itemMatchesFilter(it, quick, group) {
-    const qs = QUICK_SRC[quick];
-    if (qs && !qs.includes(it.s)) return false;
     const gs = SRC_GROUP[group];
     if (gs && !gs.includes(it.s)) return false;
+    if (!itemQuickMatch(it, quick)) return false;
     return true;
   }
   function deckPool() {
@@ -1264,7 +1276,7 @@
     const isVocat = studyState.mode === 'vocat';
     const wf = prefs.wordFront || {};
     const reviewModes = [['word', '카드'], ['cloze', '빈칸'], ['recall', '뜻→영어'], ['slide', '전체 슬라이드']];
-    const srcGroups = [['all', '전체'], ['note', '내 노트'], ['blinkist', 'Blinkist'], ['pickle', '피클 추천']];
+    const srcGroups = [['all', '전체'], ['note', '내 노트'], ['blinkist', 'Blinkist'], ['pickle', '피클 추천'], ['kuseul', '구슬쌤']];
     const curQuick = prefs.quick || 'all';
     const curGroup = prefs.srcGroup || 'all';
     const slideN = Math.max(1, slideState.list.length || deckPool().length);
