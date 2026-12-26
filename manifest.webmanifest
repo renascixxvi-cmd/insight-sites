@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "인사이트 아카이브",
-  "short_name": "인사이트",
-  "description": "사운드 사운드·털게의 상담실·개념쌓기·Loom·아웃스탠딩을 한곳에 모은 인사이트 허브",
+  "name": "Sight",
+  "short_name": "Sight",
+  "description": "Sight — 사운드 사운드·털게의 상담실·개념쌓기·아웃스탠딩 인사이트를 한곳에 모은 허브",
   "lang": "ko",
   "dir": "ltr",
   "start_url": "./",

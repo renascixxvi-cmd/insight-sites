@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>인사이트 아카이브</title>
+<title>Sight</title>
 <style>
   :root {
     --bg: #F2F4F6;
@@ -19,8 +19,6 @@
     --nyc-soft: rgba(180, 71, 42, 0.10);
     --gy: #2F6BFF;
     --gy-soft: rgba(47, 107, 255, 0.10);
-    --en: #18191B;
-    --en-soft: rgba(24, 25, 27, 0.07);
     --os: #0B7A75;
     --os-soft: rgba(11, 122, 117, 0.10);
   }
@@ -38,8 +36,6 @@
       --nyc-soft: rgba(229, 128, 95, 0.16);
       --gy: #7AA2FF;
       --gy-soft: rgba(122, 162, 255, 0.16);
-      --en: #E5E8EB;
-      --en-soft: rgba(229, 232, 235, 0.14);
       --os: #4ECDC4;
       --os-soft: rgba(78, 205, 196, 0.16);
     }
@@ -128,7 +124,6 @@
   .sound .badge { color: var(--sound); background: var(--sound-soft); }
   .nyc .badge { color: var(--nyc); background: var(--nyc-soft); }
   .gy .badge { color: var(--gy); background: var(--gy-soft); }
-  .en .badge { color: var(--en); background: var(--en-soft); }
   .os .badge { color: var(--os); background: var(--os-soft); }
   a.card h2 {
     font-size: 18px;
@@ -263,11 +258,11 @@
   }
 </style>
 <!-- pwa:head:start -->
-<meta name="description" content="사운드 사운드·털게의 상담실·개념쌓기·Loom·아웃스탠딩을 한곳에 모은 인사이트 허브">
+<meta name="description" content="Sight — 사운드 사운드·털게의 상담실·개념쌓기·아웃스탠딩 인사이트를 한곳에 모은 허브">
 <meta name="theme-color" content="#1E2A3A">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="인사이트">
+<meta name="apple-mobile-web-app-title" content="Sight">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -278,7 +273,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>인사이트 아카이브</h1>
+    <h1>Sight</h1>
     <p>쌓아 둔 카드를 한곳에 모았어요.<br>저장하고, 찾아보고, 다시 꺼내 읽으세요.</p>
   </header>
   <section class="install-card" id="installCard" hidden>
@@ -324,18 +319,6 @@
       </div>
       <p class="card-body">홍준성의 인문학·철학·정신분석 강의를 카드와 개념 사전으로 쌓았어요.</p>
       <div class="meta card-body">카드 1,037장 · 개념 1,149개 · 강의 143편</div>
-      <span class="arrow" aria-hidden="true">→</span>
-    </a>
-    <a class="card en" href="https://english-clinic-insight.vercel.app/">
-      <div class="card-top">
-        <img class="card-ic" src="./english/favicon.svg" alt="" width="48" height="48">
-        <div class="card-txt">
-          <span class="badge">영어 학습</span>
-          <h2>Loom</h2>
-        </div>
-      </div>
-      <p class="card-body">단어·표현·문장과 발음 클리닉, Anki·PlayPhrase 링크를 한곳에 모았어요.</p>
-      <div class="meta card-body">학습 항목 4,350개</div>
       <span class="arrow" aria-hidden="true">→</span>
     </a>
     <a class="card os" href="./outstanding/">
