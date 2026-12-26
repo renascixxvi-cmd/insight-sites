@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>취향 아카이브</title>
+<meta name="description" content="도서·영화·음악·패션·가구를 모아두고 다시 꺼내보는 개인 취향 아카이브">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="stage">
+  <!-- ===== Room (home) ===== -->
+  <section id="room" aria-label="취향의 방">
+    <svg id="roomSvg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" role="img" aria-label="어두운 방 전경">
+      <defs>
+        <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#171512"/><stop offset=".72" stop-color="#100e0c"/><stop offset="1" stop-color="#0a0908"/>
+        </linearGradient>
+        <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#241a12"/><stop offset="1" stop-color="#0d0a07"/>
+        </linearGradient>
+        <linearGradient id="cone" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#f3e2bc" stop-opacity=".20"/><stop offset="1" stop-color="#f3e2bc" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="screen" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#3c4a55"/><stop offset=".55" stop-color="#1d262e"/><stop offset="1" stop-color="#10161c"/>
+        </linearGradient>
+        <radialGradient id="lampGlow" cx=".5" cy=".5" r=".5">
+          <stop offset="0" stop-color="#f6dfae" stop-opacity=".55"/><stop offset="1" stop-color="#f6dfae" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+
+      <rect width="1600" height="690" fill="url(#wall)"/>
+      <polygon points="0,690 1600,690 1600,900 0,900" fill="url(#floor)"/>
+      <g stroke="#000" stroke-opacity=".35"><path d="M0 742H1600M0 806H1600M240 690L60 900M560 690L500 900M880 690L900 900M1200 690L1340 900"/></g>
+
+      <!-- track lighting -->
+      <rect x="120" y="54" width="1360" height="6" rx="3" fill="#2b2723"/>
+      <g fill="#3a352f">
+        <rect x="252" y="60" width="16" height="34" rx="4"/><rect x="552" y="60" width="16" height="34" rx="4"/>
+        <rect x="852" y="60" width="16" height="34" rx="4"/><rect x="1132" y="60" width="16" height="34" rx="4"/>
+        <rect x="1402" y="60" width="16" height="34" rx="4"/>
+      </g>
+      <g fill="url(#cone)">
+        <polygon points="260,94 110,690 430,690"/><polygon points="560,94 420,690 720,690"/>
+        <polygon points="860,94 720,690 1010,690"/><polygon points="1140,94 1010,690 1280,690"/>
+        <polygon points="1410,94 1280,690 1560,690"/>
+      </g>
+
+      <!-- BOOKS: walnut bookshelf -->
+      <g class="obj" data-cat="book" tabindex="0" role="button" aria-label="도서 열기">
+        <rect x="118" y="196" width="284" height="500" fill="#2a1c11"/>
+        <rect x="132" y="210" width="256" height="472" fill="#191008"/>
+        <g id="spines"></g>
+        <g fill="#3a2716"><rect x="132" y="322" width="256" height="10"/><rect x="132" y="438" width="256" height="10"/><rect x="132" y="554" width="256" height="10"/></g>
+        <text class="obj-label" x="260" y="736" text-anchor="middle">도서</text>
+      </g>
+
+      <!-- FILM: poster / screen -->
+      <g class="obj" data-cat="film" tabindex="0" role="button" aria-label="영화 열기">
+        <rect x="466" y="176" width="208" height="308" fill="#0c0c0c"/>
+        <rect x="476" y="186" width="188" height="288" fill="url(#screen)"/>
+        <circle cx="618" cy="252" r="26" fill="#cdbfa4" opacity=".8"/>
+        <polygon points="476,474 560,372 622,430 664,392 664,474" fill="#0e141a"/>
+        <rect x="466" y="500" width="208" height="8" fill="#241a12"/>
+        <text class="obj-label" x="570" y="736" text-anchor="middle">영화</text>
+      </g>
+
+      <!-- MUSIC: turntable console + vinyl crate -->
+      <g class="obj" data-cat="music" tabindex="0" role="button" aria-label="음악 열기">
+        <rect x="736" y="520" width="252" height="18" fill="#33220f"/>
+        <rect x="748" y="538" width="14" height="158" fill="#241708"/><rect x="962" y="538" width="14" height="158" fill="#241708"/>
+        <rect x="762" y="462" width="168" height="58" rx="4" fill="#1c1a18"/>
+        <circle cx="828" cy="491" r="42" fill="#0a0a0a"/><circle cx="828" cy="491" r="40" fill="none" stroke="#2e2c2a"/>
+        <circle cx="828" cy="491" r="13" fill="#8a6a42"/>
+        <path d="M914 466 L862 506" stroke="#9a938a" stroke-width="4" stroke-linecap="round"/>
+        <g id="crate"></g>
+        <text class="obj-label" x="862" y="736" text-anchor="middle">음악</text>
+      </g>
+
+      <!-- FASHION: hanger rail -->
+      <g class="obj" data-cat="fashion" tabindex="0" role="button" aria-label="패션 열기">
+        <path d="M1064 696 V236 M1236 696 V236 M1052 236 H1248" stroke="#4a453f" stroke-width="7" fill="none" stroke-linecap="round"/>
+        <g id="garments"></g>
+        <text class="obj-label" x="1150" y="736" text-anchor="middle">패션</text>
+      </g>
+
+      <!-- FURNITURE: showroom corner -->
+      <g class="obj" data-cat="furniture" tabindex="0" role="button" aria-label="가구 열기">
+        <path d="M1306 696 V330 Q1306 196 1412 196 Q1518 196 1518 330 V696" fill="#1d1a16"/>
+        <path d="M1306 696 V330 Q1306 196 1412 196 Q1518 196 1518 330 V696" fill="none" stroke="#3a332a" stroke-width="3"/>
+        <circle cx="1478" cy="356" r="86" fill="url(#lampGlow)"/>
+        <path d="M1478 696 V392 Q1478 330 1428 322" stroke="#8a6a42" stroke-width="6" fill="none" stroke-linecap="round"/>
+        <polygon points="1406,306 1452,306 1442,344 1416,344" fill="#c9a86a"/>
+        <!-- lounge chair -->
+        <path d="M1332 560 Q1330 486 1380 478 L1406 478 Q1448 486 1446 560 L1440 626 L1338 626 Z" fill="#4a3a2a"/>
+        <rect x="1322" y="556" width="134" height="34" rx="14" fill="#5a4632"/>
+        <path d="M1346 626 L1338 692 M1432 626 L1442 692" stroke="#2a1c11" stroke-width="9" stroke-linecap="round"/>
+        <!-- side table -->
+        <ellipse cx="1492" cy="586" rx="34" ry="8" fill="#6b5638"/>
+        <path d="M1492 594 V692" stroke="#3a2c1a" stroke-width="7"/>
+        <rect x="1478" y="560" width="28" height="20" fill="#7a6a52"/>
+        <text class="obj-label" x="1412" y="736" text-anchor="middle">가구</text>
+      </g>
+    </svg>
+    <div id="roomDim"></div>
+    <header class="chrome" id="roomChrome">
+      <div class="brand">취향 아카이브</div>
+      <div class="hint">오브젝트를 눌러 꺼내보기</div>
+    </header>
+  </section>
+
+  <!-- ===== Shelf ===== -->
+  <section id="shelf" hidden aria-label="카테고리 선반">
+    <div id="shelfStage">
+      <div id="track"></div>
+      <div id="shelfFloor"></div>
+      <div id="emptyState" hidden>
+        <p class="empty-title" id="emptyTitle"></p>
+        <p class="empty-sub">아직 비어 있어요. 링크를 던지거나 에이전트가 가져오면 여기에 꽂힙니다.</p>
+      </div>
+    </div>
+    <header class="chrome shelf-chrome">
+      <button class="ghost" id="backToRoom" type="button">← 방</button>
+      <div class="shelf-title" id="shelfTitle"></div>
+      <div class="shelf-count" id="shelfCount"></div>
+    </header>
+    <div class="chrome shelf-foot">
+      <div id="centerCaption"></div>
+      <div class="hint">밀어서 넘기고, 가운데를 눌러 꺼내기</div>
+    </div>
+  </section>
+
+  <!-- ===== Detail ===== -->
+  <section id="detail" hidden aria-label="상세">
+    <div id="detailBg"></div>
+    <div id="detailCover"><img id="detailImg" alt=""></div>
+    <article id="detailInfo">
+      <p class="detail-cat" id="dCat"></p>
+      <h1 id="dTitle"></h1>
+      <p class="detail-creator" id="dCreator"></p>
+      <dl id="dMeta"></dl>
+      <p class="detail-why" id="dWhy"></p>
+      <div class="tags" id="dTags"></div>
+      <p class="detail-source" id="dSource"></p>
+    </article>
+    <header class="chrome detail-chrome">
+      <button class="ghost" id="backToShelf" type="button">← 선반</button>
+    </header>
+  </section>
+
+  <!-- ===== Portrait guidance ===== -->
+  <div id="rotateGuide" hidden>
+    <p>가로로 보면 방이 펼쳐져요</p>
+    <button id="rotateBtn" type="button">가로로 보기</button>
+  </div>
+  <button id="exitRotate" class="ghost" type="button" hidden>✕ 세로로</button>
+</div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

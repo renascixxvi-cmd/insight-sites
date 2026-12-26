@@ -1,0 +1,110 @@
+:root{
+  --ink:#ece7dd; --muted:#9b958a; --line:rgba(236,231,221,.16);
+  --ease:cubic-bezier(.22,.61,.21,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#070605;color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+  -webkit-font-smoothing:antialiased;overscroll-behavior:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+
+#stage{position:fixed;inset:0;height:100dvh;overflow:hidden;background:#070605}
+body.rotated #stage{inset:auto;top:50%;left:50%;width:100dvh;height:100dvw;
+  transform:translate(-50%,-50%) rotate(90deg)}
+
+section{position:absolute;inset:0}
+[hidden]{display:none!important}
+
+/* ---------- chrome (thin overlays, fade when idle) ---------- */
+.chrome{position:absolute;left:0;right:0;z-index:30;display:flex;align-items:center;
+  justify-content:space-between;gap:16px;padding:18px 26px;
+  transition:opacity .9s var(--ease);pointer-events:none}
+.chrome>*{pointer-events:auto}
+body.idle .chrome{opacity:.14}
+.brand{font-size:15px;font-weight:600;letter-spacing:.14em}
+.hint{font-size:12px;color:var(--muted);letter-spacing:.06em}
+.ghost{font-size:13px;color:var(--ink);padding:8px 14px;border:1px solid var(--line);
+  border-radius:999px;background:rgba(10,9,8,.35)}
+.ghost:active{background:rgba(236,231,221,.12)}
+
+/* ---------- room ---------- */
+#room{background:#0a0908}
+#roomSvg{position:absolute;inset:0;width:100%;height:100%;
+  transition:transform .85s var(--ease),filter .85s var(--ease);will-change:transform}
+#room.zooming #roomSvg{transform:scale(1.75);filter:brightness(.55)}
+#roomDim{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;
+  transition:opacity .85s var(--ease)}
+#room.zooming #roomDim{opacity:.45}
+#roomChrome{top:0}
+.obj{cursor:pointer;outline:none;transition:filter .5s var(--ease)}
+.obj:hover,.obj:focus-visible{filter:brightness(1.22)}
+.obj-label{fill:#cfc8ba;font-size:21px;letter-spacing:.35em;font-weight:500}
+
+/* ---------- shelf ---------- */
+#shelf{background:radial-gradient(120% 90% at 50% 38%,#141210 0%,#080707 62%,#050505 100%)}
+#shelfStage{position:absolute;inset:0;perspective:1400px;touch-action:none;cursor:grab}
+#shelfStage:active{cursor:grabbing}
+#track{position:absolute;inset:0;transform-style:preserve-3d}
+#shelfFloor{position:absolute;left:0;right:0;bottom:16%;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(236,231,221,.22),transparent)}
+.item{position:absolute;left:50%;bottom:16%;width:min(30dvh,240px);aspect-ratio:2/3;
+  transform-style:preserve-3d;will-change:transform,filter}
+.item.music{aspect-ratio:1/1;width:min(34dvh,270px)}
+.item .face{position:absolute;inset:0;overflow:hidden;border-radius:2px;background:#1c1a17;
+  box-shadow:0 30px 50px rgba(0,0,0,.65)}
+.item .face img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.item .spine{position:absolute;top:0;bottom:0;left:0;width:14px;transform-origin:left center;
+  transform:rotateY(-72deg);background:linear-gradient(90deg,#0d0c0b,#2a2723)}
+.item .fallback{position:absolute;inset:0;display:flex;align-items:flex-end;padding:14px;
+  font-size:15px;line-height:1.45;color:#d8d2c4;background:linear-gradient(160deg,#33302a,#171512)}
+.shelf-chrome{top:0}
+.shelf-title{font-size:15px;font-weight:600;letter-spacing:.3em}
+.shelf-count{font-size:12px;color:var(--muted);min-width:64px;text-align:right}
+.shelf-foot{bottom:0;flex-direction:column;align-items:center;gap:6px;text-align:center}
+#centerCaption{font-size:16px;font-weight:600;letter-spacing:.02em;min-height:22px}
+#centerCaption span{color:var(--muted);font-weight:400;font-size:13px;margin-left:8px}
+#emptyState{position:absolute;inset:0;display:flex;flex-direction:column;gap:12px;
+  align-items:center;justify-content:center;text-align:center;padding:24px}
+.empty-title{font-size:22px;font-weight:600;letter-spacing:.2em}
+.empty-sub{font-size:13px;color:var(--muted);line-height:1.7;max-width:420px}
+
+/* ---------- detail ---------- */
+#detail{background:#070605;display:flex}
+#detailBg{position:absolute;inset:0;background-size:cover;background-position:center;
+  filter:blur(60px) brightness(.32) saturate(.8);transform:scale(1.2);opacity:0;
+  transition:opacity 1s var(--ease)}
+#detail.open #detailBg{opacity:1}
+#detailCover{position:relative;flex:0 0 60%;display:flex;align-items:center;justify-content:center;
+  padding:6dvh 4vw;opacity:0;transform:translateX(6vw) scale(.82);
+  transition:transform .8s var(--ease),opacity .6s var(--ease)}
+#detail.open #detailCover{opacity:1;transform:none}
+#detailCover img{max-width:100%;max-height:100%;object-fit:contain;border-radius:3px;
+  box-shadow:0 40px 90px rgba(0,0,0,.7)}
+#detailInfo{position:relative;flex:1;display:flex;flex-direction:column;justify-content:center;
+  gap:14px;padding:8dvh 5vw 8dvh 1vw;opacity:0;transform:translateY(14px);
+  transition:opacity .7s var(--ease) .18s,transform .7s var(--ease) .18s;overflow-y:auto}
+#detail.open #detailInfo{opacity:1;transform:none}
+.detail-cat{font-size:11px;letter-spacing:.4em;color:var(--muted)}
+#dTitle{font-size:clamp(24px,4.2dvh,40px);line-height:1.25;font-weight:700;letter-spacing:-.01em}
+.detail-creator{font-size:16px;color:#cfc8ba}
+#dMeta{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:13px;color:var(--muted)}
+#dMeta dt{display:inline;letter-spacing:.08em;margin-right:6px}
+#dMeta dd{display:inline;color:var(--ink)}
+.detail-why{font-size:15px;line-height:1.8;color:#ddd6c8;max-width:34em}
+.tags{display:flex;flex-wrap:wrap;gap:8px}
+.tags span{font-size:12px;color:#cfc8ba;border:1px solid var(--line);border-radius:999px;padding:5px 12px}
+.detail-source{font-size:12px;color:var(--muted);letter-spacing:.04em}
+.detail-chrome{top:0;justify-content:flex-start}
+
+/* ---------- portrait guidance ---------- */
+#rotateGuide{position:absolute;left:50%;bottom:9dvh;transform:translateX(-50%);z-index:40;
+  display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;
+  padding:20px 26px;border:1px solid var(--line);border-radius:18px;background:rgba(8,7,6,.72)}
+#rotateGuide p{font-size:14px;color:#ddd6c8}
+#rotateBtn{font-size:14px;font-weight:600;padding:12px 26px;border-radius:999px;
+  background:var(--ink);color:#141210}
+#exitRotate{position:absolute;top:16px;right:16px;z-index:50}
+
+@media (prefers-reduced-motion:reduce){
+  *{transition-duration:.01ms!important}
+}
