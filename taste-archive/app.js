@@ -255,6 +255,23 @@ function garmentHTML(item) {
     ${fb ? `<img class="garment-fallback" src="${fb}" alt="" decoding="async" draggable="false">` : ""}
   </div>`;
 }
+function bookModelHTML(item) {
+  const front = item.imageUrl || "";
+  const spine = (item.metadata && item.metadata.spine_url) || item.spineUrl || front;
+  const back = (item.metadata && item.metadata.back_url) || item.backImageUrl || "";
+  const fStyle = front ? `style="background-image:url('${escapeHtml(front)}')"` : "";
+  const sStyle = spine ? `style="background-image:url('${escapeHtml(spine)}')"` : "";
+  const bStyle = back ? `style="background-image:url('${escapeHtml(back)}')"` : fStyle;
+  return `<div class="book-3d">
+    <div class="bk-shadow"></div>
+    <div class="bk-face bk-front" ${fStyle}></div>
+    <div class="bk-face bk-back${back ? "" : " no-back"}" ${bStyle}></div>
+    <div class="bk-spine" ${sStyle}></div>
+    <div class="bk-fore"></div>
+    <div class="bk-top"></div>
+    <div class="bk-bottom"></div>
+  </div>`;
+}
 function shelfItemHTML(item, i, cat) {
   const img = item.imageUrl
     ? `<img src="${item.imageUrl}" alt="${escapeHtml(item.title)}" loading="lazy" decoding="async" draggable="false" onerror="this.outerHTML='<div class=fallback>${escapeHtml(item.title)}</div>'">`
@@ -262,9 +279,11 @@ function shelfItemHTML(item, i, cat) {
   const face = `<div class="face">${img}<div class="hinge"></div><div class="sheen"></div><div class="shade"></div></div>`;
   if (cat === "music") return `
     <div class="lp-disc" aria-hidden="true"><div class="lp-spin"><div class="lp-grooves"></div><div class="lp-label" ${item.imageUrl ? `style="background-image:url('${item.imageUrl}')"` : ""}></div></div><div class="lp-glint"></div></div>${face}`;
-  if (cat === "book") return `
-    <div class="spine l" ${item.imageUrl ? `style="background-image:url('${item.imageUrl}')"` : ""}></div>
+  if (cat === "book") {
+    const spine = (item.metadata && item.metadata.spine_url) || item.spineUrl || item.imageUrl || "";
+    return `<div class="spine l" ${spine ? `style="background-image:url('${escapeHtml(spine)}')"` : ""}></div>
     <div class="pages" aria-hidden="true"></div><div class="page-top" aria-hidden="true"></div>${face}`;
+  }
   if (cat === "furniture") return `${furnitureModelHTML(item.form || "chair")}<div class="shade model-shade"></div>`;
   if (cat === "fashion") return `${garmentHTML(item)}<div class="shade model-shade"></div>`;
   return `
@@ -794,13 +813,14 @@ function openDetail(item) {
   img.alt = item.title;
   $("#detailBg").style.backgroundImage = item.imageUrl ? `url("${item.imageUrl}")` : "none";
   // object detail: furniture = drag-rotatable 3D model, fashion = 360° 3D garment
-  // on its hanger (front + back), music = turntable. Photo stays as a reference thumb;
-  // furniture/fashion can toggle to the full photo.
+  // on its line (front + back), book = YES24-style 360° 3D book (front + spine + back),
+  // music = turntable. Photo stays as a reference thumb.
   const modelEl = $("#detailModel"), thumb = $("#detailThumb"), toggle = $("#detailToggle"), flip = $("#detailFlip");
-  const isObject = item.category === "furniture" || item.category === "fashion";
+  const isObject = item.category === "furniture" || item.category === "fashion" || item.category === "book";
   if (detailState && detailState.fashionViewer) { detailState.fashionViewer.destroy(); detailState.fashionViewer = null; }
   modelEl.innerHTML = item.category === "furniture" ? furnitureModelHTML(item.form || "chair")
-    : item.category === "fashion" ? garmentHTML(item) : "";
+    : item.category === "fashion" ? garmentHTML(item)
+    : item.category === "book" ? bookModelHTML(item) : "";
   const fashionViewer = item.category === "fashion" && window.Fashion3D
     ? window.Fashion3D.createViewer(modelEl.querySelector(".garment-3d-canvas"), item)
     : null;
@@ -810,14 +830,15 @@ function openDetail(item) {
   thumb.hidden = !(isObject || item.category === "music") || !item.imageUrl;
   toggle.hidden = !isObject;
   toggle.textContent = "사진 보기";
-  flip.hidden = item.category !== "fashion";
-  flip.textContent = "뒷면 보기";
+  flip.hidden = item.category !== "fashion" && item.category !== "book";
+  flip.textContent = item.category === "book" ? "책등 보기" : "뒷면 보기";
   detailEl.classList.remove("show-photo", "playing");
   const label = $("#turntable .tt-label");
   label.style.backgroundImage = item.imageUrl ? `url("${item.imageUrl}")` : "none";
   const ci = Math.max(0, Math.min(rackSpin.length - 1, Math.round(pos)));
-  const initRotY = item.category === "fashion" ? (rackSpin[ci] ? rackSpin[ci].rotY : -12) : -16;
-  detailState = { item, rotY: initRotY, rotX: 3, velY: 0,
+  const initRotY = item.category === "fashion" ? (rackSpin[ci] ? rackSpin[ci].rotY : -12)
+    : item.category === "book" ? 22 : -16;
+  detailState = { item, rotY: initRotY, rotX: item.category === "book" ? 3.5 : 3, velY: 0,
     targetRotY: null, fashionViewer, playing: item.category === "music" && !REDUCED,
     speed: 0, raf: null, last: performance.now(), showPhoto: false, swayPhase: Math.random() * 6 };
   if (detailState.playing) detailEl.classList.add("playing");
@@ -832,7 +853,7 @@ function openDetail(item) {
   wakeChrome();
 }
 
-/* Detail object tick: furniture/fashion 3D inertia rotation, LP spin-up/down,
+/* Detail object tick: furniture/fashion/book 3D inertia rotation, LP spin-up/down,
    garment pendulum. Transform/opacity only. */
 function detailTick(now) {
   const st = detailState;
@@ -840,7 +861,7 @@ function detailTick(now) {
   const dt = Math.min((now - st.last) / 1000 || 0.016, 0.05);
   st.last = now;
   const cover = $("#detailCover");
-  const is3D = st.item.category === "furniture" || st.item.category === "fashion";
+  const is3D = st.item.category === "furniture" || st.item.category === "fashion" || st.item.category === "book";
   if (is3D && !st.dragging) {
     if (st.targetRotY !== null) {
       const diff = st.targetRotY - st.rotY;
@@ -849,7 +870,7 @@ function detailTick(now) {
     } else {
       st.rotY += st.velY * dt;
       st.velY *= Math.exp(-dt * 2.4); // heavy piece: long, quiet glide
-      if (Math.abs(st.velY) < 0.6 && !REDUCED) {
+      if (Math.abs(st.velY) < 0.6 && !REDUCED && st.item.category !== "book") {
         // settle into a slow ambient sway around whichever face (front or back) is nearer
         const base = Math.round(st.rotY / 180) * 180;
         const amp = st.item.category === "fashion" ? 11 : 14;
@@ -880,6 +901,13 @@ function detailTick(now) {
     const wantLabel = showingBack ? "앞면 보기" : "뒷면 보기";
     if (flipBtn.textContent !== wantLabel) flipBtn.textContent = wantLabel;
   }
+  if (st.item.category === "book") {
+    const norm = (((st.rotY % 360) + 360) % 360);
+    const flipBtn = $("#detailFlip");
+    const wantLabel = norm < 45 || norm >= 315 ? "책등 보기"
+      : norm < 135 ? "뒷면 보기" : "앞면 보기";
+    if (flipBtn.textContent !== wantLabel) flipBtn.textContent = wantLabel;
+  }
   cover.style.setProperty("--model-rot", st.rotY.toFixed(2) + "deg");
   cover.style.setProperty("--model-rot-x", st.rotX.toFixed(2) + "deg");
   st.raf = requestAnimationFrame(detailTick);
@@ -908,7 +936,7 @@ function startDetailTick() {
     if (!st || !st.dragging) return;
     const x = axisX(e), y = axisY(e);
     moved = Math.max(moved, Math.abs(x - samples[0].a));
-    if ((st.item.category === "furniture" || st.item.category === "fashion") && !st.showPhoto) {
+    if ((st.item.category === "furniture" || st.item.category === "fashion" || st.item.category === "book") && !st.showPhoto) {
       st.rotY += (x - lastX) * 0.48;
       st.rotX = Math.max(-10, Math.min(14, st.rotX + (y - lastY) * 0.12));
       samples.push({ t: performance.now(), a: x });
@@ -920,7 +948,7 @@ function startDetailTick() {
     const st = detailState;
     if (!st || !st.dragging) return;
     st.dragging = false;
-    if ((st.item.category === "furniture" || st.item.category === "fashion") && !st.showPhoto && moved >= 6) {
+    if ((st.item.category === "furniture" || st.item.category === "fashion" || st.item.category === "book") && !st.showPhoto && moved >= 6) {
       st.velY = Math.max(-280, Math.min(280, trackVelocity(samples, performance.now()) * 0.45));
     } else if (st.item.category === "music" && moved < 6 && performance.now() - downAt < 450) {
       st.playing = !st.playing; // tap the platter: spin up / wind down, no audio
@@ -932,11 +960,20 @@ function startDetailTick() {
   cover.addEventListener("pointercancel", end);
   $("#detailFlip").addEventListener("click", () => {
     const st = detailState;
-    if (!st || st.item.category !== "fashion" || st.showPhoto) return;
-    const base = Math.round(st.rotY / 180) * 180;
+    if (!st || st.showPhoto) return;
     st.velY = 0;
-    st.targetRotY = base + 180;
-    hapticTick(5);
+    if (st.item.category === "fashion") {
+      const base = Math.round(st.rotY / 180) * 180;
+      st.targetRotY = base + 180;
+      hapticTick(5);
+    } else if (st.item.category === "book") {
+      const norm = (((st.rotY % 360) + 360) % 360);
+      const baseTurn = Math.floor(st.rotY / 360) * 360;
+      if (norm < 45 || norm >= 315) st.targetRotY = baseTurn + 82; // spine view
+      else if (norm < 135) st.targetRotY = baseTurn + 180;         // back view
+      else st.targetRotY = baseTurn + 382;                         // back to front (+22° 3D angle)
+      hapticTick(5);
+    }
   });
   $("#detailToggle").addEventListener("click", () => {
     const st = detailState;
@@ -944,7 +981,7 @@ function startDetailTick() {
     st.showPhoto = !st.showPhoto;
     detailEl.classList.toggle("show-photo", st.showPhoto);
     $("#detailToggle").textContent = st.showPhoto ? "3D 보기" : "사진 보기";
-    $("#detailFlip").hidden = st.item.category !== "fashion" || st.showPhoto;
+    $("#detailFlip").hidden = (st.item.category !== "fashion" && st.item.category !== "book") || st.showPhoto;
     $("#detailImg").hidden = st.showPhoto ? false : true;
     $("#detailModel").hidden = st.showPhoto;
   });

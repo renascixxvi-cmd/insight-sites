@@ -130,7 +130,7 @@ curl -X POST "https://ynelintrgvgrgdisbmfe.supabase.co/functions/v1/taste-import
 
 ## 5. 카테고리별 추천 임포트 규격
 
-- **도서 (`source: "millie"` 등)**: `external_id`에 밀리 도서 ID, `status`는 완독이면 `experienced` / 담기면 `wish`, `metadata`에 `publisher`, `pages`, `highlights[]`.
+- **도서 (`source: "millie"` 또는 `"yes24"`)**: `external_id`에 밀리/YES24 도서 ID, `status`는 완독이면 `experienced` / 담기면 `wish`, `metadata`에 `publisher`, `pages`, `highlights[]`. 3D 책등/뒷표지 회전을 위해 YES24 상품 ID가 있으면 `image_url: https://image.yes24.com/goods/{id}/XL`, `metadata.spine_url: https://image.yes24.com/goods/{id}/SIDE/XL`, `metadata.back_url: https://image.yes24.com/goods/{id}/BACK/XL`를 함께 넣으면 좋습니다 (`taste-import`에 YES24 URL을 던지면 자동 추출됩니다).
 - **영화 (`source: "watcha"` 등)**: `external_id`에 왓차피디아 콘텐츠 코드, `creator`에 감독명, `metadata`에 `rating`, `runtime_min`, `memorable_scene`.
 - **패션 (`source: "musinsa"` 등)**: 3D 입체 렌더링을 위해 가능하면 단색 배경의 상품 단독 정면·후면 이미지를 확보해 `front_image_url` / `back_image_url`로 전달 (원본 상품 사진은 `image_url`).
 - **가구**: 브랜드 공식 `.glb`/`.gltf` 모델 URL이 있으면 `metadata.model_url`에 기록, 사진은 45° 대각선(3/4 뷰) 단독 스튜디오 컷 권장.
