@@ -24581,6 +24581,100 @@ const ARTICLES = [
 </script>
 <!-- pwa:body:start -->
 <style>.pwa-hub-link{display:none;align-items:center;gap:2px;height:28px;padding:0 10px;border-radius:999px;font-family:Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo',sans-serif;font-size:12px;font-weight:600;line-height:1;letter-spacing:-.01em;text-decoration:none;white-space:nowrap;box-sizing:border-box}html.in-standalone .pwa-hub-link{display:inline-flex}header.top{position:relative}header.top .pwa-hub-link{position:absolute;top:24px;right:20px;color:var(--quiet);background:var(--card);border:1px solid var(--soft-bd)}</style>
+<style id="pc-desktop">
+/* 아웃스탠딩 인사이트 — PC(넓은 화면) 전용 레이아웃.
+   build.py 가 각 페이지에 스타일 블록으로 주입한다. @media (min-width: 900px) 안의 규칙만 두어
+   모바일(≤ 899px) 화면은 전혀 바뀌지 않는다. */
+@media (min-width: 900px) {
+  .app { max-width: 1120px; }
+
+  /* 헤더: 제목 + 부제를 한 줄에 */
+  .top {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding: 30px 32px 4px;
+  }
+  .top h1 { font-size: 28px; }
+  .top .sub { margin: 0; font-size: 13.5px; }
+
+  /* 보기 탭은 왼쪽 기준 적당한 폭으로 */
+  .vtabs { max-width: 620px; margin: 18px 32px 0; }
+  .vtab { font-size: 14px; min-height: 46px; }
+
+  main { padding: 16px 32px 64px; gap: 14px; }
+  .view { gap: 14px; }
+
+  /* 기사 목록: 2열 그리드 */
+  #viewArticles .seg { max-width: 360px; }
+  .search { min-height: 52px; padding: 0 18px; }
+  /* 유형·테마 칩은 줄바꿈, 태그 칩(수십 개)은 기존처럼 한 줄 가로 스크롤 유지 */
+  #typeChips, #themeChips { flex-wrap: wrap; overflow: visible; }
+  #list.list, #themeList.list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    align-items: start;
+  }
+  .post { padding: 18px 20px 16px; border-radius: 20px; }
+  .p-title { font-size: 18px; }
+  .p-sum { font-size: 14px; }
+  .empty { grid-column: 1 / -1; }
+
+  /* 기업·인물·패턴: 열을 넓힘 */
+  .hub-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .pat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  #hubPanel { max-width: 820px; margin: 10px auto 0; }
+  .hub-timeline .post { margin-bottom: 10px; }
+
+  /* 리더 → 가운데 대화상자 (본문은 780px 읽기 폭) */
+  .reader {
+    background: rgba(16, 17, 20, 0.48);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    padding: 32px;
+    align-items: center;
+    justify-content: center;
+  }
+  .rbar {
+    width: min(100%, 880px);
+    background: var(--ground);
+    border-radius: 24px 24px 0 0;
+    padding: 14px 24px 10px;
+  }
+  .rbar-in { max-width: 780px; margin: 0 auto; }
+  .rbody {
+    flex: 0 1 auto;
+    width: min(100%, 880px);
+    max-height: calc(100% - 80px);
+    background: var(--ground);
+    border-radius: 0 0 24px 24px;
+    padding: 0 24px 24px;
+  }
+  .rwrap { max-width: 780px; gap: 16px; }
+  .rcard { padding: 26px 28px 22px; border-radius: 22px; }
+  .rcard.head { padding: 24px 28px 20px; }
+  .rcard.head h1 { font-size: 27px; }
+  .rsum { font-size: 17px; }
+  .modebar { margin: 0 -24px; padding: 10px 24px 12px; }
+  .easy-lead { font-size: 17.5px; }
+  .easy-b { font-size: 16.5px; }
+  .easy-h { font-size: 16.5px; }
+  .rlead { font-size: 16.5px; }
+  .bs-b, .bul-b, .tk-b, .pos-b, .itm-r, .qa-a, .easy-wrap { font-size: 15px; }
+  .qbtn, .modebtn { min-height: 46px; font-size: 14.5px; }
+
+  /* 인포그래픽 라이트박스: 넓은 화면에서는 크게 */
+  .lb-scroll img { max-width: min(100%, 1280px); }
+}
+
+@media (min-width: 1360px) {
+  .app { max-width: 1280px; }
+  #list.list, #themeList.list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .hub-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+</style>
 <script>
 /* 인사이트 PWA 공통 클라이언트 — build.py 가 각 페이지에 주입합니다.
    - standalone(홈 화면에서 연 앱) 감지 → html.in-standalone 클래스

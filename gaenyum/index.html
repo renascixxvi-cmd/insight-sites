@@ -737,6 +737,127 @@ go('today');
 </script>
 <!-- pwa:body:start -->
 <style>.pwa-hub-link{display:none;align-items:center;gap:2px;height:28px;padding:0 10px;border-radius:999px;font-family:Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo',sans-serif;font-size:12px;font-weight:600;line-height:1;letter-spacing:-.01em;text-decoration:none;white-space:nowrap;box-sizing:border-box}html.in-standalone .pwa-hub-link{display:inline-flex}header.top .pwa-hub-link{position:absolute;top:14px;right:max(16px,calc((100% - 720px)/2 + 16px));color:var(--quiet);background:var(--fill)}</style>
+<style id="pc-desktop">
+/* 개념쌓기 — PC(넓은 화면) 전용 레이아웃.
+   build.py 가 각 페이지에 스타일 블록으로 주입한다. @media (min-width: 900px) 안의 규칙만 두어
+   모바일(≤ 899px) 화면은 전혀 바뀌지 않는다. */
+@media (min-width: 900px) {
+  body { padding-bottom: 122px; }
+  .wrap { max-width: 1120px; padding: 0 28px; }
+  header.top { padding: 26px 0 10px; }
+  .top h1 { font-size: 26px; }
+  .top .sub { font-size: 13px; }
+  section.view { padding-top: 12px; }
+  .sec-h { margin: 24px 0 12px; }
+  .sec-h h2 { font-size: 17px; }
+
+  /* 오늘 탭: 왼쪽 오늘의 개념 카드 + 오른쪽 최근 강의·개념 사전 */
+  #v-today.on {
+    display: grid;
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+    column-gap: 28px;
+    align-items: start;
+    grid-template-areas:
+      "card lech"
+      "card lec"
+      "card dich"
+      "card think";
+  }
+  #v-today > #todayCard { grid-area: card; }
+  #v-today > .sec-h:nth-child(2) { grid-area: lech; margin-top: 4px; }
+  #v-today > #todayLec { grid-area: lec; }
+  #v-today > .sec-h:nth-child(4) { grid-area: dich; }
+  #v-today > #todayThinkers { grid-area: think; }
+  #v-today > .pad-b { display: none; }
+  .today-card { padding: 30px 32px 24px; border-radius: 24px; }
+  .today-card h3 { font-size: 24px; line-height: 1.36; }
+  .today-card .claim { font-size: calc(16px * var(--k)); line-height: 1.75; }
+  .today-card .quote { font-size: calc(15px * var(--k)); line-height: 1.7; }
+  .today-card .sec-h { margin-top: 20px; }
+  #todayLec { display: flex; flex-direction: column; gap: 10px; }
+  #todayLec .lec-item { margin-bottom: 0; }
+
+  /* 목록: 2열 그리드 */
+  #cardList, #savedList, #dictList {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    align-items: start;
+  }
+  #cardList .card-item, #savedList .card-item, #savedList .memo-card, #dictList .dict-item { margin-bottom: 0; }
+  #cardList .empty, #savedList .empty, #dictList .empty { grid-column: 1 / -1; }
+  #cardList .card-item h4 { font-size: 17px; }
+  #cardList .card-item .claim { -webkit-line-clamp: 4; }
+
+  #v-lec.on {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 12px;
+    align-items: start;
+  }
+  #v-lec.on > .sec-h, #v-lec.on > .pager, #v-lec.on > .pad-b { grid-column: 1 / -1; }
+  #v-lec.on > .lec-item { margin-bottom: 12px; }
+  #v-lec.on > .empty { grid-column: 1 / -1; }
+
+  /* 작은 칩 줄은 줄바꿈 허용 — 사상가 칩(#thinkChips, 수십 개)은 기존처럼 한 줄 가로 스크롤 유지 */
+  .chips.wrapchips, #fieldChips, #dictKind, #dictField { flex-wrap: wrap; overflow: visible; }
+  #thinkChips { overflow-x: auto; }
+  .cho-grid { max-width: 600px; }
+  .row-between { margin-top: 14px; }
+
+  /* 하단 탭 → 화면 아래 가운데 떠 있는 독 */
+  nav.tabs {
+    left: 50%;
+    right: auto;
+    bottom: 18px;
+    transform: translateX(-50%);
+    padding: 6px;
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    box-shadow: 0 14px 36px -18px rgba(10, 14, 20, 0.30);
+  }
+  nav.tabs .in { max-width: none; padding: 0; gap: 2px; }
+  nav.tabs button {
+    flex: 0 0 auto;
+    width: 104px;
+    height: 54px;
+    border-radius: 18px;
+    font-size: 12.5px;
+  }
+  nav.tabs button.on { background: var(--fill); }
+
+  /* 시트 → 가운데 대화상자 */
+  .sheet {
+    padding: 32px;
+    background: rgba(16, 18, 22, 0.46);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+    align-items: center;
+    justify-content: center;
+  }
+  .sheet-head, .sheet-body { width: min(100%, 880px); background: var(--ground); }
+  .sheet-head {
+    flex: 0 0 auto;
+    padding: 18px 24px 10px;
+    border-radius: 24px 24px 0 0;
+  }
+  .sheet-body {
+    flex: 0 1 auto;
+    max-height: calc(88vh - 76px);
+    padding: 6px 24px 28px;
+    border-radius: 0 0 24px 24px;
+  }
+  .sheet-body .inner { max-width: 760px; }
+  .sheet h2.title { font-size: 25px; }
+  .toast { bottom: 108px; }
+}
+
+@media (min-width: 1100px) {
+  #cardList, #savedList { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #dictList { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #v-lec.on { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+</style>
 <script>
 /* 인사이트 PWA 공통 클라이언트 — build.py 가 각 페이지에 주입합니다.
    - standalone(홈 화면에서 연 앱) 감지 → html.in-standalone 클래스
