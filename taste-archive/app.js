@@ -9,8 +9,8 @@
    protected by Row Level Security.
    ============================================================ */
 const CONFIG = {
-  supabaseUrl: "",      // e.g. "https://<project>.supabase.co"
-  supabaseAnonKey: "",  // public anon key (RLS-protected), not a secret
+  supabaseUrl: "https://ynelintrgvgrgdisbmfe.supabase.co",
+  supabaseAnonKey: "sb_publishable_9F1lsVAVx6K3kwV1uj5FVQ_lwChorA5", // public publishable key (RLS-protected), not a secret
   table: "items"
 };
 
@@ -65,19 +65,36 @@ function checkCenterTick() {
 async function loadData() {
   if (CONFIG.supabaseUrl && CONFIG.supabaseAnonKey) {
     try {
+      const base = CONFIG.supabaseUrl.replace(/\/+$/, "");
+      const headers = { apikey: CONFIG.supabaseAnonKey };
+      // Publishable keys (sb_publishable_...) use apikey header; legacy JWT anon keys also send Bearer
+      if (!CONFIG.supabaseAnonKey.startsWith("sb_publishable_")) {
+        headers.Authorization = `Bearer ${CONFIG.supabaseAnonKey}`;
+      }
       const res = await fetch(
-        `${CONFIG.supabaseUrl}/rest/v1/${CONFIG.table}?select=*&state=eq.confirmed&order=created_at.asc`,
-        { headers: { apikey: CONFIG.supabaseAnonKey, Authorization: `Bearer ${CONFIG.supabaseAnonKey}` } }
+        `${base}/rest/v1/${CONFIG.table}?select=*&state=eq.confirmed&order=created_at.asc`,
+        { headers }
       );
       if (res.ok) {
         const rows = await res.json();
         if (Array.isArray(rows) && rows.length) {
           allItems = rows.map((r) => ({
-            category: r.category, title: r.title, creator: r.creator || "",
-            year: r.year ?? null, status: r.status || "reference",
-            why: r.why || "", tags: r.tags || [], source: r.source || "",
+            id: r.id,
+            category: r.category,
+            title: r.title,
+            creator: r.creator || "",
+            year: r.year ?? null,
+            status: r.status || "reference",
+            why: r.why || "",
+            tags: Array.isArray(r.tags) ? r.tags : [],
+            source: r.source || "",
+            sourceUrl: r.source_url || "",
+            externalId: r.external_id || "",
             form: r.form || "",
-            imageUrl: r.image_url || r.imageUrl || ""
+            imageUrl: r.image_url || r.imageUrl || "",
+            frontImageUrl: r.front_image_url || "",
+            backImageUrl: r.back_image_url || "",
+            metadata: r.metadata || {}
           }));
         }
       }
