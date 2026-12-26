@@ -1,11 +1,16 @@
 {
+  "id": "./",
   "name": "털게의 상담실",
   "short_name": "털게의 상담실",
-  "start_url": ".",
-  "scope": ".",
+  "description": "뉴욕털게의 상담에서 건진 인사이트 카드·실천·핵심 단어",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#B4472A",
+  "orientation": "portrait-primary",
   "theme_color": "#B4472A",
+  "background_color": "#B4472A",
   "icons": [
     {
       "src": "icon-192.png",
@@ -20,7 +25,13 @@
       "purpose": "any"
     },
     {
-      "src": "icon-512.png",
+      "src": "icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

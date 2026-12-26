@@ -5,11 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>인사이트 아카이브</title>
-<meta name="theme-color" content="#1E2A3A">
-<link rel="icon" href="./favicon.svg" type="image/svg+xml" sizes="any">
-<link rel="icon" href="./favicon-32x32.png" sizes="32x32" type="image/png">
-<link rel="apple-touch-icon" href="./apple-touch-icon.png">
-<link rel="manifest" href="./manifest.webmanifest">
 <style>
   :root {
     --bg: #F2F4F6;
@@ -26,6 +21,8 @@
     --gy-soft: rgba(47, 107, 255, 0.10);
     --en: #18191B;
     --en-soft: rgba(24, 25, 27, 0.07);
+    --os: #0B7A75;
+    --os-soft: rgba(11, 122, 117, 0.10);
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -43,6 +40,8 @@
       --gy-soft: rgba(122, 162, 255, 0.16);
       --en: #E5E8EB;
       --en-soft: rgba(229, 232, 235, 0.14);
+      --os: #4ECDC4;
+      --os-soft: rgba(78, 205, 196, 0.16);
     }
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -130,6 +129,7 @@
   .nyc .badge { color: var(--nyc); background: var(--nyc-soft); }
   .gy .badge { color: var(--gy); background: var(--gy-soft); }
   .en .badge { color: var(--en); background: var(--en-soft); }
+  .os .badge { color: var(--os); background: var(--os-soft); }
   a.card h2 {
     font-size: 18px;
     font-weight: 700;
@@ -161,7 +161,119 @@
     color: var(--ink-muted);
     line-height: 1.6;
   }
+
+  /* 홈 화면에 설치 (설치형 PWA) */
+  .install-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 20px;
+    padding: 14px 10px 14px 16px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+  }
+  .install-card[hidden] { display: none; }
+  .install-txt { min-width: 0; flex: 1; }
+  .install-txt strong {
+    display: block;
+    font-size: 14.5px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .install-txt span {
+    display: block;
+    font-size: 12.5px;
+    color: var(--ink-muted);
+    margin-top: 2px;
+    line-height: 1.45;
+  }
+  .install-btn {
+    flex: 0 0 auto;
+    height: 38px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 12px;
+    background: #3182F6;
+    color: #fff;
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .install-btn:active { transform: scale(0.97); }
+  .install-close {
+    flex: 0 0 auto;
+    width: 30px;
+    height: 30px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink-muted);
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .ios-sheet[hidden] { display: none; }
+  .ios-sheet { position: fixed; inset: 0; z-index: 50; }
+  .ios-sheet-scrim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.35); }
+  .ios-sheet-body {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    margin: 0 auto;
+    max-width: 560px;
+    background: var(--surface);
+    border-radius: 22px 22px 0 0;
+    padding: 10px 22px calc(22px + env(safe-area-inset-bottom));
+    box-shadow: 0 -10px 30px -18px rgba(0, 0, 0, 0.4);
+  }
+  .ios-sheet-handle {
+    width: 36px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--line);
+    margin: 0 auto 14px;
+  }
+  .ios-sheet-body h3 {
+    margin: 0 0 8px;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .ios-sheet-body p {
+    margin: 0 0 16px;
+    font-size: 14px;
+    color: var(--ink-body);
+    line-height: 1.6;
+  }
+  .ios-sheet-body b { color: var(--ink); font-weight: 700; }
+  .ios-sheet-ok {
+    width: 100%;
+    height: 48px;
+    border: 0;
+    border-radius: 14px;
+    background: var(--ink);
+    color: var(--surface);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+  }
 </style>
+<!-- pwa:head:start -->
+<meta name="description" content="사운드 사운드·털게의 상담실·개념쌓기·Loom·아웃스탠딩을 한곳에 모은 인사이트 허브">
+<meta name="theme-color" content="#1E2A3A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="인사이트">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any">
+<link rel="icon" href="favicon-32x32.png" sizes="32x32" type="image/png">
+<!-- pwa:head:end -->
 </head>
 <body>
 <div class="wrap">
@@ -169,6 +281,14 @@
     <h1>인사이트 아카이브</h1>
     <p>쌓아 둔 카드를 한곳에 모았어요.<br>저장하고, 찾아보고, 다시 꺼내 읽으세요.</p>
   </header>
+  <section class="install-card" id="installCard" hidden>
+    <div class="install-txt">
+      <strong>앱으로 설치하기</strong>
+      <span>홈 화면에 추가하면 주소창 없이 앱처럼 열려요.</span>
+    </div>
+    <button class="install-btn" id="installBtn" type="button">설치</button>
+    <button class="install-close" id="installClose" type="button" aria-label="나중에">×</button>
+  </section>
   <section class="list">
     <a class="card sound" href="https://sound-daniel-insight.vercel.app/">
       <div class="card-top">
@@ -218,11 +338,135 @@
       <div class="meta card-body">학습 항목 4,350개</div>
       <span class="arrow" aria-hidden="true">→</span>
     </a>
+    <a class="card os" href="./outstanding/">
+      <div class="card-top">
+        <img class="card-ic" src="./outstanding/favicon.svg" alt="" width="48" height="48">
+        <div class="card-txt">
+          <span class="badge">테크 · 비즈니스</span>
+          <h2>아웃스탠딩 인사이트</h2>
+        </div>
+      </div>
+      <p class="card-body">테크·비즈니스 분석을 쉽게 풀어 읽기와 30초 스캔으로 빠르게 흡수해요.</p>
+      <div class="meta card-body">기사 147편 · 쉬운 해설 &amp; 30초 스캔</div>
+      <span class="arrow" aria-hidden="true">→</span>
+    </a>
   </section>
   <footer>
     저장·메모·시청 완료 표시는 이 브라우저에만 저장돼요.<br>
     새 내용은 미니앱에 추가되는 대로 이 사이트에도 반영돼요.
   </footer>
 </div>
+
+<div class="ios-sheet" id="iosSheet" hidden>
+  <div class="ios-sheet-scrim" id="iosSheetScrim"></div>
+  <div class="ios-sheet-body" role="dialog" aria-modal="true" aria-labelledby="iosSheetTitle">
+    <div class="ios-sheet-handle" aria-hidden="true"></div>
+    <h3 id="iosSheetTitle">홈 화면에 추가하기</h3>
+    <p>사파리 아래 <b>공유 버튼(□↑)</b>을 누른 뒤 <b>홈 화면에 추가</b>를 선택하세요.</p>
+    <button class="ios-sheet-ok" id="iosSheetClose" type="button">확인</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  var KEY = 'insight.install.dismissedAt';
+  var PERIOD = 14 * 24 * 60 * 60 * 1000;
+  var standalone = false;
+  try { standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true; } catch (e) {}
+  var card = document.getElementById('installCard');
+  var btn = document.getElementById('installBtn');
+  var closeBtn = document.getElementById('installClose');
+  var sheet = document.getElementById('iosSheet');
+  var sheetClose = document.getElementById('iosSheetClose');
+  var sheetScrim = document.getElementById('iosSheetScrim');
+  if (!card) return;
+  function dismissed() {
+    try { var t = Number(localStorage.getItem(KEY)) || 0; return !!t && (Date.now() - t) < PERIOD; } catch (e) { return false; }
+  }
+  function showCard() { if (standalone || dismissed()) return; card.hidden = false; }
+  function hideCard() { card.hidden = true; }
+  closeBtn.addEventListener('click', function () {
+    hideCard();
+    try { localStorage.setItem(KEY, String(Date.now())); } catch (e) {}
+  });
+  window.addEventListener('appinstalled', hideCard);
+  var deferred = null;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    deferred = e;
+    showCard();
+  });
+  btn.addEventListener('click', function () {
+    if (deferred && typeof deferred.prompt === 'function') {
+      try { var p = deferred.prompt(); if (p && typeof p.catch === 'function') p.catch(function () {}); } catch (e) {}
+      var choice = deferred.userChoice;
+      if (choice && typeof choice.then === 'function') {
+        choice.then(function (c) { if (c && c.outcome === 'accepted') hideCard(); }).catch(function () {});
+      }
+      deferred = null;
+      return;
+    }
+    if (sheet) sheet.hidden = false;
+  });
+  function closeSheet() { if (sheet) sheet.hidden = true; }
+  if (sheetClose) sheetClose.addEventListener('click', closeSheet);
+  if (sheetScrim) sheetScrim.addEventListener('click', closeSheet);
+
+  var ua = navigator.userAgent || '';
+  var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (!standalone && isIOS) showCard();
+})();
+</script>
+<!-- pwa:body:start -->
+<script>
+/* 인사이트 PWA 공통 클라이언트 — build.py 가 각 페이지에 주입합니다.
+   - standalone(홈 화면에서 연 앱) 감지 → html.in-standalone 클래스
+   - sw.js 등록 (상대 경로 → GitHub Pages 하위 경로·Vercel 루트 모두 호환)
+   - 새 서비스 워커로 교체됐을 때 "새 버전이 준비됐어요 · 새로고침" 토스트 */
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  var standalone = false;
+  try {
+    standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+  } catch (e) {}
+  if (standalone) root.classList.add('in-standalone');
+
+  if (!('serviceWorker' in navigator)) return;
+
+  var hadController = !!navigator.serviceWorker.controller;
+
+  function showUpdateToast() {
+    if (document.getElementById('pwaUpdateToast')) return;
+    var el = document.createElement('button');
+    el.id = 'pwaUpdateToast';
+    el.type = 'button';
+    el.textContent = '새 버전이 준비됐어요 · 새로고침';
+    el.style.cssText = 'position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);' +
+      'z-index:2147483000;border:0;border-radius:999px;padding:11px 18px;max-width:calc(100vw - 32px);' +
+      'font:600 13px/1 Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;letter-spacing:-.01em;' +
+      'color:#fff;background:#191F28;box-shadow:0 10px 24px -8px rgba(0,0,0,.45);cursor:pointer;white-space:nowrap';
+    el.addEventListener('click', function () { location.reload(); });
+    document.body.appendChild(el);
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 15000);
+  }
+
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (!hadController) { hadController = true; return; }
+    showUpdateToast();
+  });
+
+  function register() {
+    navigator.serviceWorker.register('sw.js', { scope: './' }).then(function (reg) {
+      try { reg.update(); } catch (e) {}
+    }).catch(function (err) {
+      if (window.console && console.warn) console.warn('[pwa] service worker 등록 실패', err);
+    });
+  }
+  if (document.readyState === 'complete') register();
+  else window.addEventListener('load', register);
+})();
+</script>
+<!-- pwa:body:end -->
 </body>
 </html>

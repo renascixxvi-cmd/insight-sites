@@ -1,11 +1,16 @@
 {
+  "id": "./",
   "name": "개념쌓기",
   "short_name": "개념쌓기",
-  "start_url": ".",
-  "scope": ".",
+  "description": "홍준성의 인문학·철학·정신분석 강의를 카드와 개념 사전으로 쌓은 아카이브",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#6A54E0",
+  "orientation": "portrait-primary",
   "theme_color": "#6A54E0",
+  "background_color": "#6A54E0",
   "icons": [
     {
       "src": "icon-192.png",
@@ -20,7 +25,13 @@
       "purpose": "any"
     },
     {
-      "src": "icon-512.png",
+      "src": "icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

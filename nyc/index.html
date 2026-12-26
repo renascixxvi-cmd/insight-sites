@@ -384,10 +384,18 @@ blockquote.quote{
 }
 blockquote.quote .mark{background:none}
 </style>
+<!-- pwa:head:start -->
+<meta name="description" content="뉴욕털게의 상담에서 건진 인사이트 카드·실천·핵심 단어">
+<meta name="theme-color" content="#B4472A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="털게의 상담실">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any">
 <link rel="icon" href="favicon-32x32.png" sizes="32x32" type="image/png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="manifest" href="manifest.webmanifest">
+<!-- pwa:head:end -->
 </head>
 <body>
 <header class="top">
@@ -404,7 +412,7 @@ blockquote.quote .mark{background:none}
     <p class="sub">뉴욕털게 · 어우 오셨어요, 거기 앉으세요</p>
   </div>
   <div class="count" id="topCount"></div>
-</header>
+<!-- pwa:hublink:start --><a class="pwa-hub-link" id="pwaHubLink" href="https://renascixxvi-cmd.github.io/insight-sites/" aria-label="인사이트 아카이브 허브로 돌아가기"><span aria-hidden="true">‹</span> 허브</a><!-- pwa:hublink:end --></header>
 
 <main>
   <!-- 오늘의 인사이트 -->
@@ -1044,5 +1052,57 @@ renderSaved();
 
 })();
 </script>
+<!-- pwa:body:start -->
+<style>.pwa-hub-link{display:none;align-items:center;gap:2px;height:28px;padding:0 10px;border-radius:999px;font-family:Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo',sans-serif;font-size:12px;font-weight:600;line-height:1;letter-spacing:-.01em;text-decoration:none;white-space:nowrap;box-sizing:border-box}html.in-standalone .pwa-hub-link{display:inline-flex}header.top .pwa-hub-link{margin-left:auto;flex:0 0 auto;color:var(--muted);background:var(--paper2);border:1px solid var(--line)}</style>
+<script>
+/* 인사이트 PWA 공통 클라이언트 — build.py 가 각 페이지에 주입합니다.
+   - standalone(홈 화면에서 연 앱) 감지 → html.in-standalone 클래스
+   - sw.js 등록 (상대 경로 → GitHub Pages 하위 경로·Vercel 루트 모두 호환)
+   - 새 서비스 워커로 교체됐을 때 "새 버전이 준비됐어요 · 새로고침" 토스트 */
+(function () {
+  'use strict';
+  var root = document.documentElement;
+  var standalone = false;
+  try {
+    standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+  } catch (e) {}
+  if (standalone) root.classList.add('in-standalone');
+
+  if (!('serviceWorker' in navigator)) return;
+
+  var hadController = !!navigator.serviceWorker.controller;
+
+  function showUpdateToast() {
+    if (document.getElementById('pwaUpdateToast')) return;
+    var el = document.createElement('button');
+    el.id = 'pwaUpdateToast';
+    el.type = 'button';
+    el.textContent = '새 버전이 준비됐어요 · 새로고침';
+    el.style.cssText = 'position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);' +
+      'z-index:2147483000;border:0;border-radius:999px;padding:11px 18px;max-width:calc(100vw - 32px);' +
+      'font:600 13px/1 Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;letter-spacing:-.01em;' +
+      'color:#fff;background:#191F28;box-shadow:0 10px 24px -8px rgba(0,0,0,.45);cursor:pointer;white-space:nowrap';
+    el.addEventListener('click', function () { location.reload(); });
+    document.body.appendChild(el);
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 15000);
+  }
+
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (!hadController) { hadController = true; return; }
+    showUpdateToast();
+  });
+
+  function register() {
+    navigator.serviceWorker.register('sw.js', { scope: './' }).then(function (reg) {
+      try { reg.update(); } catch (e) {}
+    }).catch(function (err) {
+      if (window.console && console.warn) console.warn('[pwa] service worker 등록 실패', err);
+    });
+  }
+  if (document.readyState === 'complete') register();
+  else window.addEventListener('load', register);
+})();
+</script>
+<!-- pwa:body:end -->
 </body>
 </html>

@@ -1,11 +1,16 @@
 {
+  "id": "./",
   "name": "사운드 사운드 인사이트",
   "short_name": "사운드 사운드",
-  "start_url": ".",
-  "scope": ".",
+  "description": "Sound Sound 다니엘의 영상과 글을 인사이트 카드와 단어장으로 정리했어요",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#2C7BF0",
+  "orientation": "portrait-primary",
   "theme_color": "#2C7BF0",
+  "background_color": "#2C7BF0",
   "icons": [
     {
       "src": "icon-192.png",
@@ -20,7 +25,13 @@
       "purpose": "any"
     },
     {
-      "src": "icon-512.png",
+      "src": "icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

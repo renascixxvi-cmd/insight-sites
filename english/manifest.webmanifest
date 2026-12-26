@@ -1,11 +1,16 @@
 {
+  "id": "./",
   "name": "Loom",
   "short_name": "Loom",
-  "start_url": ".",
-  "scope": ".",
+  "description": "Loom — 영어 말하기·문장 틀·발음·단어 학습",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#18191B",
+  "orientation": "portrait-primary",
   "theme_color": "#18191B",
+  "background_color": "#18191B",
   "icons": [
     {
       "src": "icon-192.png",
@@ -20,7 +25,13 @@
       "purpose": "any"
     },
     {
-      "src": "icon-512.png",
+      "src": "icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

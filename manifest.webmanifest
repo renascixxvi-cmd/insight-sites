@@ -1,11 +1,16 @@
 {
+  "id": "./",
   "name": "인사이트 아카이브",
   "short_name": "인사이트",
-  "start_url": ".",
-  "scope": ".",
+  "description": "사운드 사운드·털게의 상담실·개념쌓기·Loom·아웃스탠딩을 한곳에 모은 인사이트 허브",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#1E2A3A",
+  "orientation": "portrait-primary",
   "theme_color": "#1E2A3A",
+  "background_color": "#1E2A3A",
   "icons": [
     {
       "src": "icon-192.png",
@@ -20,7 +25,13 @@
       "purpose": "any"
     },
     {
-      "src": "icon-512.png",
+      "src": "icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
