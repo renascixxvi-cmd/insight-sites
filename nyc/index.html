@@ -1109,6 +1109,306 @@ renderSaved();
   else window.addEventListener('load', register);
 })();
 </script>
+<script>
+/* Sight 허브·서브앱 안드로이드 뒤로가기 내비게이션 — build.py 가 pwa:body 블록에 함께 주입합니다.
+   - 서브앱(sound·nyc·gaenyum·outstanding)에서 오버레이/상세 시트가 열리면 history.pushState 로
+     레이어를 하나씩 쌓고, 뒤로가기(popstate)에서 가장 위 레이어만 앱의 닫기 동작으로 닫는다.
+   - 화면의 닫기 버튼(X)으로 직접 닫힌 경우엔 쌓아 둔 히스토리 엔트리를 history.go 로 걷어내
+     유령 엔트리가 다음 뒤로가기를 먹지 않게 한다(무한 루프·깜빡임 없음).
+   - 서브앱 최상위에서 뒤로가기 → Sight 허브(../ 또는 HUB_URL)로 복귀.
+   - 허브(root)는 열린 시트만 뒤로가기로 닫고, 최상위에서는 가드 엔트리를 두지 않아
+     안드로이드 기본 동작(앱 종료/백그라운드)을 그대로 유지한다.
+   - Loom(/english/)에는 주입하지 않는다. */
+(function () {
+  'use strict';
+
+  var SITE = "nyc";
+  var HUB_URL = "https://renascixxvi-cmd.github.io/insight-sites/";
+  var HUB_ORIGIN = "https://renascixxvi-cmd.github.io";
+  var MARK = "__sightBack";
+
+  /* 로컬 QA(/sound/)·GitHub Pages(/insight-sites/sound/) 처럼 사이트 폴더 아래에 있으면
+     한 단계 위(../)가 허브다. Vercel 서브도메인(/ )에서는 허브 URL 로 이동한다. */
+  var pathNoIndex = location.pathname.replace(/index\.html?$/i, "");
+  var inSiteDir = /\/(sound|nyc|gaenyum|outstanding)\/$/.test(pathNoIndex);
+  var hubHref = inSiteDir ? new URL("../", location.origin + pathNoIndex).href : HUB_URL;
+
+  var IS_SUBAPP = SITE !== "root";
+  var EXIT_TO_HUB = IS_SUBAPP;
+
+  function el(id) { return document.getElementById(id); }
+
+  /* 레이어 정의: 아래(먼저 열린 것) → 위 순서. isOpen 은 앱의 실제 DOM 상태를 그대로 읽고,
+     trigger 는 앱 자신의 닫기 버튼(앱의 close 함수·상태 정리가 그대로 실행됨), fallback 은 안전망. */
+  var DEFS = [];
+  if (SITE === "root") {
+    DEFS = [
+      { name: "iosSheet", id: "iosSheet", attrs: ["hidden"],
+        isOpen: function (e) { return !e.hidden; },
+        trigger: "#iosSheetClose",
+        fallback: function (e) { e.hidden = true; } }
+    ];
+  } else if (SITE === "sound") {
+    DEFS = [
+      { name: "detail", id: "detail-modal", attrs: ["class"],
+        isOpen: function (e) { return !e.classList.contains("hidden"); },
+        trigger: "#detail-close-btn",
+        fallback: function (e) { e.classList.add("hidden"); } }
+    ];
+  } else if (SITE === "nyc") {
+    DEFS = [
+      { name: "sheet", id: "sheetWrap", attrs: ["class"],
+        isOpen: function (e) { return e.classList.contains("on"); },
+        trigger: "#scrim",
+        fallback: function (e) { e.classList.remove("on"); } }
+    ];
+  } else if (SITE === "gaenyum") {
+    DEFS = [
+      { name: "sheet", id: "sheet", attrs: ["class"],
+        isOpen: function (e) { return e.classList.contains("open"); },
+        trigger: "#shClose",
+        fallback: function (e) { e.classList.remove("open"); } }
+    ];
+  } else if (SITE === "outstanding") {
+    DEFS = [
+      { name: "hubPanel", id: "hubPanel", attrs: ["hidden"], also: ["viewHubs"],
+        isOpen: function (e) { var v = el("viewHubs"); return !e.hidden && !(v && v.hidden); },
+        trigger: "#hubBack",
+        fallback: function (e) { e.hidden = true; } },
+      { name: "reader", id: "reader", attrs: ["hidden", "aria-hidden"],
+        isOpen: function (e) { return !e.hidden && e.getAttribute("aria-hidden") !== "true"; },
+        trigger: "#rBack",
+        fallback: function (e) {
+          e.classList.remove("open");
+          e.setAttribute("aria-hidden", "true");
+        } },
+      { name: "lb", id: "lb", attrs: ["hidden"],
+        isOpen: function (e) { return !e.hidden; },
+        trigger: "#lbClose",
+        fallback: function (e) { e.hidden = true; } }
+    ];
+  }
+  if (!DEFS.length) return;
+
+  var histDepth = 0;        /* 현재 히스토리 엔트리 깊이 (0 = 가드/기저, n = 우리가 쌓은 레이어 엔트리) */
+  var suppress = 0;         /* 우리가 부른 history.go 로 생기는 popstate 를 무시할 횟수 */
+  var suppressTimer = null;
+  var initCleaning = false;
+  var exitTimer = null;
+
+  function depthOf(st) {
+    if (st && st[MARK] === 1 && typeof st.d === "number") return st.d;
+    return -1;
+  }
+
+  function mark(d) {
+    var o = {};
+    o[MARK] = 1;
+    o.d = d;
+    return o;
+  }
+
+  function layerEls() {
+    var openList = [];
+    for (var i = 0; i < DEFS.length; i++) {
+      var def = DEFS[i];
+      var e = def._el || (def._el = el(def.id));
+      if (!e) continue;
+      var open = false;
+      try { open = !!def.isOpen(e); } catch (err) { open = false; }
+      if (open) openList.push(def);
+    }
+    return openList;
+  }
+
+  function closeTop(openList) {
+    if (!openList.length) return;
+    var def = openList[openList.length - 1];
+    var e = def._el || el(def.id);
+    var btn = def.trigger ? document.querySelector(def.trigger) : null;
+    if (btn && typeof btn.click === "function") {
+      try { btn.click(); } catch (err) {}
+    }
+    var still = false;
+    try { still = !!def.isOpen(e); } catch (err2) { still = false; }
+    if (still && def.fallback) {
+      try { def.fallback(e); } catch (err3) {}
+    }
+  }
+
+  function closeDownTo(target) {
+    var openList = layerEls();
+    var guard = 0;
+    while (openList.length > target && guard < 8) {
+      guard += 1;
+      closeTop(openList);
+      openList = layerEls();
+    }
+  }
+
+  /* DOM 레이어 수와 히스토리 깊이를 맞춘다.
+     - 레이어가 늘면 그 수만큼 pushState 로 엔트리를 쌓는다.
+     - 화면의 버튼으로 레이어가 줄면(우리가 닫지 않았는데 줄면) 남은 엔트리를 history.go 로 걷어낸다. */
+  function sync() {
+    if (initCleaning) return;
+    var n = layerEls().length;
+    if (n > histDepth) {
+      while (histDepth < n) {
+        try {
+          history.pushState(mark(histDepth + 1), "");
+          histDepth += 1;
+        } catch (err) { break; }
+      }
+    } else if (n < histDepth) {
+      var drop = histDepth - n;
+      histDepth = n;
+      suppress += 1;
+      if (suppressTimer) clearTimeout(suppressTimer);
+      suppressTimer = setTimeout(function () {
+        suppressTimer = null;
+        if (suppress > 0) suppress = 0;
+      }, 900);
+      try {
+        history.go(-drop);
+      } catch (err2) {
+        suppress = Math.max(0, suppress - 1);
+      }
+    }
+  }
+
+  function cameFromHub() {
+    var r = document.referrer;
+    if (!r) return false;
+    try {
+      var u = new URL(r);
+      if (u.origin === location.origin) {
+        var hp = new URL(hubHref, location.href).pathname;
+        var p = u.pathname;
+        return p === hp || (p + "/") === hp;
+      }
+      if (u.origin === HUB_ORIGIN) {
+        /* Vercel 서브앱으로 크로스 오리진 이동하면 리퍼러가 origin 루트만 온다 */
+        return u.pathname === "/" || u.pathname.indexOf("/insight-sites") === 0;
+      }
+    } catch (err) {}
+    return false;
+  }
+
+  function exitToHub() {
+    if (!EXIT_TO_HUB) return;
+    if (exitTimer) { clearTimeout(exitTimer); exitTimer = null; }
+    if (cameFromHub()) {
+      /* 허브에서 탭해 들어온 경우: 브라우저 뒤로가기로 허브를 그대로 복원 */
+      try { history.back(); } catch (err) {}
+      exitTimer = setTimeout(function () {
+        exitTimer = null;
+        location.replace(hubHref);
+      }, 450);
+    } else {
+      /* 홈 화면에서 직접 실행 등 돌아갈 페이지가 없는 경우: 허브로 이동 */
+      location.replace(hubHref);
+    }
+  }
+
+  function onPop() {
+    if (initCleaning) {
+      initCleaning = false;
+      try { history.replaceState(mark(0), ""); } catch (err) {}
+      histDepth = 0;
+      sync();
+      return;
+    }
+    if (suppress > 0) {
+      suppress -= 1;
+      if (suppressTimer) { clearTimeout(suppressTimer); suppressTimer = null; }
+      var sd = depthOf(history.state);
+      if (sd >= 0) histDepth = sd;
+      return;
+    }
+    var nd = depthOf(history.state);
+    var n = layerEls().length;
+    if (nd < 0) {
+      /* 가드 아래(서브앱의 원래 엔트리, 또는 허브의 기저)로 내려왔다 */
+      histDepth = 0;
+      if (n > 0) { closeDownTo(0); return; }
+      if (EXIT_TO_HUB) exitToHub();
+      return;
+    }
+    if (n > nd) {
+      /* 뒤로가기 한 번 = 가장 위 레이어 하나만 닫는다 */
+      closeDownTo(nd);
+      histDepth = nd;
+      return;
+    }
+    histDepth = nd;
+    if (nd > 0 && n === 0) {
+      /* 리로드 등으로 남아 있던 예전 레이어 엔트리 — 계속 뒤로 보낸다 */
+      if (EXIT_TO_HUB) exitToHub();
+    }
+  }
+
+  function attachObservers() {
+    if (typeof MutationObserver === "undefined") return;
+    function observe(target, attrs) {
+      if (!target || seen.indexOf(target) !== -1) return;
+      seen.push(target);
+      var mo = new MutationObserver(function () { sync(); });
+      mo.observe(target, { attributes: true, attributeFilter: attrs });
+    }
+    var seen = [];
+    for (var i = 0; i < DEFS.length; i++) {
+      var def = DEFS[i];
+      var e = def._el || (def._el = el(def.id));
+      if (e) observe(e, def.attrs);
+      if (def.also) {
+        for (var j = 0; j < def.also.length; j++) {
+          var x = el(def.also[j]);
+          if (x) observe(x, ["hidden"]);
+        }
+      }
+    }
+  }
+
+  function boot() {
+    attachObservers();
+    window.addEventListener("popstate", onPop);
+    window.addEventListener("pageshow", function (ev) {
+      if (ev.persisted) {
+        if (exitTimer) { clearTimeout(exitTimer); exitTimer = null; }
+        var d0 = depthOf(history.state);
+        histDepth = d0 >= 0 ? d0 : 0;
+        sync();
+      }
+    });
+    var cur = depthOf(history.state);
+    if (cur > 0) {
+      /* 오버레이가 열린 채로 리로드된 경우: 기저 엔트리로 되돌아가 정리한 뒤 이어 간다 */
+      initCleaning = true;
+      try {
+        history.go(-cur);
+      } catch (err) {
+        initCleaning = false;
+        try { history.replaceState(mark(0), ""); } catch (err2) {}
+      }
+    } else if (cur === 0) {
+      try { history.replaceState(mark(0), ""); } catch (err3) {}
+    } else if (IS_SUBAPP) {
+      /* 첫 뒤로가기를 우리가 받을 수 있게 가드 엔트리를 하나 쌓는다 (허브는 쌓지 않는다) */
+      try { history.pushState(mark(0), ""); } catch (err4) {}
+    } else {
+      try { history.replaceState(mark(0), ""); } catch (err5) {}
+    }
+    histDepth = 0;
+    sync();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot);
+  } else {
+    boot();
+  }
+})();
+</script>
 <!-- pwa:body:end -->
 </body>
 </html>
