@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>취향 아카이브</title>
 <meta name="description" content="도서·영화·음악·패션·가구를 모아두고 다시 꺼내보는 개인 취향 아카이브">
+<link rel="preconnect" href="https://i.ytimg.com">
+<link rel="preconnect" href="https://contents.kyobobook.co.kr">
+<link rel="preconnect" href="https://commons.wikimedia.org">
+<link rel="preconnect" href="https://image.hm.com">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -25,6 +29,12 @@
         <linearGradient id="screen" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stop-color="#3c4a55"/><stop offset=".55" stop-color="#1d262e"/><stop offset="1" stop-color="#10161c"/>
         </linearGradient>
+        <radialGradient id="pool" cx=".5" cy=".5" r=".5">
+          <stop offset="0" stop-color="#f3e2bc" stop-opacity=".13"/><stop offset="1" stop-color="#f3e2bc" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="vig" cx=".5" cy=".44" r=".78">
+          <stop offset=".62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".5"/>
+        </radialGradient>
         <radialGradient id="lampGlow" cx=".5" cy=".5" r=".5">
           <stop offset="0" stop-color="#f6dfae" stop-opacity=".55"/><stop offset="1" stop-color="#f6dfae" stop-opacity="0"/>
         </radialGradient>
@@ -33,6 +43,18 @@
       <rect width="1600" height="690" fill="url(#wall)"/>
       <polygon points="0,690 1600,690 1600,900 0,900" fill="url(#floor)"/>
       <g stroke="#000" stroke-opacity=".35"><path d="M0 742H1600M0 806H1600M240 690L60 900M560 690L500 900M880 690L900 900M1200 690L1340 900"/></g>
+      <g stroke="#ffffff" stroke-opacity=".035"><path d="M428 0V690M706 0V690M1018 0V690M1280 0V690"/></g>
+      <rect x="0" y="682" width="1600" height="8" fill="#000" opacity=".45"/>
+      <g fill="url(#pool)">
+        <ellipse cx="260" cy="724" rx="240" ry="52"/><ellipse cx="570" cy="718" rx="190" ry="44"/>
+        <ellipse cx="862" cy="724" rx="220" ry="50"/><ellipse cx="1150" cy="720" rx="180" ry="44"/>
+        <ellipse cx="1412" cy="726" rx="210" ry="50"/>
+      </g>
+      <g fill="#000" opacity=".42">
+        <ellipse cx="260" cy="700" rx="168" ry="13"/><ellipse cx="570" cy="512" rx="118" ry="9"/>
+        <ellipse cx="862" cy="700" rx="140" ry="12"/><ellipse cx="1150" cy="700" rx="112" ry="11"/>
+        <ellipse cx="1412" cy="700" rx="126" ry="12"/>
+      </g>
 
       <!-- track lighting -->
       <rect x="120" y="54" width="1360" height="6" rx="3" fill="#2b2723"/>
@@ -47,9 +69,17 @@
         <polygon points="1410,94 1280,690 1560,690"/>
       </g>
 
+      <g fill="url(#cone)" opacity=".55">
+        <polygon points="260,94 190,690 350,690"/><polygon points="560,94 500,690 640,690"/>
+        <polygon points="860,94 800,690 940,690"/><polygon points="1140,94 1080,690 1210,690"/>
+        <polygon points="1410,94 1350,690 1480,690"/>
+      </g>
+
       <!-- BOOKS: walnut bookshelf -->
       <g class="obj" data-cat="book" tabindex="0" role="button" aria-label="도서 열기">
+        <polygon points="402,196 420,214 420,696 402,696" fill="#1c1208"/>
         <rect x="118" y="196" width="284" height="500" fill="#2a1c11"/>
+        <rect x="118" y="196" width="284" height="3" fill="#5a4230"/>
         <rect x="132" y="210" width="256" height="472" fill="#191008"/>
         <g id="spines"></g>
         <g fill="#3a2716"><rect x="132" y="322" width="256" height="10"/><rect x="132" y="438" width="256" height="10"/><rect x="132" y="554" width="256" height="10"/></g>
@@ -60,6 +90,7 @@
       <g class="obj" data-cat="film" tabindex="0" role="button" aria-label="영화 열기">
         <rect x="466" y="176" width="208" height="308" fill="#0c0c0c"/>
         <rect x="476" y="186" width="188" height="288" fill="url(#screen)"/>
+        <polygon points="476,186 560,186 500,474 476,474" fill="#ffffff" opacity=".045"/>
         <circle cx="618" cy="252" r="26" fill="#cdbfa4" opacity=".8"/>
         <polygon points="476,474 560,372 622,430 664,392 664,474" fill="#0e141a"/>
         <rect x="466" y="500" width="208" height="8" fill="#241a12"/>
@@ -102,6 +133,7 @@
         <rect x="1478" y="560" width="28" height="20" fill="#7a6a52"/>
         <text class="obj-label" x="1412" y="736" text-anchor="middle">가구</text>
       </g>
+      <rect width="1600" height="900" fill="url(#vig)" pointer-events="none"/>
     </svg>
     <div id="roomDim"></div>
     <header class="chrome" id="roomChrome">

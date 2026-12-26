@@ -245,6 +245,8 @@ function knitSVG(form, uid) {
     }
     for (let x = 88; x <= 192; x += 8)
       texture += `<path d="M${x} 222 V242" stroke="${dark}.28)" stroke-width="2.4"/>`;
+    for (let y = 74; y < 218; y += 9)
+      texture += `<path d="M84 ${y} H196" stroke="${dark}.07)" stroke-width="2"/>`;
   } else {
     for (let x = 34; x <= 226; x += 5)
       texture += `<path d="M${x} 52 V306" stroke="${dark}.22)" stroke-width="1.6"/>`;
@@ -264,6 +266,9 @@ function knitSVG(form, uid) {
         <stop offset=".52" stop-color="${base[1]}"/><stop offset=".8" stop-color="${base[0]}"/>
         <stop offset="1" stop-color="${base[2]}"/></linearGradient>
       <clipPath id="sil${uid}"><path d="${body}"/></clipPath>
+      <linearGradient id="side${uid}" x1="0" x2="1">
+        <stop offset="0" stop-color="${dark}.34)"/><stop offset=".14" stop-color="${dark}0)"/>
+        <stop offset=".86" stop-color="${dark}0)"/><stop offset="1" stop-color="${dark}.30)"/></linearGradient>
       <filter id="soft${uid}" x="-40%" y="-10%" width="180%" height="120%">
         <feGaussianBlur stdDeviation="5"/></filter>
     </defs>
@@ -275,6 +280,11 @@ function knitSVG(form, uid) {
       <path d="M${cream ? 196 : 188} 118 Q${cream ? 184 : 172} 140 ${cream ? 192 : 182} 168" fill="none" stroke="${dark}.26)" stroke-width="9" filter="url(#soft${uid})"/>
       <rect x="0" y="${hemY}" width="280" height="34" fill="${dark}.14)"/>
       <rect x="0" y="${cuffY}" width="280" height="24" fill="${dark}.12)"/>
+      <rect x="0" y="0" width="280" height="${cream ? 270 : 340}" fill="url(#side${uid})"/>
+      <rect x="0" y="${hemY - 16}" width="280" height="18" fill="${dark}.16)" filter="url(#soft${uid})"/>
+      <ellipse cx="${cx}" cy="${cream ? 58 : 56}" rx="${cream ? 27 : 29}" ry="9" fill="${dark}.42)" filter="url(#soft${uid})"/>
+      <path d="M${cream ? 40 : 30} ${cream ? 96 : 98} L${cream ? 52 : 42} ${cuffY + 16}" stroke="${dark}.30)" stroke-width="13" filter="url(#soft${uid})" fill="none"/>
+      <path d="M${cream ? 240 : 230} ${cream ? 96 : 98} L${cream ? 228 : 218} ${cuffY + 16}" stroke="${dark}.22)" stroke-width="13" filter="url(#soft${uid})" fill="none"/>
       <path d="M${cream ? 240 : 232} 96 L${cream ? 252 : 242} ${cuffY + 14}" stroke="${lite}.38)" stroke-width="2.4" fill="none"/>
     </g>
     <path d="M${cream ? 112 : 100} ${cream ? 42 : 40} Q${cx} ${cream ? 62 : 60} ${cream ? 168 : 160} ${cream ? 42 : 40}"
@@ -304,6 +314,9 @@ function jeansSVG(uid) {
       <radialGradient id="fade${uid}" cx=".5" cy=".5" r=".5">
         <stop offset="0" stop-color="rgba(198,216,242,.34)"/><stop offset="1" stop-color="rgba(198,216,242,0)"/></radialGradient>
       <clipPath id="sil${uid}"><path d="${body}"/></clipPath>
+      <linearGradient id="side${uid}" x1="0" x2="1">
+        <stop offset="0" stop-color="rgba(5,9,20,.42)"/><stop offset=".16" stop-color="rgba(5,9,20,0)"/>
+        <stop offset=".84" stop-color="rgba(5,9,20,0)"/><stop offset="1" stop-color="rgba(5,9,20,.38)"/></linearGradient>
       <filter id="soft${uid}" x="-40%" y="-10%" width="180%" height="120%">
         <feGaussianBlur stdDeviation="4"/></filter>
     </defs>
@@ -321,6 +334,11 @@ function jeansSVG(uid) {
       <path d="M90 158 Q92 250 96 354" fill="none" stroke="rgba(5,9,20,.55)" stroke-width="7" filter="url(#soft${uid})"/>
       <rect x="0" y="42" width="180" height="30" fill="rgba(10,18,36,.34)"/>
       <rect x="0" y="70" width="180" height="7" fill="rgba(5,9,20,.4)" filter="url(#soft${uid})"/>
+      <rect x="0" y="0" width="180" height="380" fill="url(#side${uid})"/>
+      <ellipse cx="90" cy="146" rx="17" ry="26" fill="rgba(5,9,20,.42)" filter="url(#soft${uid})"/>
+      <path d="M36 82 Q44 108 66 112 M144 82 Q136 108 114 112" fill="none" stroke="rgba(5,9,20,.4)" stroke-width="6" filter="url(#soft${uid})"/>
+      <rect x="30" y="326" width="120" height="14" fill="rgba(5,9,20,.22)" filter="url(#soft${uid})"/>
+      <path d="M62 158 Q60 250 61 344 M118 158 Q120 250 119 346" fill="none" stroke="rgba(196,214,238,.13)" stroke-width="3" filter="url(#soft${uid})"/>
     </g>
     <path d="M28 72 H152" stroke="${stitch}" stroke-width="1.8" stroke-dasharray="4 3"/>
     <path d="M34 74 Q40 104 66 108 L66 82" fill="none" stroke="${stitch}" stroke-width="1.8" stroke-dasharray="4 3"/>
@@ -362,7 +380,7 @@ function garmentHTML(item) {
 }
 function shelfItemHTML(item, i, cat) {
   const img = item.imageUrl
-    ? `<img src="${item.imageUrl}" alt="${escapeHtml(item.title)}" loading="lazy" onerror="this.outerHTML='<div class=fallback>${escapeHtml(item.title)}</div>'">`
+    ? `<img src="${item.imageUrl}" alt="${escapeHtml(item.title)}" loading="lazy" decoding="async" draggable="false" onerror="this.outerHTML='<div class=fallback>${escapeHtml(item.title)}</div>'">`
     : `<div class="fallback">${escapeHtml(item.title)}</div>`;
   const face = `<div class="face">${img}<div class="hinge"></div><div class="sheen"></div><div class="shade"></div></div>`;
   if (cat === "music") return `
@@ -436,7 +454,7 @@ function layoutShelf() {
       // garments keep their own widths: rail spacing follows each piece,
       // centers accumulate by half-widths + a breathing gap
       const widths = shelfItems.map((it) => stageH *
-        (it.form === "jeans" ? 0.34 : it.form === "knit-charcoal" ? 0.51 : 0.57));
+        (it.form === "jeans" ? 0.322 : it.form === "knit-charcoal" ? 0.486 : 0.55));
       const centers = [0];
       for (let j = 1; j < widths.length; j++)
         centers[j] = centers[j - 1] + (widths[j - 1] + widths[j]) / 2 + stageH * 0.055;
@@ -746,7 +764,7 @@ function openDetail(item) {
   $("#dTags").innerHTML = (item.tags || []).map((t) => `<span>${escapeHtml(t)}</span>`).join("");
   $("#dSource").textContent = item.source ? `출처 · ${item.source}` : "";
   const img = $("#detailImg");
-  img.src = item.imageUrl || "";
+  img.decoding = "async"; img.src = item.imageUrl || "";
   img.alt = item.title;
   $("#detailBg").style.backgroundImage = item.imageUrl ? `url("${item.imageUrl}")` : "none";
   // object detail: furniture = drag-rotatable 3D model, fashion = garment
@@ -758,7 +776,7 @@ function openDetail(item) {
     : item.category === "fashion" ? garmentHTML(item) : "";
   modelEl.hidden = !isObject;
   img.hidden = isObject || item.category === "music";
-  thumb.src = item.imageUrl || ""; thumb.alt = item.title;
+  thumb.decoding = "async"; thumb.loading = "lazy"; thumb.src = item.imageUrl || ""; thumb.alt = item.title;
   thumb.hidden = !(isObject || item.category === "music") || !item.imageUrl;
   toggle.hidden = !isObject;
   toggle.textContent = "사진 보기";
@@ -862,7 +880,7 @@ function startDetailTick() {
     if (!st) return;
     st.showPhoto = !st.showPhoto;
     detailEl.classList.toggle("show-photo", st.showPhoto);
-    $("#detailToggle").textContent = st.showPhoto ? "3D 보기" : "사진 보기";
+    $("#detailToggle").textContent = st.showPhoto ? (st.item.category === "fashion" ? "옷 보기" : "3D 보기") : "사진 보기";
     $("#detailImg").hidden = st.showPhoto ? false : true;
     $("#detailModel").hidden = st.showPhoto;
   });
