@@ -437,52 +437,19 @@ body.hint-on #shelfHint{opacity:1}
 #detailModel{display:none;position:relative;z-index:1;width:min(88%,calc(var(--stage-h)*1.05));
   aspect-ratio:1/1;perspective:1100px;touch-action:none;cursor:grab}
 #detailModel:active{cursor:grabbing}
-#detail[data-cat="furniture"] #detailModel,#detail[data-cat="fashion"] #detailModel,#detail[data-cat="book"] #detailModel{display:block}
-#detail[data-cat="fashion"] #detailCover,#detail[data-cat="furniture"] #detailCover,#detail[data-cat="book"] #detailCover{padding:2.5% 4%}
+#detail[data-cat="furniture"] #detailModel,#detail[data-cat="fashion"] #detailModel{display:block}
+#detail[data-cat="fashion"] #detailCover,#detail[data-cat="furniture"] #detailCover{padding:2.5% 4%}
 #detail[data-cat="fashion"] #detailModel{width:auto;height:calc(var(--fashion-unit)*.84)}
 #detail[data-cat="fashion"][data-form="knit-cream"] #detailModel{aspect-ratio:1/1.05;height:calc(var(--fashion-unit)*.78)}
 #detail[data-cat="fashion"][data-form="knit-charcoal"] #detailModel{aspect-ratio:1/1.22;height:calc(var(--fashion-unit)*.82)}
 #detail[data-cat="fashion"][data-form="jeans"] #detailModel{aspect-ratio:1/1.75;height:calc(var(--fashion-unit)*.88)}
-#detail[data-cat="book"] #detailModel{width:100%;height:100%;aspect-ratio:auto;display:flex;align-items:center;justify-content:center}
 #detailModel .furn-model{transform:rotateX(var(--model-rot-x,4deg)) rotateY(var(--model-rot,-16deg))}
-
-/* YES24-style 3D book in detail view (front + spine + back + page block) */
-.book-3d{--bh:min(66dvh,470px);--bw:calc(var(--bh)*.68);--bd:calc(var(--bh)*.082);
-  position:relative;width:var(--bw);height:var(--bh);transform-style:preserve-3d;
-  transform:rotateX(var(--model-rot-x,3deg)) rotateY(var(--model-rot,24deg));
-  will-change:transform}
-.book-3d .bk-face{position:absolute;inset:0;backface-visibility:hidden;border-radius:2px 4px 4px 2px;
-  background-color:#1c1915;background-size:cover;background-position:center;overflow:hidden}
-.book-3d .bk-front{transform:translateZ(calc(var(--bd)/2));
-  box-shadow:inset 4px 0 10px rgba(0,0,0,.35),inset 1px 0 0 rgba(255,248,236,.16),0 24px 60px rgba(0,0,0,.6)}
-.book-3d .bk-front::after{content:"";position:absolute;inset:0;pointer-events:none;
-  background:linear-gradient(90deg,rgba(0,0,0,.28) 0,rgba(255,248,236,.14) 2.5%,transparent 6%,transparent 96%,rgba(0,0,0,.18) 100%)}
-.book-3d .bk-back{transform:rotateY(180deg) translateZ(calc(var(--bd)/2));border-radius:4px 2px 2px 4px;
-  box-shadow:inset -4px 0 10px rgba(0,0,0,.35),0 24px 60px rgba(0,0,0,.6)}
-.book-3d .bk-back.no-back{filter:brightness(.45) saturate(.75)}
-.book-3d .bk-spine{position:absolute;top:0;bottom:0;left:50%;width:var(--bd);margin-left:calc(var(--bd)/-2);
-  background-color:#26211b;background-size:100% 100%;background-position:center;
-  transform:rotateY(-90deg) translateZ(calc(var(--bw)/2));
-  box-shadow:inset 0 0 0 1px rgba(0,0,0,.28),inset 2px 0 6px rgba(255,248,236,.08)}
-.book-3d .bk-fore{position:absolute;top:1.2%;bottom:1.2%;left:50%;width:calc(var(--bd) - 2px);margin-left:calc((var(--bd) - 2px)/-2);
-  transform:rotateY(90deg) translateZ(calc(var(--bw)/2 - 3px));
-  background:repeating-linear-gradient(90deg,#ebe3cf 0 1px,#cfc3a6 1px 2px,#f4eee0 2px 3px);
-  box-shadow:inset 0 0 8px rgba(60,45,20,.32)}
-.book-3d .bk-top,.book-3d .bk-bottom{position:absolute;left:1.5%;right:1.5%;top:50%;height:calc(var(--bd) - 2px);
-  margin-top:calc((var(--bd) - 2px)/-2);
-  background:repeating-linear-gradient(0deg,#ebe3cf 0 1px,#cfc3a6 1px 2px,#f4eee0 2px 3px);
-  box-shadow:inset 0 0 6px rgba(60,45,20,.28)}
-.book-3d .bk-top{transform:rotateX(90deg) translateZ(calc(var(--bh)/2 - 3px))}
-.book-3d .bk-bottom{transform:rotateX(-90deg) translateZ(calc(var(--bh)/2 - 3px))}
-.book-3d .bk-shadow{position:absolute;left:-6%;right:-6%;bottom:-9%;height:14%;border-radius:50%;
-  background:radial-gradient(50% 50% at 50% 50%,rgba(0,0,0,.68),transparent 72%);
-  transform:rotateX(90deg) translateZ(-2px);pointer-events:none}
 
 #detailThumb{position:absolute;left:4%;bottom:4%;z-index:3;width:13%;max-width:76px;aspect-ratio:1/1;object-fit:cover;
   border-radius:4px;border:1px solid var(--line);box-shadow:0 16px 34px rgba(0,0,0,.6)}
 .detail-actions{position:absolute;right:4%;bottom:4%;z-index:4;display:flex;gap:8px;align-items:center}
 #detail.show-photo #detailImg{display:block}
-#detail[data-cat="furniture"] #detailCover,#detail[data-cat="fashion"] #detailCover,#detail[data-cat="book"] #detailCover{cursor:grab}
+#detail[data-cat="furniture"] #detailCover,#detail[data-cat="fashion"] #detailCover{cursor:grab}
 #turntable{display:none;position:relative;z-index:1;width:min(86%,calc(var(--stage-h)*1.02));aspect-ratio:1/1;
   border-radius:14px;background:linear-gradient(155deg,#26221d,#141210 60%,#0d0b09);
   box-shadow:0 44px 90px rgba(0,0,0,.75),inset 0 1px 0 rgba(236,231,221,.12);touch-action:none;cursor:pointer}
