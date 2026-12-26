@@ -1117,7 +1117,7 @@
           <div><h2>오늘의 발음 미션</h2><div class="small dim">잉클 클리닉에서 오늘 하나만</div></div>
           <button class="btn sm weak" id="goPhon">클리닉 열기</button>
         </div>
-        ${phon ? `<div class="role mt12"><div class="row wrap"><span class="big" style="font-family:'JetBrains Mono',monospace">${esc(phon.sym)}</span><span class="badge">${phon.src && phon.src.length && CL.vowels.includes(phon) ? '모음' : '자음'}</span></div><div class="mt8" style="font-weight:700">${esc(phon.ko)}</div><div class="small muted mt8">${esc(phon.tip || '')}</div></div>` : ''}
+        ${phon ? `<div class="role mt12"><div class="row wrap"><span class="big" style="font-family:'LoomIPA',sans-serif">${esc(phon.sym)}</span><span class="badge">${phon.src && phon.src.length && CL.vowels.includes(phon) ? '모음' : '자음'}</span></div><div class="mt8" style="font-weight:700">${esc(phon.ko)}</div><div class="small muted mt8">${esc(phon.tip || '')}</div></div>` : ''}
       </section>
 
       <section class="card flat">
@@ -2320,7 +2320,7 @@
   function phonemeCard(p, kind) {
     return `<div class="card" data-ph="${p.id}" role="button" tabindex="0" style="cursor:pointer">
       <div class="row between" style="align-items:flex-start">
-        <div class="grow"><div class="row wrap" style="gap:8px;align-items:baseline"><span style="font-size:26px;font-weight:800;font-family:'JetBrains Mono',monospace">${esc(p.sym)}</span><span class="small dim">${esc(p.alias || '')}</span></div>
+        <div class="grow"><div class="row wrap" style="gap:8px;align-items:baseline"><span style="font-size:26px;font-weight:800;font-family:'LoomIPA',sans-serif">${esc(p.sym)}</span><span class="small dim">${esc(p.alias || '')}</span></div>
         <div style="font-weight:800;margin-top:2px">${esc(p.ko)}</div>
         <div class="tiny dim">${esc(p.grp || '')}</div></div>
         <span class="badge ${kind === 'v' ? 'blue' : 'green'}">${kind === 'v' ? '모음' : '자음'}</span>
@@ -2346,7 +2346,7 @@
         CL.consonants.map(p => phonemeCard(p, 'c')).join('');
     } else if (clinicState.sub === 'rv') {
       body = `<div class="card flat"><b>R 색 모음 (ar · or · ire · ear · air · er · RL)</b><div class="small muted mt8">R Masterclass Part 3–9. 모음 뒤 r은 모음과 R을 분리하지 않고 동시조음해요.</div></div>` +
-        CL.rVowels.map(r => `<div class="card"><div class="row between" style="align-items:flex-start"><div class="grow"><div class="row wrap" style="gap:8px;align-items:baseline"><span style="font-size:24px;font-weight:800;font-family:'JetBrains Mono',monospace">-${esc(r.sym)}</span><span class="small muted">${esc(r.label)}</span></div><div class="small muted mt8">${esc(r.note)}</div></div><span class="badge blue">R</span></div>${r.img ? `<div class="phfig mt8"><img src="${esc(r.img.src)}" alt="${esc(r.sym)} 참고용 다이어그램" loading="lazy"><span class="phtag gen">직접 생성한 그림(참고용)</span></div>` : ''}<div class="row mt12"><a class="btn sm weak" href="${esc(ytUrl(r.v, r.ts))}" target="_blank" rel="noopener">${esc(r.name)} 영상 보기 ↗</a><button class="btn sm" data-speak="${esc(r.label.split(',')[0])}">듣기</button></div></div>`).join('');
+        CL.rVowels.map(r => `<div class="card"><div class="row between" style="align-items:flex-start"><div class="grow"><div class="row wrap" style="gap:8px;align-items:baseline"><span style="font-size:24px;font-weight:800;font-family:'LoomIPA',sans-serif">-${esc(r.sym)}</span><span class="small muted">${esc(r.label)}</span></div><div class="small muted mt8">${esc(r.note)}</div></div><span class="badge blue">R</span></div>${r.img ? `<div class="phfig mt8"><img src="${esc(r.img.src)}" alt="${esc(r.sym)} 참고용 다이어그램" loading="lazy"><span class="phtag gen">직접 생성한 그림(참고용)</span></div>` : ''}<div class="row mt12"><a class="btn sm weak" href="${esc(ytUrl(r.v, r.ts))}" target="_blank" rel="noopener">${esc(r.name)} 영상 보기 ↗</a><button class="btn sm" data-speak="${esc(r.label.split(',')[0])}">듣기</button></div></div>`).join('');
     } else if (clinicState.sub === 'extras') {
       body = `<div class="card flat"><b>채널 특강 — 오늘의 발음 미션으로 골라 쓰세요</b><div class="small muted mt8">발성 3요소, 연음 4법칙, can vs can't, 구별하기 어려운 5세트 등.</div></div>` +
         (CL.extras || []).map(x => `<div class="card"><b>${esc(x.t)}</b><div class="small muted mt8">${esc(x.d)}</div><div class="row mt12"><a class="btn sm weak" href="${esc(ytUrl(x.v, x.ts))}" target="_blank" rel="noopener">영상 보기 ↗</a></div></div>`).join('');
@@ -2379,7 +2379,7 @@
     const inner = `
       <button class="iconbtn close" id="sheetClose" aria-label="닫기">${IC.x}</button>
       <div class="row wrap" style="gap:6px"><span class="badge ${isV ? 'blue' : 'green'}">${isV ? '모음' : '자음'}</span><span class="badge">${esc(p.grp || '')}</span></div>
-      <div class="row between mt8" style="align-items:flex-start"><div><div style="font-size:34px;font-weight:800;font-family:'JetBrains Mono',monospace;line-height:1.1">${esc(p.sym)}</div><div class="small dim">${esc(p.alias || '')}</div></div><button class="btn sm weak" id="phSpeak">대표 단어 듣기</button></div>
+      <div class="row between mt8" style="align-items:flex-start"><div><div style="font-size:34px;font-weight:800;font-family:'LoomIPA',sans-serif;line-height:1.1">${esc(p.sym)}</div><div class="small dim">${esc(p.alias || '')}</div></div><button class="btn sm weak" id="phSpeak">대표 단어 듣기</button></div>
       <div class="mt8" style="font-size:18px;font-weight:800">${esc(p.ko)}</div>
       ${p.jaw || p.lips || p.tongue ? `<dl class="kv mt12">
         ${p.jaw ? `<dt>턱</dt><dd>${esc(p.jaw)}</dd>` : ''}

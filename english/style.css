@@ -1,8 +1,28 @@
 /* Look: Toss-style calm learning app
    - ground: cool light gray (#f2f4f6) / dark #17171c, white rounded cards (20px)
    - one blue accent (#3182f6), big thumb-friendly rows, 44px+ targets
-   - Pretendard for reading, JetBrains Mono (Latin) for IPA; bottom tab bar with safe-area pad
+   - Pretendard for reading, bundled LoomIPA (Noto Sans subset) for IPA; bottom tab bar with safe-area pad
    - mobile portrait first, widens to a 2-col grid on desktop (html[data-wide]) */
+/* 2026-12-26 IPA 전용 폰트 내장 — 안드로이드 모노스페이스 폴백에서 발음기호가 □(두부)로 깨지던 문제 해결
+   - loom-ipa.woff: Noto Sans Regular(400) 서브셋(OFL) — ASCII + IPA(U+0250-02FF) + 결합 기호(◌́ ◌̃ ◌̬ …)
+   - loom-ipa-kr.woff: p 필드 한글 주석 15자 서브셋(Noto Sans CJK KR) — 같은 family 의 unicode-range 보완
+   - 피클 미니앱 페이지 폴더가 woff2 를 받지 않아 WOFF1(모든 브라우저 지원)으로 번들 */
+@font-face{
+  font-family:'LoomIPA';
+  src:url('fonts/loom-ipa.woff') format('woff');
+  font-weight:400;
+  font-style:normal;
+  font-display:swap;
+  unicode-range:U+0020-007E,U+00B7,U+00E6,U+00F0,U+014B,U+0250-02FF,U+0300-0304,U+0308,U+030C,U+030F,U+0327,U+032C,U+0331,U+03B8,U+2013,U+2014,U+2018,U+2019,U+201C,U+201D,U+2026;
+}
+@font-face{
+  font-family:'LoomIPA';
+  src:url('fonts/loom-ipa-kr.woff') format('woff');
+  font-weight:400;
+  font-style:normal;
+  font-display:swap;
+  unicode-range:U+AC00-D7A3;
+}
 :root{
   --bg:#f2f4f6; --card:#ffffff; --card2:#f9fafb; --line:#e5e8eb;
   --tx:#191f28; --tx2:#4e5968; --tx3:#8b95a1;
@@ -51,7 +71,7 @@ header.top .sub{font-size:13px; color:var(--tx3); margin-top:2px}
 .grow{flex:1; min-width:0}
 .mt8{margin-top:8px}.mt12{margin-top:12px}.mt16{margin-top:16px}.mb8{margin-bottom:8px}
 .hr{height:1px; background:var(--line); margin:14px 0; border:0}
-.ipa{font-family:'JetBrains Mono',ui-monospace,monospace; font-size:.88em; color:var(--tx2); background:var(--bg); padding:2px 6px; border-radius:6px}
+.ipa{font-family:'LoomIPA','Pretendard','Noto Sans','Roboto','Apple SD Gothic Neo','Noto Sans KR',sans-serif; font-size:.9em; color:var(--tx2); background:var(--bg); padding:2px 7px; border-radius:6px; letter-spacing:.01em}
 .chip{display:inline-flex; align-items:center; justify-content:center; min-height:36px; padding:0 13px; border-radius:999px; background:var(--bg); color:var(--tx2); font-size:13px; font-weight:600; white-space:nowrap; border:1px solid transparent}
 .chip.on{background:var(--blue); color:#fff}
 .chip.soft.on{background:var(--blue-weak); color:var(--blue)}
