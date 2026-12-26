@@ -853,6 +853,8 @@ function openDetail(item) {
   toggle.textContent = "사진 보기";
   flip.hidden = item.category !== "fashion";
   flip.textContent = "뒷면 보기";
+  const delBtn = $("#detailDelete");
+  if (delBtn) delBtn.hidden = typeof item.id !== "number";
   detailEl.classList.remove("show-photo", "playing");
   const label = $("#turntable .tt-label");
   label.style.backgroundImage = item.imageUrl ? `url("${item.imageUrl}")` : "none";
@@ -1094,23 +1096,75 @@ async function callCurate(payload, keyOverride) {
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
   return data;
 }
-function renderInboxCandidates(candidates, counts) {
+let inboxData = { candidates: [], confirmed: [], counts: { candidate: 0, confirmed: 0 } };
+let inboxTab = "candidate";
+let inboxFilterCat = "";
+const inboxSelected = new Set();
+
+function getFilteredInboxItems() {
+  const list = inboxTab === "confirmed" ? (inboxData.confirmed || []) : (inboxData.candidates || []);
+  return inboxFilterCat ? list.filter((it) => it.category === inboxFilterCat) : list;
+}
+
+function syncInboxSelectionUI() {
+  const items = getFilteredInboxItems();
+  const visibleIds = new Set(items.map((it) => it.id));
+  for (const id of Array.from(inboxSelected)) {
+    if (!visibleIds.has(id)) inboxSelected.delete(id);
+  }
+  const selCount = inboxSelected.size;
+  const delBtn = $("#inboxDeleteSelected");
+  if (delBtn) {
+    delBtn.disabled = selCount === 0;
+    delBtn.textContent = selCount > 0 ? `선택 삭제 (${selCount})` : "선택 삭제";
+  }
+  const allCb = $("#inboxSelectAll");
+  if (allCb) {
+    allCb.checked = items.length > 0 && selCount === items.length;
+    allCb.indeterminate = selCount > 0 && selCount < items.length;
+  }
+}
+
+function renderInboxList() {
   const listEl = $("#inboxList");
   const countsEl = $("#inboxCounts");
-  if (countsEl && counts) {
-    countsEl.textContent = `후보 ${counts.candidate ?? candidates.length}개 · 확정 ${counts.confirmed ?? 0}개`;
-  }
-  if (!candidates.length) {
-    listEl.innerHTML = `<div class="inbox-empty">대기 중인 후보가 없습니다.<br>위에서 링크를 던지거나 AI 에이전트(피클 등)가 가져오면 여기에 쌓입니다.</div>`;
+  const counts = inboxData.counts || {};
+  const candLen = counts.candidate ?? (inboxData.candidates || []).length;
+  const confLen = counts.confirmed ?? (inboxData.confirmed || []).length;
+  if (countsEl) countsEl.textContent = `후보 ${candLen}개 · 확정 ${confLen}개`;
+  const tabCand = $("#tabCandCount"), tabConf = $("#tabConfCount");
+  if (tabCand) tabCand.textContent = String(candLen);
+  if (tabConf) tabConf.textContent = String(confLen);
+
+  $$(".inbox-tab").forEach((b) => {
+    const active = b.dataset.tab === inboxTab;
+    b.classList.toggle("active", active);
+    b.setAttribute("aria-selected", String(active));
+  });
+
+  const items = getFilteredInboxItems();
+  syncInboxSelectionUI();
+
+  if (!items.length) {
+    listEl.innerHTML = inboxTab === "confirmed"
+      ? `<div class="inbox-empty">표시할 확정 아카이브 항목이 없습니다.</div>`
+      : `<div class="inbox-empty">대기 중인 후보가 없습니다.<br>위에서 링크를 던지거나 AI 에이전트(피클 등)가 가져오면 여기에 쌓입니다.</div>`;
     return;
   }
-  listEl.innerHTML = candidates.map((c) => {
+  listEl.innerHTML = items.map((c) => {
     const catLabel = (CATEGORIES[c.category] && CATEGORIES[c.category].label) || c.category;
     const src = [c.source, c.imported_by].filter(Boolean).join(" · ");
     const thumb = c.image_url
       ? `<img class="inbox-thumb" src="${escapeHtml(c.image_url)}" alt="" loading="lazy">`
       : `<div class="inbox-thumb"></div>`;
-    return `<div class="inbox-card" data-id="${c.id}">
+    const checked = inboxSelected.has(c.id);
+    const actions = inboxTab === "confirmed"
+      ? `<button class="inbox-delete" type="button" data-act="delete" data-id="${c.id}">삭제</button>`
+      : `<button class="inbox-confirm" type="button" data-act="confirm" data-id="${c.id}">확정</button>
+         <button class="inbox-archive" type="button" data-act="archive" data-id="${c.id}">보관</button>
+         <button class="inbox-delete" type="button" data-act="delete" data-id="${c.id}">삭제</button>`;
+    return `<div class="inbox-card${checked ? " selected" : ""}" data-id="${c.id}">
+      <input class="inbox-check" type="checkbox" data-id="${c.id}" aria-label="${escapeHtml(c.title)} 선택"${checked ? " checked" : ""}>
       ${thumb}
       <div class="inbox-meta">
         <div class="inbox-meta-top">
@@ -1120,16 +1174,19 @@ function renderInboxCandidates(candidates, counts) {
         <div class="inbox-item-title">${escapeHtml(c.title)}</div>
         ${c.why ? `<div class="inbox-item-why">${escapeHtml(c.why)}</div>` : ""}
       </div>
-      <div class="inbox-card-actions">
-        <button class="inbox-confirm" type="button" data-act="confirm" data-id="${c.id}">확정</button>
-        <button class="inbox-archive" type="button" data-act="archive" data-id="${c.id}">보관</button>
-      </div>
+      <div class="inbox-card-actions">${actions}</div>
     </div>`;
   }).join("");
 }
+
 async function refreshInbox(keyOverride) {
   const data = await callCurate({ action: "list" }, keyOverride);
-  renderInboxCandidates(data.candidates || [], data.counts);
+  inboxData = {
+    candidates: data.candidates || [],
+    confirmed: data.confirmed || [],
+    counts: data.counts || { candidate: (data.candidates || []).length, confirmed: (data.confirmed || []).length },
+  };
+  renderInboxList();
   return data;
 }
 function setInboxUnlocked(unlocked) {
@@ -1137,9 +1194,10 @@ function setInboxUnlocked(unlocked) {
   $("#inboxBody").hidden = !unlocked;
   $("#inboxLockBtn").hidden = !unlocked;
 }
-async function openInboxModal() {
+async function openInboxModal(initialTab) {
   const modal = $("#inboxModal");
   if (!modal) return;
+  if (initialTab === "candidate" || initialTab === "confirmed") inboxTab = initialTab;
   modal.hidden = false;
   $("#inboxLockMsg").textContent = "";
   $("#inboxFormMsg").textContent = "";
@@ -1166,16 +1224,17 @@ function closeInboxModal() {
 (function initInbox() {
   const openBtn = $("#openInbox");
   if (!openBtn) return;
-  openBtn.addEventListener("click", openInboxModal);
+  openBtn.addEventListener("click", () => openInboxModal());
   $("#closeInbox").addEventListener("click", closeInboxModal);
   $("#inboxModal").addEventListener("click", (e) => {
     if (e.target.id === "inboxModal") closeInboxModal();
   });
   $("#inboxLockBtn").addEventListener("click", () => {
     setOwnerKey("");
+    inboxSelected.clear();
     setInboxUnlocked(false);
     $("#inboxKeyInput").value = "";
-    $("#inboxCounts").textContent = "링크를 던지거나 에이전트가 보낸 후보를 확정합니다";
+    $("#inboxCounts").textContent = "링크를 던지거나 후보 확정·아카이브 삭제를 관리합니다";
   });
   $("#inboxUnlockForm").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -1210,6 +1269,7 @@ function closeInboxModal() {
       msg.textContent = r.action === "skipped"
         ? "이미 확정/보관된 항목입니다."
         : "후보 목록에 담았습니다.";
+      inboxTab = "candidate";
       await refreshInbox();
     } catch (err) {
       msg.textContent = `등록 실패: ${err.message}`;
@@ -1218,17 +1278,80 @@ function closeInboxModal() {
       btn.disabled = false;
     }
   });
+  $$(".inbox-tab").forEach((tabBtn) => {
+    tabBtn.addEventListener("click", () => {
+      inboxTab = tabBtn.dataset.tab;
+      inboxSelected.clear();
+      renderInboxList();
+    });
+  });
+  const filterCat = $("#inboxFilterCat");
+  if (filterCat) {
+    filterCat.addEventListener("change", () => {
+      inboxFilterCat = filterCat.value;
+      inboxSelected.clear();
+      renderInboxList();
+    });
+  }
+  const selectAll = $("#inboxSelectAll");
+  if (selectAll) {
+    selectAll.addEventListener("change", () => {
+      const items = getFilteredInboxItems();
+      if (selectAll.checked) items.forEach((it) => inboxSelected.add(it.id));
+      else inboxSelected.clear();
+      renderInboxList();
+    });
+  }
+  const delBatchBtn = $("#inboxDeleteSelected");
+  if (delBatchBtn) {
+    delBatchBtn.addEventListener("click", async () => {
+      const ids = Array.from(inboxSelected);
+      if (!ids.length) return;
+      if (!window.confirm(`선택한 ${ids.length}개 항목을 아카이브에서 영구 삭제할까요?`)) return;
+      delBatchBtn.disabled = true;
+      const msg = $("#inboxFormMsg");
+      msg.classList.remove("err");
+      try {
+        await callCurate({ action: "delete", ids });
+        inboxSelected.clear();
+        msg.textContent = `${ids.length}개 항목을 삭제했습니다.`;
+        await refreshInbox();
+        await loadData();
+        if (!shelfEl.hidden && currentCat) buildShelf(currentCat, 0.4);
+      } catch (err) {
+        msg.textContent = `삭제 실패: ${err.message}`;
+        msg.classList.add("err");
+        syncInboxSelectionUI();
+      }
+    });
+  }
   $("#inboxRefresh").addEventListener("click", () => refreshInbox().catch(() => {}));
+  $("#inboxList").addEventListener("change", (e) => {
+    const cb = e.target.closest(".inbox-check");
+    if (!cb) return;
+    const id = Number(cb.dataset.id);
+    if (cb.checked) inboxSelected.add(id);
+    else inboxSelected.delete(id);
+    const card = cb.closest(".inbox-card");
+    if (card) card.classList.toggle("selected", cb.checked);
+    syncInboxSelectionUI();
+  });
   $("#inboxList").addEventListener("click", async (e) => {
     const btn = e.target.closest("button[data-act]");
     if (!btn) return;
     const act = btn.dataset.act;
     const id = Number(btn.dataset.id);
+    if (act === "delete") {
+      const card = btn.closest(".inbox-card");
+      const title = card ? (card.querySelector(".inbox-item-title")?.textContent || "이 항목") : "이 항목";
+      if (!window.confirm(`「${title}」을(를) 영구 삭제할까요?`)) return;
+    }
     btn.disabled = true;
     try {
       await callCurate({ action: act, id });
+      inboxSelected.delete(id);
       await refreshInbox();
-      if (act === "confirm") {
+      if (act === "confirm" || act === "delete") {
         await loadData();
         if (!shelfEl.hidden && currentCat) buildShelf(currentCat, 0.4);
       }
@@ -1239,6 +1362,30 @@ function closeInboxModal() {
       btn.disabled = false;
     }
   });
+  const detailDel = $("#detailDelete");
+  if (detailDel) {
+    detailDel.addEventListener("click", async () => {
+      const item = detailState && detailState.item;
+      if (!item || typeof item.id !== "number") return;
+      if (!getOwnerKey()) {
+        await openInboxModal("confirmed");
+        $("#inboxLockMsg").textContent = "삭제하려면 먼저 큐레이션 키를 입력해 주세요.";
+        return;
+      }
+      if (!window.confirm(`「${item.title}」을(를) 아카이브에서 영구 삭제할까요?`)) return;
+      detailDel.disabled = true;
+      try {
+        await callCurate({ action: "delete", id: item.id });
+        await loadData();
+        closeDetail();
+        if (currentCat) buildShelf(currentCat, 0.4);
+      } catch (err) {
+        alert(`삭제 실패: ${err.message}`);
+      } finally {
+        detailDel.disabled = false;
+      }
+    });
+  }
 })();
 
 function escapeHtml(s) {
