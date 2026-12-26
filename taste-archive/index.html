@@ -89,7 +89,7 @@
       <g class="obj" data-cat="furniture" tabindex="0" role="button" aria-label="가구 열기">
         <path d="M1306 696 V330 Q1306 196 1412 196 Q1518 196 1518 330 V696" fill="#1d1a16"/>
         <path d="M1306 696 V330 Q1306 196 1412 196 Q1518 196 1518 330 V696" fill="none" stroke="#3a332a" stroke-width="3"/>
-        <circle cx="1478" cy="356" r="86" fill="url(#lampGlow)"/>
+        <circle id="lampGlowCircle" cx="1478" cy="356" r="86" fill="url(#lampGlow)"/>
         <path d="M1478 696 V392 Q1478 330 1428 322" stroke="#8a6a42" stroke-width="6" fill="none" stroke-linecap="round"/>
         <polygon points="1406,306 1452,306 1442,344 1416,344" fill="#c9a86a"/>
         <!-- lounge chair -->
@@ -116,6 +116,12 @@
       <div id="track"></div>
       <div id="shelfFloor"></div>
       <div id="emptyState" hidden>
+        <div class="empty-spot" aria-hidden="true"></div>
+        <div class="empty-hangers" aria-hidden="true">
+          <svg viewBox="0 0 74 52" fill="none" stroke="#8a8378" stroke-width="2.4" stroke-linecap="round"><path d="M37 4 v6 M37 10 L6 40 M37 10 L68 40 M10 40 H64"/></svg>
+          <svg viewBox="0 0 74 52" fill="none" stroke="#6f6a60" stroke-width="2.4" stroke-linecap="round"><path d="M37 4 v6 M37 10 L6 40 M37 10 L68 40 M10 40 H64"/></svg>
+          <svg viewBox="0 0 74 52" fill="none" stroke="#8a8378" stroke-width="2.4" stroke-linecap="round"><path d="M37 4 v6 M37 10 L6 40 M37 10 L68 40 M10 40 H64"/></svg>
+        </div>
         <p class="empty-title" id="emptyTitle"></p>
         <p class="empty-sub">아직 비어 있어요. 링크를 던지거나 에이전트가 가져오면 여기에 꽂힙니다.</p>
       </div>
@@ -134,7 +140,7 @@
   <!-- ===== Detail ===== -->
   <section id="detail" hidden aria-label="상세">
     <div id="detailBg"></div>
-    <div id="detailCover"><img id="detailImg" alt=""></div>
+    <div id="detailCover"><div id="detailDisc" aria-hidden="true"></div><img id="detailImg" alt=""></div>
     <article id="detailInfo">
       <p class="detail-cat" id="dCat"></p>
       <h1 id="dTitle"></h1>

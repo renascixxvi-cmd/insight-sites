@@ -39,6 +39,9 @@ let animTarget = null;      // item index the spring is settling to
 let lean = 0, leanVel = 0;  // rotation-only lag spring (deg)
 let press = 0, pressVel = 0, pressTarget = 0; // finger-hold depth 0..1
 let lastTickIndex = 0, lastTickAt = 0, hapticsArmed = false, settleHaptic = false;
+let entry = null;      // category entry choreography {cat,start,amp}
+let navToken = 0;      // invalidates stale navigation timers
+let navigating = false;
 const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function hapticTick(ms) {
@@ -107,42 +110,88 @@ function decorateRoom() {
     ["M1134 252 q14 -12 28 0 l8 190 h-44 Z", "#2e3138"],
     ["M1180 252 q14 -12 28 0 l10 132 h-48 Z", "#6b5a44"]
   ];
-  $("#garments").innerHTML = garments.map(([d, f]) =>
-    `<path d="M${d.slice(1, 9)}" stroke="#8a8378" stroke-width="3" fill="none"/><path d="${d}" fill="${f}"/>`
+  $("#garments").innerHTML = garments.map(([d, f], i) =>
+    `<g class="garment" style="animation-delay:${(i * 0.09).toFixed(2)}s"><path d="M${d.slice(1, 9)}" stroke="#8a8378" stroke-width="3" fill="none"/><path d="${d}" fill="${f}"/></g>`
   ).join("");
 }
 
-/* ---------------- navigation / motion ---------------- */
+/* ---------------- navigation / motion ----------------
+   Entering a category should feel like handling the real object:
+   the room object reacts in character (spines part, sleeves flip,
+   projector warms, hangers swing, lamp blooms) while the camera
+   dollies in, then shelf items arrive with per-category physics. */
+const ENTRY = {
+  // dur/stagger in ms; roomMs = dolly before the room is put away
+  book:      { dur: 800, stagger: 48, roomMs: 1080 },
+  music:     { dur: 740, stagger: 54, roomMs: 1040 },
+  film:      { dur: 920, stagger: 44, roomMs: 1180 },
+  fashion:   { dur: 900, stagger: 60, roomMs: 1120 },
+  furniture: { dur: 950, stagger: 60, roomMs: 1120 }
+};
+
 function openCategory(cat, objEl) {
+  if (navigating) return;
+  navigating = true;
+  const token = ++navToken;
   currentCat = cat;
+  hapticsArmed = true; // the tap that opens a category arms the arrival tick
   if (objEl) {
     const r = objEl.getBoundingClientRect(), st = $("#stage").getBoundingClientRect();
     const ox = ((r.left + r.width / 2 - st.left) / st.width) * 100;
     const oy = ((r.top + r.height / 2 - st.top) / st.height) * 100;
     $("#roomSvg").style.transformOrigin = `${ox}% ${oy}%`;
   }
+  roomEl.dataset.cat = cat;
   roomEl.classList.add("zooming");
+  const reveal = REDUCED ? 40 : 560; // shelf fades in over the still-dollying room
   setTimeout(() => {
-    roomEl.hidden = true;
-    roomEl.classList.remove("zooming");
+    if (token !== navToken) return;
     buildShelf(cat);
     shelfEl.hidden = false;
+    requestAnimationFrame(() => shelfEl.classList.add("shelf-in"));
     wakeChrome();
-  }, 1120);
+  }, reveal);
+  setTimeout(() => {
+    if (token !== navToken) return;
+    roomEl.hidden = true;
+    roomEl.classList.remove("zooming");
+    navigating = false;
+    hapticTick(7); // arrival: the object is in hand
+  }, REDUCED ? 80 : ENTRY[cat].roomMs);
 }
 
 function backToRoom() {
-  if (rafId !== null) cancelAnimationFrame(rafId); rafId = null; animTarget = null;
-  shelfEl.hidden = true;
+  const token = ++navToken;
+  navigating = false;
+  if (rafId !== null) cancelAnimationFrame(rafId); rafId = null; animTarget = null; entry = null;
   detailEl.hidden = true;
   detailEl.classList.remove("open");
+  // putting it back: room reappears close and dim, shelf fades off it
+  // while the camera pulls back to the panorama
   roomEl.hidden = false;
+  roomEl.classList.remove("zooming");
+  const svg = $("#roomSvg");
+  if (!REDUCED) {
+    svg.style.transition = "none";
+    svg.style.transform = "scale(1.48)";
+    svg.style.filter = "brightness(.55)";
+    void svg.getBoundingClientRect();
+    svg.style.transition = "";
+    requestAnimationFrame(() => { svg.style.transform = ""; svg.style.filter = ""; });
+  }
+  shelfEl.classList.remove("shelf-in", "entering");
+  setTimeout(() => { if (token === navToken) shelfEl.hidden = true; }, REDUCED ? 40 : 560);
   wakeChrome();
 }
 
-function buildShelf(cat) {
+function buildShelf(cat, amp = 1) {
   shelfItems = allItems.filter((i) => i.category === cat);
   pos = 0; velocity = 0; animTarget = null; lean = leanVel = press = pressVel = pressTarget = 0; lastTickIndex = 0;
+  shelfEl.dataset.cat = cat;
+  trackEl.dataset.cat = cat;
+  entry = REDUCED ? null : { cat, start: performance.now(), amp };
+  shelfEl.classList.toggle("entering", !!entry);
+  trackEl.classList.toggle("entering", !!entry);
   $("#shelfTitle").textContent = CATEGORIES[cat].label;
   $("#shelfCount").textContent = shelfItems.length ? `${shelfItems.length}개` : "";
   $("#emptyState").hidden = shelfItems.length > 0;
@@ -158,6 +207,7 @@ function buildShelf(cat) {
   document.body.classList.add("hint-on");
   setTimeout(() => document.body.classList.remove("hint-on"), 2400);
   layoutShelf();
+  if (entry) startPhysics(); // entry choreography rides the same rAF tick
 }
 
 function shelfSpacing() {
@@ -177,6 +227,7 @@ function layoutShelf() {
   // spacing compresses with speed like sleeves pressed together mid-flip
   const compression = 1 - Math.min(speed * 0.02, 0.09);
   const speedFade = Math.min(speed / 5, 1); // motion-blur illusion on neighbors
+  const nowMs = performance.now();
   for (let i = 0; i < els.length; i++) {
     const off = i - pos;
     const abs = Math.abs(off);
@@ -193,14 +244,47 @@ function layoutShelf() {
     // light sweeps across the face as it turns through center
     const sheen = Math.max(0, 1 - abs) * 0.14;
     const sheenX = Math.max(-1, Math.min(1, off)) * 130;
+    /* category entry choreography, layered on the resting layout.
+       q = 1 at arrival start, easing to 0 with a long tail; every
+       offset vanishes at q=0 so browsing physics is untouched. */
+    let ex = 0, ey = 0, erx = 0, erz = 0, esc = 1, eop = 1;
+    if (entry) {
+      const cfg = ENTRY[entry.cat];
+      const delay = entry.cat === "music" ? i * cfg.stagger : abs * cfg.stagger;
+      const p = Math.max(0, Math.min(1, (nowMs - entry.start - delay) / cfg.dur));
+      const ease = 1 - Math.pow(1 - p, 3), q = 1 - ease, a = entry.amp;
+      if (entry.cat === "book") {
+        // books rise from the shelf and straighten; neighbors part
+        ey = q * stageH * 0.045 * a;
+        erz = (off === 0 ? -1.8 : Math.sign(off) * 2.6) * q * a;
+        ex = -Math.sign(off) * q * 12 * a;
+        esc = 1 - q * 0.04 * a; eop = 1 - q * 0.82;
+      } else if (entry.cat === "music") {
+        // thumbing the crate: sleeves flip forward in sequence,
+        // the center LP lifts out and settles back
+        erx = -q * 42 * a;
+        ey = q * 14 * a - Math.sin(ease * Math.PI) * stageH * 0.05 * a * (i === Math.round(pos) ? 1 : 0.22);
+        esc = 1 - q * 0.03 * a; eop = 1 - q * 0.8;
+      } else if (entry.cat === "film") {
+        // posters unfurl downward and sway from the top edge, decaying
+        ey = -q * stageH * 0.032 * a + (1 - scale) * stageH * 0.56; // top-origin compensation
+        erz = Math.sin(ease * Math.PI * 1.5) * 1.6 * (1 - ease) * a * (off >= 0 ? 1 : -1);
+        esc = 1 - q * 0.03 * a; eop = ease;
+      } else if (entry.cat === "fashion") {
+        erz = Math.sin(ease * Math.PI * 2) * 2.2 * (1 - ease) * a; // hanger pendulum
+        ey = -q * 10 * a; eop = 1 - q * 0.8;
+      } else { // furniture: showroom dolly settle
+        ey = q * stageH * 0.03 * a; esc = 1 - q * 0.05 * a; eop = ease;
+      }
+    }
     els[i].style.transform =
-      `translate(-50%,-100%) translateX(${x.toFixed(2)}px) translateY(${(-lift).toFixed(2)}px) translateZ(${(-abs * 46 + centerF * 30).toFixed(1)}px) rotateY(${rotY.toFixed(2)}deg) rotateZ(${lean.toFixed(3)}deg) scale(${scale.toFixed(4)})`;
+      `translate(-50%,-100%) translateX(${(x + ex).toFixed(2)}px) translateY(${(-lift + ey).toFixed(2)}px) translateZ(${(-abs * 46 + centerF * 30).toFixed(1)}px) rotateY(${rotY.toFixed(2)}deg) rotateX(${erx.toFixed(2)}deg) rotateZ(${(lean + erz).toFixed(3)}deg) scale(${(scale * esc).toFixed(4)})`;
     els[i].style.setProperty("--shade", shade.toFixed(3));
     els[i].style.setProperty("--lift", centerF.toFixed(3));
     els[i].style.setProperty("--sheen", sheen.toFixed(3));
     els[i].style.setProperty("--sheen-x", sheenX.toFixed(1) + "%");
     els[i].style.zIndex = String(100 - Math.round(abs * 10));
-    const op = abs > 4.6 ? 0 : 1 - 0.14 * speedFade * (1 - centerF);
+    const op = (abs > 4.6 ? 0 : 1 - 0.14 * speedFade * (1 - centerF)) * eop;
     els[i].style.opacity = op.toFixed(3);
     els[i].style.pointerEvents = abs > 4.6 ? "none" : "auto";
   }
@@ -252,6 +336,18 @@ function physicsTick(now) {
   press += pressVel * dt;
   if (Math.abs(press - pressTarget) > 0.004 || Math.abs(pressVel) > 0.02) active = true;
   else { press = pressTarget; pressVel = 0; }
+
+  if (entry) {
+    const cfg = ENTRY[entry.cat];
+    const total = Math.max(cfg.dur + cfg.stagger * Math.max(shelfItems.length, 4),
+      shelfItems.length ? 0 : 1700); // empty-state sway/spotlight runs longer
+    if (now - entry.start < total) active = true;
+    else { // choreography done: drop entry classes in the same frame
+      entry = null;            // the offsets reach zero, so no jump
+      shelfEl.classList.remove("entering");
+      trackEl.classList.remove("entering");
+    }
+  }
 
   layoutShelf();
   checkCenterTick();
@@ -412,15 +508,37 @@ function openDetail(item) {
   img.src = item.imageUrl || "";
   img.alt = item.title;
   $("#detailBg").style.backgroundImage = item.imageUrl ? `url("${item.imageUrl}")` : "none";
-  shelfEl.hidden = true;
-  detailEl.hidden = false;
+  detailEl.dataset.cat = item.category; // hinge / disc / push-in choreography in CSS
+  const token = ++navToken;
+  detailEl.hidden = false; // shelf stays beneath while detail dims over it
   requestAnimationFrame(() => requestAnimationFrame(() => detailEl.classList.add("open")));
+  setTimeout(() => { if (token === navToken) shelfEl.hidden = true; }, REDUCED ? 60 : 760);
+  setTimeout(() => { if (token === navToken) hapticTick(5); }, REDUCED ? 0 : 520); // object in hand
   wakeChrome();
 }
 
 function backToShelf() {
-  detailEl.classList.remove("open");
-  setTimeout(() => { detailEl.hidden = true; shelfEl.hidden = false; layoutShelf(); }, 780);
+  const token = ++navToken;
+  shelfEl.hidden = false;
+  shelfEl.classList.add("shelf-in");
+  detailEl.classList.remove("open"); // cover hinge closes, disc slides home, bars retract
+  const wait = REDUCED ? 60 : detailEl.dataset.cat === "film" ? 980 : 860;
+  // putting it back on the shelf: same choreography at half amplitude,
+  // started while the detail is still fading so there is no pop
+  if (!REDUCED && currentCat) {
+    setTimeout(() => {
+      if (token !== navToken) return;
+      entry = { cat: currentCat, start: performance.now(), amp: 0.45 };
+      shelfEl.classList.add("entering");
+      trackEl.classList.add("entering");
+      layoutShelf(); startPhysics();
+    }, Math.max(0, wait - 380));
+  }
+  setTimeout(() => {
+    if (token !== navToken) return;
+    detailEl.hidden = true;
+    layoutShelf();
+  }, wait);
 }
 
 /* ---------------- chrome idle fade ---------------- */
