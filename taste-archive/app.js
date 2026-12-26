@@ -216,167 +216,21 @@ function furnitureModelHTML(form) {
     <div class="fm-star s1"></div><div class="fm-star s2"></div><div class="fm-star s3"></div>
     <div class="fm-ottoman"><div class="fm-cushion otto-top"></div><div class="fm-stem otto-stem"></div></div></div>`;
 }
-/* Fashion: each garment is drawn to its own silhouette (no photo
-   clipped into a card, no background bleeding outside the cloth).
-   Cream cable knit = thick & short, charcoal knit = loose & long,
-   jeans = long & narrow with two legs. Photo stays as reference. */
-let garmentSeq = 0;
-function knitSVG(form, uid) {
-  const cream = form === "knit-cream";
-  const vb = cream ? "0 0 280 270" : "0 0 260 340";
-  const cx = cream ? 140 : 130;
-  const body = cream
-    ? "M112 42 Q140 60 168 42 L212 58 Q232 66 242 92 L254 162 Q255 176 242 178 L214 180 Q205 180 203 169 L196 120 L198 228 Q198 242 184 243 L96 243 Q82 242 82 228 L84 120 L77 169 Q75 180 66 180 L38 178 Q25 176 26 162 L38 92 Q48 66 68 58 Z"
-    : "M100 40 Q130 58 160 40 L204 56 Q224 64 234 94 L244 208 Q245 222 232 224 L206 226 Q197 226 195 215 L188 132 L192 292 Q192 307 177 308 L83 308 Q68 307 68 292 L72 132 L65 215 Q63 226 54 226 L28 224 Q15 222 16 208 L26 94 Q36 64 56 56 Z";
-  const base = cream ? ["#e9dfc9", "#d8c8a8", "#b39b72"] : ["#4a4a4e", "#343438", "#1d1d20"];
-  const dark = cream ? "rgba(122,96,58," : "rgba(0,0,0,";
-  const lite = cream ? "rgba(255,250,238," : "rgba(210,214,224,";
-  // cable columns (cream) / fine rib + jacquard diamonds (charcoal)
-  let texture = "";
-  if (cream) {
-    for (const x of [108, 140, 172]) {
-      let d1 = `M${x - 7} 66`, d2 = `M${x + 7} 66`;
-      for (let y = 66; y < 226; y += 16) {
-        d1 += ` Q${x + 8} ${y + 8} ${x - 7} ${y + 16}`;
-        d2 += ` Q${x - 8} ${y + 8} ${x + 7} ${y + 16}`;
-      }
-      texture += `<path d="${d1}" fill="none" stroke="${dark}.22)" stroke-width="3.2" stroke-linecap="round"/>
-        <path d="${d2}" fill="none" stroke="${lite}.34)" stroke-width="3.2" stroke-linecap="round"/>`;
-    }
-    for (let x = 88; x <= 192; x += 8)
-      texture += `<path d="M${x} 222 V242" stroke="${dark}.28)" stroke-width="2.4"/>`;
-    for (let y = 74; y < 218; y += 9)
-      texture += `<path d="M84 ${y} H196" stroke="${dark}.07)" stroke-width="2"/>`;
-  } else {
-    for (let x = 34; x <= 226; x += 5)
-      texture += `<path d="M${x} 52 V306" stroke="${dark}.15)" stroke-width="1.2"/>`;
-    for (let y = 96; y < 280; y += 34) for (let x = 92; x <= 168; x += 26)
-      texture += `<path d="M${x} ${y} l9 11 l-9 11 l-9 -11 Z" fill="none" stroke="${lite}.10)" stroke-width="1.6"/>`;
-    for (let x = 74; x <= 186; x += 6)
-      texture += `<path d="M${x} 284 V306" stroke="${dark}.4)" stroke-width="2.2"/>`;
-  }
-  const hemY = cream ? 220 : 282, cuffY = cream ? 158 : 204;
-  const folds = (cream ? [96, 122, 158, 186] : [86, 112, 148, 176]).map((x, i) =>
-    `<path d="M${x} ${cream ? 70 : 66} Q${x + (i % 2 ? 7 : -7)} ${hemY * .55} ${x + (i % 2 ? 3 : -3)} ${hemY}"
-      fill="none" stroke="${i % 2 ? lite + ".16)" : dark + ".20)"}" stroke-width="11" filter="url(#soft${uid})"/>`).join("");
-  return `<svg class="garment-svg" viewBox="${vb}" aria-hidden="true">
-    <defs>
-      <linearGradient id="fab${uid}" x1="0" x2="1">
-        <stop offset="0" stop-color="${base[2]}"/><stop offset=".22" stop-color="${base[0]}"/>
-        <stop offset=".52" stop-color="${base[1]}"/><stop offset=".8" stop-color="${base[0]}"/>
-        <stop offset="1" stop-color="${base[2]}"/></linearGradient>
-      <clipPath id="sil${uid}"><path d="${body}"/></clipPath>
-      <linearGradient id="side${uid}" x1="0" x2="1">
-        <stop offset="0" stop-color="${dark}.34)"/><stop offset=".14" stop-color="${dark}0)"/>
-        <stop offset=".86" stop-color="${dark}0)"/><stop offset="1" stop-color="${dark}.30)"/></linearGradient>
-      <filter id="soft${uid}" x="-40%" y="-10%" width="180%" height="120%">
-        <feGaussianBlur stdDeviation="5"/></filter>
-    </defs>
-    <path d="${body}" fill="url(#fab${uid})"/>
-    <g clip-path="url(#sil${uid})">
-      ${folds}${texture}
-      <ellipse cx="${cx}" cy="${cream ? 52 : 50}" rx="${cream ? 34 : 36}" ry="13" fill="${dark}.30)" filter="url(#soft${uid})"/>
-      <path d="M${cream ? 84 : 72} 118 Q${cream ? 96 : 88} 140 ${cream ? 88 : 78} 168" fill="none" stroke="${dark}.26)" stroke-width="9" filter="url(#soft${uid})"/>
-      <path d="M${cream ? 196 : 188} 118 Q${cream ? 184 : 172} 140 ${cream ? 192 : 182} 168" fill="none" stroke="${dark}.26)" stroke-width="9" filter="url(#soft${uid})"/>
-      <rect x="0" y="${hemY}" width="280" height="34" fill="${dark}.14)"/>
-      <rect x="0" y="${cuffY}" width="280" height="24" fill="${dark}.12)"/>
-      <rect x="0" y="0" width="280" height="${cream ? 270 : 340}" fill="url(#side${uid})"/>
-      <rect x="0" y="${hemY - 16}" width="280" height="18" fill="${dark}.16)" filter="url(#soft${uid})"/>
-      <ellipse cx="${cx}" cy="${cream ? 58 : 56}" rx="${cream ? 27 : 29}" ry="9" fill="${dark}.42)" filter="url(#soft${uid})"/>
-      <path d="M${cream ? 40 : 30} ${cream ? 96 : 98} L${cream ? 52 : 42} ${cuffY + 16}" stroke="${dark}.30)" stroke-width="13" filter="url(#soft${uid})" fill="none"/>
-      <path d="M${cream ? 240 : 230} ${cream ? 96 : 98} L${cream ? 228 : 218} ${cuffY + 16}" stroke="${dark}.22)" stroke-width="13" filter="url(#soft${uid})" fill="none"/>
-      <path d="M${cream ? 240 : 232} 96 L${cream ? 252 : 242} ${cuffY + 14}" stroke="${lite}.38)" stroke-width="2.4" fill="none"/>
-    </g>
-    <path d="M${cream ? 112 : 100} ${cream ? 42 : 40} Q${cx} ${cream ? 62 : 60} ${cream ? 168 : 160} ${cream ? 42 : 40}"
-      fill="none" stroke="${base[2]}" stroke-width="9" stroke-linecap="round"/>
-    <path d="M${cream ? 112 : 100} ${cream ? 42 : 40} Q${cx} ${cream ? 62 : 60} ${cream ? 168 : 160} ${cream ? 42 : 40}"
-      fill="none" stroke="${dark}.35)" stroke-width="9" stroke-dasharray="2.5 3.5" stroke-linecap="round"/>
-    <path d="${body}" fill="none" stroke="${dark}.30)" stroke-width="1.4"/>
-  </svg>`;
-}
-function jeansSVG(uid) {
-  const body = "M28 44 L152 44 L148 128 Q146 210 142 356 L104 356 Q98 250 90 158 Q82 250 76 354 L38 354 Q34 210 32 128 Z";
-  let whisk = "";
-  for (let i = 0; i < 4; i++) {
-    whisk += `<path d="M38 ${92 + i * 9} Q62 ${100 + i * 9} 84 ${94 + i * 8}" fill="none" stroke="rgba(190,205,228,.11)" stroke-width="2.6" filter="url(#soft${uid})"/>
-      <path d="M142 ${92 + i * 9} Q118 ${100 + i * 9} 96 ${94 + i * 8}" fill="none" stroke="rgba(190,205,228,.11)" stroke-width="2.6" filter="url(#soft${uid})"/>`;
-  }
-  let twill = "";
-  for (let x = -360; x < 180; x += 5)
-    twill += `<path d="M${x} 380 L${x + 360} 20" stroke="rgba(210,226,248,.05)" stroke-width="1.6"/>`;
-  const stitch = "rgba(198,150,92,.52)";
-  return `<svg class="garment-svg" viewBox="0 0 180 380" aria-hidden="true">
-    <defs>
-      <linearGradient id="fab${uid}" x1="0" x2="1">
-        <stop offset="0" stop-color="#1c2c4c"/><stop offset=".24" stop-color="#2b4266"/>
-        <stop offset=".5" stop-color="#243c66"/><stop offset=".78" stop-color="#2e4668"/>
-        <stop offset="1" stop-color="#16233e"/></linearGradient>
-      <radialGradient id="fade${uid}" cx=".5" cy=".5" r=".5">
-        <stop offset="0" stop-color="rgba(190,205,228,.20)"/><stop offset="1" stop-color="rgba(198,216,242,0)"/></radialGradient>
-      <clipPath id="sil${uid}"><path d="${body}"/></clipPath>
-      <linearGradient id="side${uid}" x1="0" x2="1">
-        <stop offset="0" stop-color="rgba(5,9,20,.42)"/><stop offset=".16" stop-color="rgba(5,9,20,0)"/>
-        <stop offset=".84" stop-color="rgba(5,9,20,0)"/><stop offset="1" stop-color="rgba(5,9,20,.38)"/></linearGradient>
-      <filter id="soft${uid}" x="-40%" y="-10%" width="180%" height="120%">
-        <feGaussianBlur stdDeviation="4"/></filter>
-    </defs>
-    <path d="${body}" fill="url(#fab${uid})"/>
-    <g clip-path="url(#sil${uid})">
-      ${twill}
-      <ellipse cx="58" cy="176" rx="26" ry="72" fill="url(#fade${uid})"/>
-      <ellipse cx="122" cy="176" rx="26" ry="72" fill="url(#fade${uid})"/>
-      <ellipse cx="57" cy="272" rx="20" ry="30" fill="url(#fade${uid})" opacity=".7"/>
-      <ellipse cx="123" cy="272" rx="20" ry="30" fill="url(#fade${uid})" opacity=".7"/>
-      ${whisk}
-      <path d="M57 150 Q54 250 56 350" fill="none" stroke="rgba(8,14,28,.4)" stroke-width="5" filter="url(#soft${uid})"/>
-      <path d="M123 150 Q126 250 124 352" fill="none" stroke="rgba(8,14,28,.4)" stroke-width="5" filter="url(#soft${uid})"/>
-      <path d="M90 158 Q88 250 84 352" fill="none" stroke="rgba(5,9,20,.55)" stroke-width="7" filter="url(#soft${uid})"/>
-      <path d="M90 158 Q92 250 96 354" fill="none" stroke="rgba(5,9,20,.55)" stroke-width="7" filter="url(#soft${uid})"/>
-      <rect x="0" y="42" width="180" height="30" fill="rgba(10,18,36,.34)"/>
-      <rect x="0" y="70" width="180" height="7" fill="rgba(5,9,20,.4)" filter="url(#soft${uid})"/>
-      <rect x="0" y="0" width="180" height="380" fill="url(#side${uid})"/>
-      <ellipse cx="90" cy="146" rx="17" ry="26" fill="rgba(5,9,20,.42)" filter="url(#soft${uid})"/>
-      <path d="M36 82 Q44 108 66 112 M144 82 Q136 108 114 112" fill="none" stroke="rgba(5,9,20,.4)" stroke-width="6" filter="url(#soft${uid})"/>
-      <rect x="30" y="326" width="120" height="14" fill="rgba(5,9,20,.22)" filter="url(#soft${uid})"/>
-      <path d="M62 158 Q60 250 61 344 M118 158 Q120 250 119 346" fill="none" stroke="rgba(196,214,238,.13)" stroke-width="3" filter="url(#soft${uid})"/>
-    </g>
-    <path d="M28 72 H152" stroke="${stitch}" stroke-width="1.25" stroke-dasharray="3 2.4"/>
-    <path d="M34 74 Q40 104 66 108 L66 82" fill="none" stroke="${stitch}" stroke-width="1.25" stroke-dasharray="3 2.4"/>
-    <path d="M146 74 Q140 104 114 108 L114 82" fill="none" stroke="${stitch}" stroke-width="1.25" stroke-dasharray="3 2.4"/>
-    <path d="M90 74 V118 Q90 132 102 136" fill="none" stroke="${stitch}" stroke-width="1.25" stroke-dasharray="3 2.4"/>
-    <path d="M36 130 Q34 240 40 348 M144 130 Q146 240 140 350" fill="none" stroke="${stitch}" stroke-width="1.1" stroke-dasharray="3 2.4" opacity=".5"/>
-    <path d="M38 340 H76 M104 342 H142" stroke="${stitch}" stroke-width="1.25" stroke-dasharray="3 2.4"/>
-    ${[40, 66, 108, 134].map(x => `<rect x="${x}" y="42" width="8" height="32" rx="2" fill="#22365c" stroke="rgba(216,164,92,.5)" stroke-width="1"/>`).join("")}
-    <circle cx="90" cy="57" r="5.5" fill="#b9b4aa"/><circle cx="90" cy="57" r="2.2" fill="#6f6a60"/>
-    <circle cx="66" cy="104" r="2.6" fill="#c8a15e"/><circle cx="114" cy="104" r="2.6" fill="#c8a15e"/>
-    <path d="${body}" fill="none" stroke="rgba(5,9,20,.55)" stroke-width="1.4"/>
-  </svg>`;
-}
-function hangerSVG(form) {
-  if (form === "jeans") return `<svg class="hanger-svg" viewBox="0 0 180 380" aria-hidden="true">
-    <path d="M90 34 V22 Q90 7 103 7 Q114 7 112 17 Q110 25 101 26" fill="none" stroke="#a49c8c" stroke-width="3" stroke-linecap="round"/>
-    <rect x="22" y="32" width="136" height="5" rx="2.5" fill="#8a8378"/>
-    <rect x="22" y="32" width="136" height="2" rx="1" fill="#d8d2c4"/>
-    <g fill="#3a362e"><rect x="42" y="30" width="13" height="30" rx="3"/><rect x="125" y="30" width="13" height="30" rx="3"/></g>
-    <g fill="#cfc8ba"><rect x="44" y="32" width="9" height="7" rx="2"/><rect x="127" y="32" width="9" height="7" rx="2"/></g>
-    <g stroke="#141210" stroke-width="1.6"><path d="M45 52 h7 M128 52 h7"/></g></svg>`;
-  const cream = form === "knit-cream", vb = cream ? "0 0 280 270" : "0 0 260 340";
-  const cx = cream ? 140 : 130, tipY = cream ? 66 : 64, tipX = cream ? 66 : 58;
-  return `<svg class="hanger-svg" viewBox="${vb}" aria-hidden="true">
-    <path d="M${cx} 40 V26 Q${cx} 9 ${cx + 14} 9 Q${cx + 26} 9 ${cx + 24} 20 Q${cx + 22} 29 ${cx + 12} 30"
-      fill="none" stroke="#a49c8c" stroke-width="3.2" stroke-linecap="round"/>
-    <path d="M${cx} 40 L${tipX} ${tipY} M${cx} 40 L${cx * 2 - tipX} ${tipY}"
-      stroke="#6b5136" stroke-width="8" stroke-linecap="round"/>
-    <path d="M${cx} 38 L${tipX + 4} ${tipY - 3} M${cx} 38 L${cx * 2 - tipX - 4} ${tipY - 3}"
-      stroke="#9a7a52" stroke-width="2.6" stroke-linecap="round"/>
-    <path d="M${tipX + 16} ${tipY + 12} H${cx * 2 - tipX - 16}" stroke="#7a6a52" stroke-width="4" stroke-linecap="round"/>
-  </svg>`;
+/* Fashion: 2D Musinsa front + back cutouts materialized into real 3D
+   volumetric garments via Fashion3D (WebGL) on walnut/metal hangers.
+   Each piece keeps its own natural silhouette and proportions. */
+let shelfFashionViewers = [];
+function destroyShelfFashionViewers() {
+  for (const v of shelfFashionViewers) if (v) v.destroy();
+  shelfFashionViewers = [];
 }
 function garmentHTML(item) {
   const form = item.form || "knit-cream";
-  const uid = ++garmentSeq;
-  const cloth = form === "jeans" ? jeansSVG(uid) : knitSVG(form, uid);
-  return `<div class="garment-wrap ${form}">${hangerSVG(form)}${cloth}</div>`;
+  const fb = item.frontImageUrl || item.imageUrl || "";
+  return `<div class="garment-wrap ${form}">
+    <canvas class="garment-3d-canvas" aria-hidden="true"></canvas>
+    ${fb ? `<img class="garment-fallback" src="${fb}" alt="" decoding="async" draggable="false">` : ""}
+  </div>`;
 }
 function shelfItemHTML(item, i, cat) {
   const img = item.imageUrl
@@ -395,6 +249,7 @@ function shelfItemHTML(item, i, cat) {
 }
 
 function buildShelf(cat, amp = 1) {
+  destroyShelfFashionViewers();
   shelfItems = allItems.filter((i) => i.category === cat);
   pos = 0; velocity = 0; animTarget = null; lean = leanVel = press = pressVel = pressTarget = 0; lastTickIndex = 0;
   shelfEl.dataset.cat = cat;
@@ -411,8 +266,14 @@ function buildShelf(cat, amp = 1) {
     <div class="item ${cat}${item.form ? " " + item.form : ""}" data-i="${i}" style="--hvar:${cat === "book" ? (0.93 + ((i * 37) % 8) / 100).toFixed(2) : 1};--thick:${cat === "book" ? 11 + ((i * 53) % 13) : 9}px">
       ${shelfItemHTML(item, i, cat)}
     </div>`).join("");
+  if (cat === "fashion" && window.Fashion3D) {
+    shelfFashionViewers = shelfItems.map((item, i) => {
+      const cv = trackEl.children[i] && trackEl.children[i].querySelector(".garment-3d-canvas");
+      return cv ? window.Fashion3D.createViewer(cv, item) : null;
+    });
+  }
   $("#shelfHint").textContent = cat === "furniture" ? "밀어서 넘기고, 가운데를 눌러 돌려보기"
-    : cat === "fashion" ? "밀어서 행거 넘기고, 가운데를 눌러 꺼내기"
+    : cat === "fashion" ? "밀어서 행거 넘기고, 가운데를 눌러 3D 돌려보기"
     : cat === "music" ? "밀어서 크레이트 넘기고, 가운데를 눌러 턴테이블에 올리기"
     : "밀어서 넘기고, 가운데를 눌러 꺼내기";
   document.body.classList.add("hint-on");
@@ -461,10 +322,10 @@ function layoutShelf() {
       // centers accumulate by half-widths + a breathing gap
       const unit = Math.min(stageH, $("#stage").clientWidth * 0.72, 760);
       const widths = shelfItems.map((it) => unit *
-        (it.form === "jeans" ? 0.322 : it.form === "knit-charcoal" ? 0.486 : 0.55));
+        (it.form === "jeans" ? 0.417 : it.form === "knit-charcoal" ? 0.533 : 0.571));
       const centers = [0];
       for (let j = 1; j < widths.length; j++)
-        centers[j] = centers[j - 1] + (widths[j - 1] + widths[j]) / 2 + unit * 0.055;
+        centers[j] = centers[j - 1] + (widths[j - 1] + widths[j]) / 2 + unit * 0.04;
       const lo = Math.max(0, Math.min(centers.length - 1, Math.floor(pos)));
       const hi = Math.min(centers.length - 1, lo + 1);
       const atPos = centers[lo] + (centers[hi] - centers[lo]) * (pos - lo);
@@ -472,11 +333,11 @@ function layoutShelf() {
     }
     // furniture/fashion stand more frontal; books/film/music keep the spine grammar
     const rotY = currentCat === "furniture" ? -30 * Math.tanh(off * 1.2)
-      : currentCat === "fashion" ? -38 * Math.tanh(off * 1.25)
+      : currentCat === "fashion" ? -34 * Math.tanh(off * 1.25)
       : -72 * Math.tanh(off * 1.35);
     const centerF = Math.exp(-abs * abs * 1.6); // 1 at center -> 0 away
     const scale = (0.78 + 0.22 * Math.exp(-abs * 0.55)) * (1 - 0.015 * press * centerF);
-    const lift = centerF * stageH * 0.02 * (1 - 0.55 * press); // pulled toward viewer
+    const lift = currentCat === "fashion" ? 0 : centerF * stageH * 0.02 * (1 - 0.55 * press); // hangers stay on rail
     const shade = 0.68 * (1 - Math.exp(-abs * 0.85));
     // light sweeps across the face as it turns through center
     const sheen = Math.max(0, 1 - abs) * 0.14;
@@ -516,24 +377,25 @@ function layoutShelf() {
       }
     }
     const ty = currentCat === "fashion" ? "0%" : "-100%"; // garments hang from the rail
+    // Fashion uses true WebGL 3D rotation inside each canvas, so keep CSS plane flat in Y
+    const cssRotY = currentCat === "fashion" ? 0 : rotY;
+    const cssRotZ = currentCat === "fashion" ? 0 : lean + erz;
     els[i].style.transform =
-      `translate(-50%,${ty}) translateX(${(x + ex).toFixed(2)}px) translateY(${(-lift + ey).toFixed(2)}px) translateZ(${(-abs * 46 + centerF * 30).toFixed(1)}px) rotateY(${rotY.toFixed(2)}deg) rotateX(${erx.toFixed(2)}deg) rotateZ(${(lean + erz).toFixed(3)}deg) scale(${(scale * esc).toFixed(4)})`;
+      `translate(-50%,${ty}) translateX(${(x + ex).toFixed(2)}px) translateY(${(-lift + ey).toFixed(2)}px) translateZ(${(-abs * 46 + centerF * 30).toFixed(1)}px) rotateY(${cssRotY.toFixed(2)}deg) rotateX(${erx.toFixed(2)}deg) rotateZ(${cssRotZ.toFixed(3)}deg) scale(${(scale * esc).toFixed(4)})`;
     els[i].style.setProperty("--shade", shade.toFixed(3));
     // per-object life: LP slides out + spins at center, book opens a
     // whisper showing its page block, furniture turntable-sways,
-    // garments pendulum with cloth lag behind the hanger
+    // garments pendulum + subtly turn in true 3D
     els[i].style.setProperty("--disc-out", centerF.toFixed(3));
     els[i].style.setProperty("--disc-rot", discAngle.toFixed(1) + "deg");
     els[i].style.setProperty("--open", centerF.toFixed(3));
     const sway = REDUCED ? 0 : Math.sin(nowMs / 1150 + i * 1.7) * 17 * centerF;
     els[i].style.setProperty("--model-rot", (sway + ery + off * -14).toFixed(2) + "deg");
     const pend = REDUCED ? 0 : Math.sin(nowMs / 980 + i * 2.1) * 1.5 * centerF + lean * 0.55;
-    els[i].style.setProperty("--sway", pend.toFixed(3) + "deg");
-    // segmented cloth: body lags the hanger, hem lags further still
-    const clothLag = REDUCED ? 0 : Math.sin(nowMs / 980 - 0.55 + i * 2.1) * 1.05 * centerF - lean * 0.3;
-    const hemLag = REDUCED ? 0 : Math.sin(nowMs / 980 - 1.15 + i * 2.1) * 1.5 * centerF - lean * 0.45;
-    els[i].style.setProperty("--cloth", clothLag.toFixed(3) + "deg");
-    els[i].style.setProperty("--hem", hemLag.toFixed(3) + "deg");
+    if (currentCat === "fashion" && shelfFashionViewers[i]) {
+      const fSwayY = REDUCED ? 0 : Math.sin(nowMs / 1500 + i * 1.9) * 13 * centerF;
+      shelfFashionViewers[i].render(rotY + fSwayY, 2.5, pend + erz, shade);
+    }
     els[i].style.setProperty("--lift", centerF.toFixed(3));
     els[i].style.setProperty("--sheen", sheen.toFixed(3));
     els[i].style.setProperty("--sheen-x", sheenX.toFixed(1) + "%");
@@ -774,23 +636,30 @@ function openDetail(item) {
   img.decoding = "async"; img.src = item.imageUrl || "";
   img.alt = item.title;
   $("#detailBg").style.backgroundImage = item.imageUrl ? `url("${item.imageUrl}")` : "none";
-  // object detail: furniture = drag-rotatable 3D model, fashion = garment
-  // on its hanger, music = turntable. Photo stays as a reference thumb;
+  // object detail: furniture = drag-rotatable 3D model, fashion = 360° 3D garment
+  // on its hanger (front + back), music = turntable. Photo stays as a reference thumb;
   // furniture/fashion can toggle to the full photo.
-  const modelEl = $("#detailModel"), thumb = $("#detailThumb"), toggle = $("#detailToggle");
+  const modelEl = $("#detailModel"), thumb = $("#detailThumb"), toggle = $("#detailToggle"), flip = $("#detailFlip");
   const isObject = item.category === "furniture" || item.category === "fashion";
+  if (detailState && detailState.fashionViewer) { detailState.fashionViewer.destroy(); detailState.fashionViewer = null; }
   modelEl.innerHTML = item.category === "furniture" ? furnitureModelHTML(item.form || "chair")
     : item.category === "fashion" ? garmentHTML(item) : "";
+  const fashionViewer = item.category === "fashion" && window.Fashion3D
+    ? window.Fashion3D.createViewer(modelEl.querySelector(".garment-3d-canvas"), item)
+    : null;
   modelEl.hidden = !isObject;
   img.hidden = isObject || item.category === "music";
   thumb.decoding = "async"; thumb.loading = "lazy"; thumb.src = item.imageUrl || ""; thumb.alt = item.title;
   thumb.hidden = !(isObject || item.category === "music") || !item.imageUrl;
   toggle.hidden = !isObject;
   toggle.textContent = "사진 보기";
+  flip.hidden = item.category !== "fashion";
+  flip.textContent = "뒷면 보기";
   detailEl.classList.remove("show-photo", "playing");
   const label = $("#turntable .tt-label");
   label.style.backgroundImage = item.imageUrl ? `url("${item.imageUrl}")` : "none";
-  detailState = { item, rotY: -16, rotX: 4, velY: 0, playing: item.category === "music" && !REDUCED,
+  detailState = { item, rotY: item.category === "fashion" ? -12 : -16, rotX: 3, velY: 0,
+    targetRotY: null, fashionViewer, playing: item.category === "music" && !REDUCED,
     speed: 0, raf: null, last: performance.now(), showPhoto: false, swayPhase: Math.random() * 6 };
   if (detailState.playing) detailEl.classList.add("playing");
   startDetailTick();
@@ -804,7 +673,7 @@ function openDetail(item) {
   wakeChrome();
 }
 
-/* Detail object tick: furniture inertia rotation, LP spin-up/down,
+/* Detail object tick: furniture/fashion 3D inertia rotation, LP spin-up/down,
    garment pendulum. Transform/opacity only. */
 function detailTick(now) {
   const st = detailState;
@@ -812,11 +681,22 @@ function detailTick(now) {
   const dt = Math.min((now - st.last) / 1000 || 0.016, 0.05);
   st.last = now;
   const cover = $("#detailCover");
-  if (st.item.category === "furniture" && !st.dragging) {
-    st.rotY += st.velY * dt;
-    st.velY *= Math.exp(-dt * 2.4); // heavy piece: long, quiet glide
-    if (Math.abs(st.velY) < 0.6 && !REDUCED) // settle into a slow turntable sway
-      st.rotY += (Math.sin(now / 2600) * 14 - st.rotY) * dt * 0.35;
+  const is3D = st.item.category === "furniture" || st.item.category === "fashion";
+  if (is3D && !st.dragging) {
+    if (st.targetRotY !== null) {
+      const diff = st.targetRotY - st.rotY;
+      st.rotY += diff * (1 - Math.exp(-dt * 6.5));
+      if (Math.abs(diff) < 0.25) { st.rotY = st.targetRotY; st.targetRotY = null; }
+    } else {
+      st.rotY += st.velY * dt;
+      st.velY *= Math.exp(-dt * 2.4); // heavy piece: long, quiet glide
+      if (Math.abs(st.velY) < 0.6 && !REDUCED) {
+        // settle into a slow ambient sway around whichever face (front or back) is nearer
+        const base = Math.round(st.rotY / 180) * 180;
+        const amp = st.item.category === "fashion" ? 11 : 14;
+        st.rotY += (base + Math.sin(now / 2600) * amp - st.rotY) * dt * 0.35;
+      }
+    }
   }
   if (st.item.category === "music") {
     const target = st.playing && !REDUCED ? 36 : 0; // deg/s, well under 33rpm
@@ -824,13 +704,17 @@ function detailTick(now) {
     discAngle = (discAngle + st.speed * dt) % 360;
     cover.style.setProperty("--disc-rot", discAngle.toFixed(1) + "deg");
   }
-  if (st.item.category === "fashion" && !REDUCED) {
-    const pend = Math.sin(now / 1050 + st.swayPhase) * 1.7;
-    cover.style.setProperty("--sway", pend.toFixed(3) + "deg");
-    cover.style.setProperty("--cloth",
-      (Math.sin(now / 1050 - 0.55 + st.swayPhase) * 1.15).toFixed(3) + "deg");
-    cover.style.setProperty("--hem",
-      (Math.sin(now / 1050 - 1.15 + st.swayPhase) * 1.6).toFixed(3) + "deg");
+  if (st.item.category === "fashion") {
+    const pend = REDUCED ? 0 : Math.sin(now / 1100 + st.swayPhase) * 1.1;
+    if (st.fashionViewer && !st.showPhoto) {
+      st.fashionViewer.render(st.rotY, st.rotX, pend, 0);
+    }
+    // Keep front/back flip button label synced with current facing side
+    const norm = (((st.rotY % 360) + 360) % 360);
+    const showingBack = norm > 90 && norm < 270;
+    const flipBtn = $("#detailFlip");
+    const wantLabel = showingBack ? "앞면 보기" : "뒷면 보기";
+    if (flipBtn.textContent !== wantLabel) flipBtn.textContent = wantLabel;
   }
   cover.style.setProperty("--model-rot", st.rotY.toFixed(2) + "deg");
   cover.style.setProperty("--model-rot-x", st.rotX.toFixed(2) + "deg");
@@ -848,11 +732,11 @@ function startDetailTick() {
   const axisX = (e) => document.body.classList.contains("rotated") ? e.clientY : e.clientX;
   const axisY = (e) => document.body.classList.contains("rotated") ? -e.clientX : e.clientY;
   cover.addEventListener("pointerdown", (e) => {
-    if (!detailState || e.target.closest("#detailToggle")) return;
+    if (!detailState || e.target.closest(".detail-actions")) return;
     downAt = performance.now(); moved = 0;
     lastX = axisX(e); lastY = axisY(e);
     samples = [{ t: downAt, a: lastX }];
-    detailState.dragging = true; detailState.velY = 0;
+    detailState.dragging = true; detailState.velY = 0; detailState.targetRotY = null;
     cover.setPointerCapture(e.pointerId);
   });
   cover.addEventListener("pointermove", (e) => {
@@ -860,9 +744,9 @@ function startDetailTick() {
     if (!st || !st.dragging) return;
     const x = axisX(e), y = axisY(e);
     moved = Math.max(moved, Math.abs(x - samples[0].a));
-    if (st.item.category === "furniture" && !st.showPhoto) {
-      st.rotY += (x - lastX) * 0.42;
-      st.rotX = Math.max(-8, Math.min(14, st.rotX + (y - lastY) * 0.12));
+    if ((st.item.category === "furniture" || st.item.category === "fashion") && !st.showPhoto) {
+      st.rotY += (x - lastX) * 0.48;
+      st.rotX = Math.max(-10, Math.min(14, st.rotX + (y - lastY) * 0.12));
       samples.push({ t: performance.now(), a: x });
       if (samples.length > 20) samples.shift();
     }
@@ -872,8 +756,8 @@ function startDetailTick() {
     const st = detailState;
     if (!st || !st.dragging) return;
     st.dragging = false;
-    if (st.item.category === "furniture" && !st.showPhoto && moved >= 6) {
-      st.velY = Math.max(-260, Math.min(260, trackVelocity(samples, performance.now()) * 0.42));
+    if ((st.item.category === "furniture" || st.item.category === "fashion") && !st.showPhoto && moved >= 6) {
+      st.velY = Math.max(-280, Math.min(280, trackVelocity(samples, performance.now()) * 0.45));
     } else if (st.item.category === "music" && moved < 6 && performance.now() - downAt < 450) {
       st.playing = !st.playing; // tap the platter: spin up / wind down, no audio
       detailEl.classList.toggle("playing", st.playing);
@@ -882,12 +766,21 @@ function startDetailTick() {
   };
   cover.addEventListener("pointerup", end);
   cover.addEventListener("pointercancel", end);
+  $("#detailFlip").addEventListener("click", () => {
+    const st = detailState;
+    if (!st || st.item.category !== "fashion" || st.showPhoto) return;
+    const base = Math.round(st.rotY / 180) * 180;
+    st.velY = 0;
+    st.targetRotY = base + 180;
+    hapticTick(5);
+  });
   $("#detailToggle").addEventListener("click", () => {
     const st = detailState;
     if (!st) return;
     st.showPhoto = !st.showPhoto;
     detailEl.classList.toggle("show-photo", st.showPhoto);
-    $("#detailToggle").textContent = st.showPhoto ? (st.item.category === "fashion" ? "옷 보기" : "3D 보기") : "사진 보기";
+    $("#detailToggle").textContent = st.showPhoto ? "3D 보기" : "사진 보기";
+    $("#detailFlip").hidden = st.item.category !== "fashion" || st.showPhoto;
     $("#detailImg").hidden = st.showPhoto ? false : true;
     $("#detailModel").hidden = st.showPhoto;
   });
@@ -896,6 +789,7 @@ function startDetailTick() {
 function backToShelf() {
   const token = ++navToken;
   if (detailState && detailState.raf !== null) cancelAnimationFrame(detailState.raf);
+  if (detailState && detailState.fashionViewer) { detailState.fashionViewer.destroy(); detailState.fashionViewer = null; }
   if (detailState) detailState.raf = null;
   shelfEl.hidden = false;
   shelfEl.classList.add("shelf-in");

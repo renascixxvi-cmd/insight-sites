@@ -320,10 +320,10 @@ body.hint-on #shelfHint{opacity:1}
 .fm-glow{position:absolute;right:-6%;top:22%;width:44%;height:52%;pointer-events:none;
   background:radial-gradient(50% 42% at 50% 18%,rgba(246,223,174,.42),transparent 70%)}
 
-/* ---------- fashion: real garments on a rail, each its own size ----------
-   No shared card/spec: cream cable knit is thick & short, charcoal knit
-   loose & long, jeans long & narrow. Silhouettes are drawn per garment
-   (SVG), so nothing shows outside the cloth. */
+/* ---------- fashion: real 3D garments on a rail, each its own silhouette ----------
+   No shared card/spec: cream cable knit is thick & boxy, charcoal knit
+   relaxed & longer, Levi's 501 tall & narrow. Each piece is rendered in
+   real WebGL 3D from Musinsa 2D front + back cutouts on a walnut/metal hanger. */
 #rail{display:none;position:absolute;left:3.5%;right:3.5%;top:calc(50% - var(--fashion-unit)*.38);height:clamp(3px,calc(var(--fashion-unit)*.011),6px);border-radius:99px;z-index:1;
   background:linear-gradient(180deg,#e2dccb 0,#8a8378 34%,#3a362e 72%,#171512 100%);
   box-shadow:0 10px 18px rgba(0,0,0,.65)}
@@ -334,16 +334,19 @@ body.hint-on #shelfHint{opacity:1}
 #shelf[data-cat="fashion"] #shelfFloor{display:none}
 #shelf[data-cat="fashion"] .shelf-foot{top:calc(50% + var(--fashion-unit)*.40);bottom:auto}
 .item.fashion{transform-origin:50% 0}
-.item.fashion.knit-cream{top:calc(50% - var(--fashion-unit)*.364);height:calc(var(--fashion-unit)*.53);aspect-ratio:280/270}
-.item.fashion.knit-charcoal{top:calc(50% - var(--fashion-unit)*.379);height:calc(var(--fashion-unit)*.635);aspect-ratio:260/340}
-.item.fashion.jeans{top:calc(50% - var(--fashion-unit)*.37);height:calc(var(--fashion-unit)*.68);aspect-ratio:180/380}
-.garment-wrap{position:absolute;inset:0;transform-origin:50% 2%;
-  transform:rotateZ(var(--sway,0deg))}
-.hanger-svg,.garment-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.hanger-svg{z-index:1}
-.garment-svg{z-index:2;transform-origin:50% 6%;
-  transform:rotateZ(var(--cloth,0deg)) skewX(calc(var(--hem,0deg)*.32));
-  filter:drop-shadow(11px 19px 13px rgba(0,0,0,.55))}
+.item.fashion.knit-cream{top:calc(50% - var(--fashion-unit)*.38);height:calc(var(--fashion-unit)*.60);aspect-ratio:1/1.05}
+.item.fashion.knit-charcoal{top:calc(50% - var(--fashion-unit)*.38);height:calc(var(--fashion-unit)*.65);aspect-ratio:1/1.22}
+.item.fashion.jeans{top:calc(50% - var(--fashion-unit)*.38);height:calc(var(--fashion-unit)*.73);aspect-ratio:1/1.75}
+.garment-wrap{position:absolute;inset:0;transform-origin:50% 2%}
+.garment-3d-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;
+  opacity:0;transition:opacity .35s var(--ease-out);
+  filter:drop-shadow(10px 18px 16px rgba(0,0,0,.58))}
+.garment-3d-canvas.ready{opacity:1}
+.garment-fallback{position:absolute;left:50%;top:11%;height:86%;width:auto;max-width:96%;
+  transform:translateX(-50%);object-fit:contain;pointer-events:none;
+  filter:drop-shadow(10px 18px 16px rgba(0,0,0,.52));transition:opacity .25s var(--ease-out)}
+.garment-3d-canvas.ready + .garment-fallback{opacity:0}
+.item.fashion .model-shade{display:none}
 
 /* ---------- detail objects: 3D viewer / hanger / turntable ---------- */
 #detailModel{display:none;position:relative;z-index:1;width:min(88%,calc(var(--stage-h)*1.05));
@@ -351,15 +354,14 @@ body.hint-on #shelfHint{opacity:1}
 #detailModel:active{cursor:grabbing}
 #detail[data-cat="furniture"] #detailModel,#detail[data-cat="fashion"] #detailModel{display:block}
 #detail[data-cat="fashion"] #detailCover,#detail[data-cat="furniture"] #detailCover{padding:2.5% 4%}
-#detail[data-cat="fashion"] #detailModel{width:auto;height:calc(var(--fashion-unit)*.82)}
-#detail[data-cat="fashion"][data-form="knit-cream"] #detailModel{aspect-ratio:280/270;height:calc(var(--fashion-unit)*.74)}
-#detail[data-cat="fashion"][data-form="knit-charcoal"] #detailModel{aspect-ratio:260/340}
-#detail[data-cat="fashion"][data-form="jeans"] #detailModel{aspect-ratio:180/380;height:calc(var(--fashion-unit)*.86)}
+#detail[data-cat="fashion"] #detailModel{width:auto;height:calc(var(--fashion-unit)*.84)}
+#detail[data-cat="fashion"][data-form="knit-cream"] #detailModel{aspect-ratio:1/1.05;height:calc(var(--fashion-unit)*.78)}
+#detail[data-cat="fashion"][data-form="knit-charcoal"] #detailModel{aspect-ratio:1/1.22;height:calc(var(--fashion-unit)*.82)}
+#detail[data-cat="fashion"][data-form="jeans"] #detailModel{aspect-ratio:1/1.75;height:calc(var(--fashion-unit)*.88)}
 #detailModel .furn-model{transform:rotateX(var(--model-rot-x,4deg)) rotateY(var(--model-rot,-16deg))}
-#detailModel .garment-wrap{transform:rotateZ(var(--sway,0deg))}
 #detailThumb{position:absolute;left:4%;bottom:4%;z-index:3;width:13%;max-width:76px;aspect-ratio:1/1;object-fit:cover;
   border-radius:4px;border:1px solid var(--line);box-shadow:0 16px 34px rgba(0,0,0,.6)}
-#detailToggle{position:absolute;right:4%;bottom:4%;z-index:4}
+.detail-actions{position:absolute;right:4%;bottom:4%;z-index:4;display:flex;gap:8px;align-items:center}
 #detail.show-photo #detailImg{display:block}
 #detail[data-cat="furniture"] #detailCover,#detail[data-cat="fashion"] #detailCover{cursor:grab}
 #turntable{display:none;position:relative;z-index:1;width:min(86%,calc(var(--stage-h)*1.02));aspect-ratio:1/1;

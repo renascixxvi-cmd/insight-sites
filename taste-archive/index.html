@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://i.ytimg.com">
 <link rel="preconnect" href="https://contents.kyobobook.co.kr">
 <link rel="preconnect" href="https://commons.wikimedia.org">
-<link rel="preconnect" href="https://image.hm.com">
+<link rel="preconnect" href="https://image.msscdn.net">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -111,6 +111,7 @@
 
       <!-- FASHION: hanger rail -->
       <g class="obj" data-cat="fashion" tabindex="0" role="button" aria-label="패션 열기">
+        <rect x="1048" y="220" width="204" height="480" fill="transparent"/>
         <path d="M1064 696 V236 M1236 696 V236 M1052 236 H1248" stroke="#4a453f" stroke-width="7" fill="none" stroke-linecap="round"/>
         <g id="garments"></g>
         <text class="obj-label" x="1150" y="736" text-anchor="middle">패션</text>
@@ -183,7 +184,10 @@
       <div id="detailModel" aria-hidden="true"></div>
       <img id="detailImg" alt="">
       <img id="detailThumb" alt="" hidden>
-      <button id="detailToggle" class="ghost" type="button" hidden>사진 보기</button>
+      <div class="detail-actions">
+        <button id="detailFlip" class="ghost" type="button" hidden>뒷면 보기</button>
+        <button id="detailToggle" class="ghost" type="button" hidden>사진 보기</button>
+      </div>
     </div>
     <article id="detailInfo">
       <p class="detail-cat" id="dCat"></p>
@@ -208,6 +212,7 @@
 </div>
 
 <script src="data.js"></script>
+<script src="fashion3d.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
