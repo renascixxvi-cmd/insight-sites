@@ -31,7 +31,8 @@ let allItems = Array.isArray(window.TASTE_DATA) ? window.TASTE_DATA : [];
 let currentCat = null;
 let shelfItems = [];
 let pos = 0;            // float index of shelf center
-let velocity = 0;       // items per frame-ish
+let velocity = 0;       // items per second
+let lastCaption = -1;
 let dragging = false;
 let rafId = null;
 
@@ -107,7 +108,7 @@ function openCategory(cat, objEl) {
     buildShelf(cat);
     shelfEl.hidden = false;
     wakeChrome();
-  }, 820);
+  }, 1120);
 }
 
 function backToRoom() {
@@ -126,57 +127,81 @@ function buildShelf(cat) {
   $("#shelfCount").textContent = shelfItems.length ? `${shelfItems.length}개` : "";
   $("#emptyState").hidden = shelfItems.length > 0;
   $("#emptyTitle").textContent = CATEGORIES[cat].label;
+  lastCaption = -1;
   trackEl.innerHTML = shelfItems.map((item, i) => `
-    <div class="item ${cat}" data-i="${i}">
-      <div class="spine"></div>
+    <div class="item ${cat}" data-i="${i}" style="--hvar:${cat === "book" ? (0.93 + ((i * 37) % 8) / 100).toFixed(2) : 1}">
+      <div class="spine l" ${item.imageUrl ? `style="background-image:url('${item.imageUrl}')"` : ""}></div><div class="spine r" ${item.imageUrl ? `style="background-image:url('${item.imageUrl}')"` : ""}></div>
       <div class="face">${item.imageUrl
         ? `<img src="${item.imageUrl}" alt="${escapeHtml(item.title)}" loading="lazy" onerror="this.outerHTML='<div class=fallback>${escapeHtml(item.title)}</div>'">`
-        : `<div class="fallback">${escapeHtml(item.title)}</div>`}</div>
+        : `<div class="fallback">${escapeHtml(item.title)}</div>`}<div class="shade"></div></div>
     </div>`).join("");
+  document.body.classList.add("hint-on");
+  setTimeout(() => document.body.classList.remove("hint-on"), 2400);
   layoutShelf();
 }
 
+function shelfSpacing() {
+  const base = Math.max(72, Math.min($("#stage").clientWidth * 0.14, 118));
+  return currentCat === "music" ? base * 1.38 : base;
+}
+function syncStageSize() {
+  document.documentElement.style.setProperty("--stage-h", $("#stage").clientHeight + "px");
+}
+
 function layoutShelf() {
+  syncStageSize();
   const els = trackEl.children;
-  const stageW = $("#stage").clientWidth;
-  const spacing = Math.min(stageW * 0.16, 190);
-  const compression = 1 - Math.min(Math.abs(velocity) * 0.55, 0.28);
+  const spacing = shelfSpacing();
+  const compression = 1 - Math.min(Math.abs(velocity) * 0.028, 0.06);
+  const tilt = Math.max(-1.6, Math.min(1.6, velocity * -0.55));
   for (let i = 0; i < els.length; i++) {
     const off = i - pos;
     const abs = Math.abs(off);
-    const x = off * spacing * compression;
-    const rotY = Math.max(-58, Math.min(58, off * -34));
-    const scale = 1 - Math.min(abs * 0.09, 0.34);
-    const bright = 1 - Math.min(abs * 0.34, 0.72);
+    const spread = abs <= 1 ? abs : 1 + (abs - 1) * 0.58;
+    const x = Math.sign(off) * spread * spacing * 1.28 * compression;
+    const rotY = -72 * Math.tanh(off * 1.5);
+    const scale = 0.76 + 0.24 * Math.exp(-abs * 0.62);
+    const shade = 0.68 * (1 - Math.exp(-abs * 0.85));
     els[i].style.transform =
-      `translateX(calc(-50% + ${x.toFixed(1)}px)) rotateY(${rotY.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
-    els[i].style.filter = `brightness(${bright.toFixed(2)})`;
+      `translate(-50%,-100%) translateX(${x.toFixed(1)}px) translateZ(${(-abs * 46).toFixed(1)}px) rotateY(${rotY.toFixed(1)}deg) rotateZ(${tilt.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
+    els[i].style.setProperty("--shade", shade.toFixed(3));
     els[i].style.zIndex = String(100 - Math.round(abs * 10));
     els[i].style.opacity = abs > 4.6 ? "0" : "1";
+    els[i].style.pointerEvents = abs > 4.6 ? "none" : "auto";
   }
-  const center = shelfItems[Math.round(pos)];
-  $("#centerCaption").innerHTML = center
-    ? `${escapeHtml(center.title)}${center.creator ? `<span>${escapeHtml(center.creator)}</span>` : ""}`
-    : "";
+  const ci = Math.round(pos);
+  if (ci !== lastCaption) {
+    lastCaption = ci;
+    const center = shelfItems[ci];
+    const cap = $("#centerCaption");
+    cap.style.opacity = "0.25";
+    requestAnimationFrame(() => { cap.style.opacity = "1"; });
+    cap.innerHTML = center
+      ? `${escapeHtml(center.title)}${center.creator ? `<span>${escapeHtml(center.creator)}</span>` : ""}`
+      : "";
+  }
 }
 
-function animateShelf() {
+function animateShelf(targetOverride) {
   cancelAnimationFrame(rafId);
-  const step = () => {
-    if (!dragging) {
-      pos += velocity;
-      velocity *= 0.94;                       // inertia, long soft decay
-      const target = Math.round(pos);
-      if (Math.abs(velocity) < 0.012) {        // gentle snap, no bounce
-        pos += (target - pos) * 0.14;
-        if (Math.abs(target - pos) < 0.001) pos = target;
-      }
-      pos = Math.max(0, Math.min(shelfItems.length - 1, pos));
-      layoutShelf();
-      if (Math.abs(velocity) > 0.0004 || Math.abs(target - pos) > 0.001) {
-        rafId = requestAnimationFrame(step);
-      }
+  // Project where inertia would land (integral of exp decay), snap there once.
+  const landing = pos + velocity / 1.55;
+  const target = Math.max(0, Math.min(shelfItems.length - 1,
+    targetOverride !== undefined ? targetOverride : Math.round(landing)));
+  let last = performance.now();
+  const step = (now) => {
+    if (dragging) return;
+    const dt = Math.min((now - last) / 1000, 0.05);
+    last = now;
+    // critically damped spring carrying release velocity: long glide, one settle
+    const k = 34, c = 2 * Math.sqrt(k);
+    velocity += (-k * (pos - target) - c * velocity) * dt;
+    pos += velocity * dt;
+    if (Math.abs(target - pos) < 0.0008 && Math.abs(velocity) < 0.004) {
+      pos = target; velocity = 0;
     }
+    layoutShelf();
+    if (velocity !== 0 || pos !== target) rafId = requestAnimationFrame(step);
   };
   rafId = requestAnimationFrame(step);
 }
@@ -184,37 +209,45 @@ function animateShelf() {
 /* drag / swipe with velocity */
 (function initDrag() {
   const stage = $("#shelfStage");
-  let startX = 0, startPos = 0, lastX = 0, lastT = 0, moved = 0;
+  let startA = 0, startPos = 0, lastA = 0, lastT = 0, moved = 0;
+  // In CSS-rotated landscape the stage's local +x runs down the screen,
+  // so the finger axis is clientY there and clientX otherwise.
+  const axis = (e) => document.body.classList.contains("rotated") ? e.clientY : e.clientX;
   stage.addEventListener("pointerdown", (e) => {
     if (!shelfItems.length) return;
     dragging = true; moved = 0;
-    startX = lastX = e.clientX; startPos = pos; lastT = performance.now();
+    startA = lastA = axis(e); startPos = pos; lastT = performance.now();
     velocity = 0; cancelAnimationFrame(rafId);
     stage.setPointerCapture(e.pointerId);
     wakeChrome();
   });
   stage.addEventListener("pointermove", (e) => {
     if (!dragging) return;
-    const spacing = Math.min($("#stage").clientWidth * 0.16, 190);
-    const dx = e.clientX - startX;
-    moved = Math.max(moved, Math.abs(dx));
-    pos = Math.max(-0.35, Math.min(shelfItems.length - 0.65, startPos - dx / spacing));
+    const spacing = shelfSpacing();
+    const d = axis(e) - startA;
+    moved = Math.max(moved, Math.abs(d));
+    const raw = startPos - d / spacing, maxPos = shelfItems.length - 1;
+    pos = raw < 0 ? raw * 0.32 : raw > maxPos ? maxPos + (raw - maxPos) * 0.32 : raw;
     const now = performance.now();
-    if (now > lastT) velocity = (-(e.clientX - lastX) / spacing) * (16 / (now - lastT));
-    lastX = e.clientX; lastT = now;
+    if (now > lastT) {
+      const inst = (-(axis(e) - lastA) / spacing) / ((now - lastT) / 1000);
+      velocity = velocity * 0.65 + inst * 0.35;
+    }
+    lastA = axis(e); lastT = now;
     layoutShelf();
   });
   const end = (e) => {
     if (!dragging) return;
     dragging = false;
-    if (moved < 8) {                            // tap: center opens, side item moves to center
+    if (moved < 8) {
       const itemEl = e.target.closest(".item");
       if (itemEl) {
         const i = Number(itemEl.dataset.i);
-        if (i === Math.round(pos)) { openDetail(shelfItems[i]); return; }
-        velocity = (i - pos) * 0.09;
-      }
+        if (i === Math.round(pos)) { velocity = 0; openDetail(shelfItems[i]); return; }
+        velocity = (i - pos) * 2.4; animateShelf(i); return;
+      } else velocity = 0;
     }
+    velocity = Math.max(-7, Math.min(7, velocity));
     animateShelf();
   };
   stage.addEventListener("pointerup", end);
@@ -247,7 +280,7 @@ function openDetail(item) {
 
 function backToShelf() {
   detailEl.classList.remove("open");
-  setTimeout(() => { detailEl.hidden = true; shelfEl.hidden = false; layoutShelf(); }, 420);
+  setTimeout(() => { detailEl.hidden = true; shelfEl.hidden = false; layoutShelf(); }, 780);
 }
 
 /* ---------------- chrome idle fade ---------------- */
@@ -255,7 +288,7 @@ let idleTimer = null;
 function wakeChrome() {
   document.body.classList.remove("idle");
   clearTimeout(idleTimer);
-  idleTimer = setTimeout(() => document.body.classList.add("idle"), 2600);
+  idleTimer = setTimeout(() => document.body.classList.add("idle"), 1800);
 }
 ["pointermove", "pointerdown", "keydown"].forEach((ev) =>
   document.addEventListener(ev, wakeChrome, { passive: true }));
@@ -276,7 +309,7 @@ $("#exitRotate").addEventListener("click", async () => {
   try { if (document.fullscreenElement) await document.exitFullscreen(); } catch (e) {}
   checkOrientation(); layoutShelf();
 });
-window.addEventListener("resize", () => { checkOrientation(); if (!shelfEl.hidden) layoutShelf(); });
+window.addEventListener("resize", () => { checkOrientation(); syncStageSize(); if (!shelfEl.hidden) layoutShelf(); });
 
 /* ---------------- wiring ---------------- */
 document.querySelectorAll(".obj").forEach((el) => {
@@ -291,8 +324,10 @@ document.addEventListener("keydown", (e) => {
   if (!detailEl.hidden && e.key === "Escape") backToShelf();
   else if (!shelfEl.hidden && e.key === "Escape") backToRoom();
   else if (!shelfEl.hidden && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
-    velocity = e.key === "ArrowRight" ? 0.16 : -0.16;
-    animateShelf();
+    const t = Math.max(0, Math.min(shelfItems.length - 1,
+      Math.round(pos) + (e.key === "ArrowRight" ? 1 : -1)));
+    velocity = (t - pos) * 2.6;
+    animateShelf(t);
   } else if (!shelfEl.hidden && e.key === "Enter") {
     openDetail(shelfItems[Math.round(pos)]);
   }
@@ -304,6 +339,7 @@ function escapeHtml(s) {
 }
 
 decorateRoom();
+syncStageSize();
 checkOrientation();
 wakeChrome();
 loadData();
