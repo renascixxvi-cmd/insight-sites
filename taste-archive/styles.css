@@ -368,11 +368,21 @@ body.hint-on #shelfHint{opacity:1}
 #rail::before{left:-4px}#rail::after{right:-4px}
 #shelf[data-cat="fashion"] #rail{display:block}
 #shelf[data-cat="fashion"] #shelfFloor{display:none}
-#shelf[data-cat="fashion"] .shelf-foot{top:calc(50% + var(--fashion-unit)*.40);bottom:auto}
+#shelf[data-cat="fashion"] .shelf-foot{top:calc(50% + var(--fashion-unit)*.425);bottom:auto}
+#fashionShelfCtrl{display:none;position:absolute;left:50%;top:calc(50% + var(--fashion-unit)*.365);
+  transform:translate(-50%,-50%);z-index:26;align-items:center;gap:8px;pointer-events:auto}
+#shelf[data-cat="fashion"] #fashionShelfCtrl{display:flex}
+#rackTurnBar{font-size:11px;letter-spacing:.12em;color:rgba(236,231,221,.76);
+  padding:6px 14px;border-radius:999px;border:1px solid var(--line);
+  background:rgba(16,14,12,.58);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  cursor:ew-resize;touch-action:none;user-select:none;-webkit-user-select:none;white-space:nowrap;
+  transition:border-color .25s,color .25s,background .25s}
+#rackTurnBar:hover,#rackTurnBar.active{color:var(--ink);border-color:rgba(236,231,221,.34);background:rgba(24,21,18,.78)}
+#rackFlipBtn{padding:6px 12px;font-size:11px;letter-spacing:.08em}
 .item.fashion{transform-origin:50% 0}
-.item.fashion.knit-cream{top:calc(50% - var(--fashion-unit)*.38);height:calc(var(--fashion-unit)*.60);aspect-ratio:1/1.05}
-.item.fashion.knit-charcoal{top:calc(50% - var(--fashion-unit)*.38);height:calc(var(--fashion-unit)*.65);aspect-ratio:1/1.22}
-.item.fashion.jeans{top:calc(50% - var(--fashion-unit)*.38);height:calc(var(--fashion-unit)*.73);aspect-ratio:1/1.75}
+.item.fashion.knit-cream{top:calc(50% - var(--fashion-unit)*.38);height:calc(var(--fashion-unit)*.58);aspect-ratio:1/1.05}
+.item.fashion.knit-charcoal{top:calc(50% - var(--fashion-unit)*.38);height:calc(var(--fashion-unit)*.63);aspect-ratio:1/1.22}
+.item.fashion.jeans{top:calc(50% - var(--fashion-unit)*.38);height:calc(var(--fashion-unit)*.69);aspect-ratio:1/1.75}
 .garment-wrap{position:absolute;inset:0;transform-origin:50% 2%}
 .garment-3d-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;
   opacity:0;transition:opacity .35s var(--ease-out);

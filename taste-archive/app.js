@@ -220,9 +220,11 @@ function furnitureModelHTML(form) {
    volumetric garments via Fashion3D (WebGL) on walnut/metal hangers.
    Each piece keeps its own natural silhouette and proportions. */
 let shelfFashionViewers = [];
+let rackSpin = [];
 function destroyShelfFashionViewers() {
   for (const v of shelfFashionViewers) if (v) v.destroy();
   shelfFashionViewers = [];
+  rackSpin = [];
 }
 function garmentHTML(item) {
   const form = item.form || "knit-cream";
@@ -271,9 +273,12 @@ function buildShelf(cat, amp = 1) {
       const cv = trackEl.children[i] && trackEl.children[i].querySelector(".garment-3d-canvas");
       return cv ? window.Fashion3D.createViewer(cv, item) : null;
     });
+    rackSpin = shelfItems.map(() => ({ rotY: 0, velY: 0, targetRotY: null, dragging: false }));
+    const flipBtn = $("#rackFlipBtn");
+    if (flipBtn) flipBtn.textContent = "뒷면 보기";
   }
   $("#shelfHint").textContent = cat === "furniture" ? "밀어서 넘기고, 가운데를 눌러 돌려보기"
-    : cat === "fashion" ? "밀어서 행거 넘기고, 가운데를 눌러 3D 돌려보기"
+    : cat === "fashion" ? "밀어서 행거 넘기고, 아래 바로 360° 돌리거나 눌러 꺼내기"
     : cat === "music" ? "밀어서 크레이트 넘기고, 가운데를 눌러 턴테이블에 올리기"
     : "밀어서 넘기고, 가운데를 눌러 꺼내기";
   document.body.classList.add("hint-on");
@@ -283,11 +288,18 @@ function buildShelf(cat, amp = 1) {
 }
 
 function shelfSpacing() {
-  const base = Math.max(72, Math.min($("#stage").clientWidth * 0.14, 118));
-  if (currentCat === "music") return base * 1.38;
-  if (currentCat === "furniture") return base * 1.62; // showroom pieces need air
-  if (currentCat === "fashion") return base * 1.5;    // garments on a rail
-  return base;
+  const stageH = $("#stage").clientHeight || 390;
+  const stageW = $("#stage").clientWidth || 844;
+  // Scale spacing directly with item width (proportional to stageH),
+  // clamped only by stageW so PC monitors and phones share identical Cover Flow proportions.
+  if (currentCat === "music")     return Math.min(stageH * 0.385, stageW * 0.27);
+  if (currentCat === "furniture") return Math.min(stageH * 0.405, stageW * 0.29);
+  if (currentCat === "fashion") {
+    const unit = Math.min(stageH, stageW * 0.72, 760);
+    return unit * 0.54;
+  }
+  // book & film (2:3 aspect, height = 0.56 * stageH -> width = 0.373 * stageH)
+  return Math.min(stageH * 0.265, stageW * 0.20);
 }
 function syncStageSize() {
   const st = $("#stage");
@@ -322,10 +334,10 @@ function layoutShelf() {
       // centers accumulate by half-widths + a breathing gap
       const unit = Math.min(stageH, $("#stage").clientWidth * 0.72, 760);
       const widths = shelfItems.map((it) => unit *
-        (it.form === "jeans" ? 0.417 : it.form === "knit-charcoal" ? 0.533 : 0.571));
+        (it.form === "jeans" ? 0.394 : it.form === "knit-charcoal" ? 0.516 : 0.552));
       const centers = [0];
       for (let j = 1; j < widths.length; j++)
-        centers[j] = centers[j - 1] + (widths[j - 1] + widths[j]) / 2 + unit * 0.04;
+        centers[j] = centers[j - 1] + (widths[j - 1] + widths[j]) / 2 + unit * 0.05;
       const lo = Math.max(0, Math.min(centers.length - 1, Math.floor(pos)));
       const hi = Math.min(centers.length - 1, lo + 1);
       const atPos = centers[lo] + (centers[hi] - centers[lo]) * (pos - lo);
@@ -385,7 +397,7 @@ function layoutShelf() {
     els[i].style.setProperty("--shade", shade.toFixed(3));
     // per-object life: LP slides out + spins at center, book opens a
     // whisper showing its page block, furniture turntable-sways,
-    // garments pendulum + subtly turn in true 3D
+    // garments pendulum + turn in true 3D (supporting full 360° back view on the rack!)
     els[i].style.setProperty("--disc-out", centerF.toFixed(3));
     els[i].style.setProperty("--disc-rot", discAngle.toFixed(1) + "deg");
     els[i].style.setProperty("--open", centerF.toFixed(3));
@@ -393,8 +405,10 @@ function layoutShelf() {
     els[i].style.setProperty("--model-rot", (sway + ery + off * -14).toFixed(2) + "deg");
     const pend = REDUCED ? 0 : Math.sin(nowMs / 980 + i * 2.1) * 1.5 * centerF + lean * 0.55;
     if (currentCat === "fashion" && shelfFashionViewers[i]) {
-      const fSwayY = REDUCED ? 0 : Math.sin(nowMs / 1500 + i * 1.9) * 13 * centerF;
-      shelfFashionViewers[i].render(rotY + fSwayY, 2.5, pend + erz, shade);
+      const sp = rackSpin[i];
+      const fSwayY = REDUCED || (sp && sp.dragging) ? 0 : Math.sin(nowMs / 1500 + i * 1.9) * 11 * centerF;
+      const spinY = sp ? sp.rotY : 0;
+      shelfFashionViewers[i].render(rotY + fSwayY + spinY, 2.5, pend + erz, shade);
     }
     els[i].style.setProperty("--lift", centerF.toFixed(3));
     els[i].style.setProperty("--sheen", sheen.toFixed(3));
@@ -462,6 +476,33 @@ function physicsTick(now) {
       entry = null;            // the offsets reach zero, so no jump
       shelfEl.classList.remove("entering");
       trackEl.classList.remove("entering");
+    }
+  }
+
+  if (currentCat === "fashion" && rackSpin.length) {
+    for (let i = 0; i < rackSpin.length; i++) {
+      const sp = rackSpin[i];
+      if (!sp || sp.dragging) continue;
+      if (sp.targetRotY !== null) {
+        const diff = sp.targetRotY - sp.rotY;
+        sp.rotY += diff * (1 - Math.exp(-dt * 6.5));
+        if (Math.abs(diff) < 0.25) { sp.rotY = sp.targetRotY; sp.targetRotY = null; }
+        else active = true;
+      } else if (Math.abs(sp.velY) > 0.35) {
+        sp.rotY += sp.velY * dt;
+        sp.velY *= Math.exp(-dt * 2.6);
+        active = true;
+      } else {
+        sp.velY = 0;
+      }
+    }
+    const ci = Math.max(0, Math.min(rackSpin.length - 1, Math.round(pos)));
+    const spC = rackSpin[ci];
+    const flipBtn = $("#rackFlipBtn");
+    if (spC && flipBtn) {
+      const norm = (((spC.rotY % 360) + 360) % 360);
+      const want = norm > 90 && norm < 270 ? "앞면 보기" : "뒷면 보기";
+      if (flipBtn.textContent !== want) flipBtn.textContent = want;
     }
   }
 
@@ -549,15 +590,19 @@ function rubberBand(overshoot) {
 (function initDrag() {
   const stage = $("#shelfStage");
   const SLOP = 6; // px before a touch becomes a drag: taps feel intentional
-  let startA = 0, startPos = 0, moved = 0, engaged = false, samples = [];
+  let startA = 0, startB = 0, startPos = 0, moved = 0, engaged = false, spinMode = false, spinIdx = -1, lastB = 0;
+  let downItem = null, samples = [], spinSamples = [];
   // In CSS-rotated landscape the stage's local +x runs down the screen,
   // so the finger axis is clientY there and clientX otherwise.
   const axis = (e) => document.body.classList.contains("rotated") ? e.clientY : e.clientX;
+  const cross = (e) => document.body.classList.contains("rotated") ? -e.clientX : e.clientY;
   stage.addEventListener("pointerdown", (e) => {
     if (!shelfItems.length) return;
-    dragging = true; engaged = false; moved = 0;
-    startA = axis(e); startPos = pos;
+    downItem = e.target.closest(".item");
+    dragging = true; engaged = false; spinMode = false; spinIdx = -1; moved = 0;
+    startA = axis(e); startB = lastB = cross(e); startPos = pos;
     samples = [{ t: performance.now(), a: startA }];
+    spinSamples = [{ t: performance.now(), a: startB }];
     animTarget = null; settleHaptic = false;
     hapticsArmed = true; lastTickIndex = Math.round(pos);
     pressTarget = 1; // finger holds the record: slight press-in
@@ -566,26 +611,57 @@ function rubberBand(overshoot) {
   });
   stage.addEventListener("pointermove", (e) => {
     if (!dragging) return;
+    const now = performance.now();
     const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
-    for (const ev of events) samples.push({ t: performance.now(), a: axis(ev) });
+    for (const ev of events) samples.push({ t: now, a: axis(ev) });
     if (samples.length > 24) samples.splice(0, samples.length - 24);
-    const spacing = shelfSpacing();
-    const d = axis(e) - startA;
-    moved = Math.max(moved, Math.abs(d));
+    const dx = axis(e) - startA, dy = cross(e) - startB;
+    moved = Math.max(moved, Math.hypot(dx, dy));
     if (!engaged && moved < SLOP) return;
-    if (!engaged) { engaged = true; startA += Math.sign(d) * SLOP; }
+    if (!engaged) {
+      engaged = true;
+      // On fashion rack: dragging vertically on the center garment spins it 360° in place
+      const ci = Math.round(pos);
+      if (currentCat === "fashion" && rackSpin[ci] && Math.abs(dy) > Math.abs(dx) * 1.15) {
+        spinMode = true; spinIdx = ci;
+        rackSpin[ci].dragging = true; rackSpin[ci].velY = 0; rackSpin[ci].targetRotY = null;
+        lastB = cross(e);
+        spinSamples = [{ t: now, a: lastB }];
+        pressTarget = 0;
+        return;
+      }
+      startA += Math.sign(dx || 1) * SLOP;
+    }
+    if (spinMode && rackSpin[spinIdx]) {
+      const b = cross(e);
+      rackSpin[spinIdx].rotY += (b - lastB) * 0.65;
+      lastB = b;
+      spinSamples.push({ t: now, a: b });
+      if (spinSamples.length > 20) spinSamples.shift();
+      layoutShelf();
+      return;
+    }
+    const spacing = shelfSpacing();
     // 1:1 finger tracking inside the range, iOS curve past the edges
     const raw = startPos - (axis(e) - startA) / spacing;
     const maxPos = shelfItems.length - 1;
     pos = raw < 0 ? rubberBand(raw) : raw > maxPos ? maxPos + rubberBand(raw - maxPos) : raw;
-    velocity = -trackVelocity(samples, performance.now()) / spacing;
+    velocity = -trackVelocity(samples, now) / spacing;
     layoutShelf(); checkCenterTick();
   });
   const end = (e) => {
     if (!dragging) return;
     dragging = false; pressTarget = 0;
+    if (spinMode && rackSpin[spinIdx]) {
+      const sp = rackSpin[spinIdx];
+      sp.dragging = false;
+      sp.velY = Math.max(-280, Math.min(280, trackVelocity(spinSamples, performance.now()) * 0.55));
+      spinMode = false; spinIdx = -1;
+      startPhysics();
+      return;
+    }
     if (!engaged) {
-      const itemEl = e.target.closest(".item");
+      const itemEl = downItem || e.target.closest(".item");
       velocity = 0;
       if (itemEl) {
         const i = Number(itemEl.dataset.i);
@@ -600,6 +676,61 @@ function rubberBand(overshoot) {
   };
   stage.addEventListener("pointerup", end);
   stage.addEventListener("pointercancel", end);
+
+  // Fashion rack 360° drag bar & 180° front/back flip button
+  const turnBar = $("#rackTurnBar");
+  const flipBtn = $("#rackFlipBtn");
+  if (turnBar) {
+    let tDown = false, tLast = 0, tIdx = 0, tSamples = [];
+    turnBar.addEventListener("pointerdown", (e) => {
+      if (currentCat !== "fashion" || !rackSpin.length) return;
+      e.stopPropagation();
+      tIdx = Math.max(0, Math.min(rackSpin.length - 1, Math.round(pos)));
+      const sp = rackSpin[tIdx];
+      if (!sp) return;
+      tDown = true; tLast = axis(e);
+      tSamples = [{ t: performance.now(), a: tLast }];
+      sp.dragging = true; sp.velY = 0; sp.targetRotY = null;
+      turnBar.classList.add("active");
+      turnBar.setPointerCapture(e.pointerId);
+      wakeChrome(); startPhysics();
+    });
+    turnBar.addEventListener("pointermove", (e) => {
+      if (!tDown || !rackSpin[tIdx]) return;
+      const a = axis(e);
+      rackSpin[tIdx].rotY += (a - tLast) * 0.85;
+      tLast = a;
+      tSamples.push({ t: performance.now(), a });
+      if (tSamples.length > 20) tSamples.shift();
+      layoutShelf();
+    });
+    const tEnd = () => {
+      if (!tDown) return;
+      tDown = false;
+      turnBar.classList.remove("active");
+      if (rackSpin[tIdx]) {
+        rackSpin[tIdx].dragging = false;
+        rackSpin[tIdx].velY = Math.max(-320, Math.min(320, trackVelocity(tSamples, performance.now()) * 0.65));
+      }
+      startPhysics();
+    };
+    turnBar.addEventListener("pointerup", tEnd);
+    turnBar.addEventListener("pointercancel", tEnd);
+  }
+  if (flipBtn) {
+    flipBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (currentCat !== "fashion" || !rackSpin.length) return;
+      const ci = Math.max(0, Math.min(rackSpin.length - 1, Math.round(pos)));
+      const sp = rackSpin[ci];
+      if (!sp) return;
+      const base = Math.round(sp.rotY / 180) * 180;
+      sp.velY = 0;
+      sp.targetRotY = base + 180;
+      hapticTick(5);
+      wakeChrome(); startPhysics();
+    });
+  }
 
   // trackpad / wheel: same physics, settle after the gesture quiets
   let wheelTimer = null;
@@ -658,7 +789,9 @@ function openDetail(item) {
   detailEl.classList.remove("show-photo", "playing");
   const label = $("#turntable .tt-label");
   label.style.backgroundImage = item.imageUrl ? `url("${item.imageUrl}")` : "none";
-  detailState = { item, rotY: item.category === "fashion" ? -12 : -16, rotX: 3, velY: 0,
+  const ci = Math.max(0, Math.min(rackSpin.length - 1, Math.round(pos)));
+  const initRotY = item.category === "fashion" ? (rackSpin[ci] ? rackSpin[ci].rotY : -12) : -16;
+  detailState = { item, rotY: initRotY, rotX: 3, velY: 0,
     targetRotY: null, fashionViewer, playing: item.category === "music" && !REDUCED,
     speed: 0, raf: null, last: performance.now(), showPhoto: false, swayPhase: Math.random() * 6 };
   if (detailState.playing) detailEl.classList.add("playing");

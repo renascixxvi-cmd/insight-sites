@@ -63,13 +63,13 @@
         <rect x="852" y="60" width="16" height="34" rx="4"/><rect x="1132" y="60" width="16" height="34" rx="4"/>
         <rect x="1402" y="60" width="16" height="34" rx="4"/>
       </g>
-      <g fill="url(#cone)">
+      <g fill="url(#cone)" pointer-events="none">
         <polygon points="260,94 110,690 430,690"/><polygon points="560,94 420,690 720,690"/>
         <polygon points="860,94 720,690 1010,690"/><polygon points="1140,94 1010,690 1280,690"/>
         <polygon points="1410,94 1280,690 1560,690"/>
       </g>
 
-      <g fill="url(#cone)" opacity=".55">
+      <g fill="url(#cone)" opacity=".55" pointer-events="none">
         <polygon points="260,94 190,690 350,690"/><polygon points="560,94 500,690 640,690"/>
         <polygon points="860,94 800,690 940,690"/><polygon points="1140,94 1080,690 1210,690"/>
         <polygon points="1410,94 1350,690 1480,690"/>
@@ -165,6 +165,10 @@
       <div class="shelf-title" id="shelfTitle"></div>
       <div class="shelf-count" id="shelfCount"></div>
     </header>
+    <div id="fashionShelfCtrl" aria-label="옷 3D 회전 컨트롤">
+      <div id="rackTurnBar" role="slider" aria-label="드래그해서 옷 360도 돌리기" tabindex="0">◁ 360° 드래그 회전 ▷</div>
+      <button id="rackFlipBtn" class="ghost" type="button">뒷면 보기</button>
+    </div>
     <div class="chrome shelf-foot">
       <div id="centerCaption"></div>
       <div class="hint" id="shelfHint">밀어서 넘기고, 가운데를 눌러 꺼내기</div>
