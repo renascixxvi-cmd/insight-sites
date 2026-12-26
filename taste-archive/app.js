@@ -24,6 +24,7 @@ const CATEGORIES = {
 const STATUS_LABEL = { owned: "소장", experienced: "경험함", wish: "위시", reference: "레퍼런스" };
 
 const $ = (s) => document.querySelector(s);
+const $$ = (s) => Array.from(document.querySelectorAll(s));
 const roomEl = $("#room"), shelfEl = $("#shelf"), detailEl = $("#detail");
 const trackEl = $("#track");
 
@@ -1363,7 +1364,9 @@ function closeInboxModal() {
       setInboxUnlocked(true);
       msg.textContent = "";
     } catch (err) {
-      msg.textContent = "키가 올바르지 않습니다.";
+      msg.textContent = /401|Unauthorized/i.test(String(err.message))
+        ? "키가 올바르지 않습니다."
+        : `오류: ${err.message}`;
       msg.classList.add("err");
     }
   });
