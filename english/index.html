@@ -79,7 +79,11 @@
 
   if (!('serviceWorker' in navigator)) return;
 
-  var hadController = !!navigator.serviceWorker.controller;
+  var ownSwUrl = '';
+  try { ownSwUrl = new URL('sw.js', window.location.href).href; } catch (e) {}
+  function isOwnSw(ctrl) { return !!(ctrl && ownSwUrl && ctrl.scriptURL === ownSwUrl); }
+  // 같은 origin 의 다른 스코프 SW(허브 ↔ 서브앱)로 컨트롤러가 바뀐 것은 "새 버전"이 아니다
+  var hadController = isOwnSw(navigator.serviceWorker.controller);
 
   function showUpdateToast() {
     if (document.getElementById('pwaUpdateToast')) return;
@@ -97,6 +101,8 @@
   }
 
   navigator.serviceWorker.addEventListener('controllerchange', function () {
+    var ctrl = navigator.serviceWorker.controller;
+    if (!isOwnSw(ctrl)) { hadController = false; return; }
     if (!hadController) { hadController = true; return; }
     showUpdateToast();
   });
