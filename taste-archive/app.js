@@ -238,7 +238,7 @@ function shelfItemHTML(item, i, cat) {
     : `<div class="fallback">${escapeHtml(item.title)}</div>`;
   const face = `<div class="face">${img}<div class="hinge"></div><div class="sheen"></div><div class="shade"></div></div>`;
   if (cat === "music") return `
-    <div class="lp-disc" aria-hidden="true"><div class="lp-label" ${item.imageUrl ? `style="background-image:url('${item.imageUrl}')"` : ""}></div></div>${face}`;
+    <div class="lp-disc" aria-hidden="true"><div class="lp-spin"><div class="lp-grooves"></div><div class="lp-label" ${item.imageUrl ? `style="background-image:url('${item.imageUrl}')"` : ""}></div></div><div class="lp-glint"></div></div>${face}`;
   if (cat === "book") return `
     <div class="spine l" ${item.imageUrl ? `style="background-image:url('${item.imageUrl}')"` : ""}></div>
     <div class="pages" aria-hidden="true"></div><div class="page-top" aria-hidden="true"></div>${face}`;
