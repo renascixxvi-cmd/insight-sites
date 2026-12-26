@@ -280,9 +280,22 @@ function shelfItemHTML(item, i, cat) {
   if (cat === "music") return `
     <div class="lp-disc" aria-hidden="true"><div class="lp-spin"><div class="lp-grooves"></div><div class="lp-label" ${item.imageUrl ? `style="background-image:url('${item.imageUrl}')"` : ""}></div></div><div class="lp-glint"></div></div>${face}`;
   if (cat === "book") {
-    const spine = (item.metadata && item.metadata.spine_url) || item.spineUrl || item.imageUrl || "";
-    return `<div class="spine l" ${spine ? `style="background-image:url('${escapeHtml(spine)}')"` : ""}></div>
-    <div class="pages" aria-hidden="true"></div><div class="page-top" aria-hidden="true"></div>${face}`;
+    const spine = (item.metadata && item.metadata.spine_url) || item.spineUrl || "";
+    const back = (item.metadata && item.metadata.back_url) || item.backImageUrl || "";
+    const front = item.imageUrl || "";
+    const sStyle = spine
+      ? `style="background-image:url('${escapeHtml(spine)}')"`
+      : (front ? `style="--cover-img:url('${escapeHtml(front)}')"` : "");
+    const bStyle = back
+      ? `style="background-image:url('${escapeHtml(back)}')"`
+      : (front ? `style="background-image:url('${escapeHtml(front)}')"` : "");
+    return `
+      <div class="bk-back${back ? "" : " no-back"}" ${bStyle} aria-hidden="true"></div>
+      <div class="bk-spine${spine ? "" : " no-spine"}" ${sStyle} aria-hidden="true">${spine ? "" : `<span class="bk-spine-title">${escapeHtml(item.title)}</span>`}</div>
+      <div class="bk-fore" aria-hidden="true"></div>
+      <div class="bk-top" aria-hidden="true"></div>
+      <div class="bk-bottom" aria-hidden="true"></div>
+      ${face}`;
   }
   if (cat === "furniture") return `${furnitureModelHTML(item.form || "chair")}<div class="shade model-shade"></div>`;
   if (cat === "fashion") return `${garmentHTML(item)}<div class="shade model-shade"></div>`;
@@ -305,7 +318,7 @@ function buildShelf(cat, amp = 1) {
   $("#emptyTitle").textContent = CATEGORIES[cat].label;
   lastCaption = -1;
   trackEl.innerHTML = shelfItems.map((item, i) => `
-    <div class="item ${cat}${item.form ? " " + item.form : ""}" data-i="${i}" style="--hvar:${cat === "book" ? (0.93 + ((i * 37) % 8) / 100).toFixed(2) : 1};--thick:${cat === "book" ? 11 + ((i * 53) % 13) : 9}px">
+    <div class="item ${cat}${item.form ? " " + item.form : ""}" data-i="${i}" style="--hvar:${cat === "book" ? (0.94 + ((i * 37) % 7) / 100).toFixed(2) : 1}${cat === "book" ? `;--tvar:${(0.86 + ((i * 53) % 33) / 100).toFixed(2)}` : ""}">
       ${shelfItemHTML(item, i, cat)}
     </div>`).join("");
   if (cat === "fashion" && window.Fashion3D) {
@@ -383,11 +396,13 @@ function layoutShelf() {
       const atPos = centers[lo] + (centers[hi] - centers[lo]) * (pos - lo);
       x = (centers[i] - atPos) * compression + push * 0.4;
     }
-    // furniture/fashion stand more frontal; books/film/music keep the spine grammar
+    // furniture/fashion stand more frontal; books turn like YES24 3D volumes
+    // showing a crisp 3/4 spine at center and full spine / page block on swipe
+    const centerF = Math.exp(-abs * abs * 1.6); // 1 at center -> 0 away
     const rotY = currentCat === "furniture" ? -30 * Math.tanh(off * 1.2)
       : currentCat === "fashion" ? -34 * Math.tanh(off * 1.25)
+      : currentCat === "book" ? -68 * Math.tanh(off * 1.22) + 14 * centerF
       : -72 * Math.tanh(off * 1.35);
-    const centerF = Math.exp(-abs * abs * 1.6); // 1 at center -> 0 away
     const scale = (0.78 + 0.22 * Math.exp(-abs * 0.55)) * (1 - 0.015 * press * centerF);
     const lift = currentCat === "fashion" ? 0 : centerF * stageH * 0.02 * (1 - 0.55 * press); // hangers stay on rail
     const shade = 0.68 * (1 - Math.exp(-abs * 0.85));
@@ -431,9 +446,10 @@ function layoutShelf() {
     const ty = currentCat === "fashion" ? "0%" : "-100%"; // garments hang from the rail
     // Fashion uses true WebGL 3D rotation inside each canvas, so keep CSS plane flat in Y
     const cssRotY = currentCat === "fashion" ? 0 : rotY;
+    const cssRotX = erx + (currentCat === "book" ? -2.8 * (0.4 + 0.6 * centerF) : 0);
     const cssRotZ = currentCat === "fashion" ? 0 : lean + erz;
     els[i].style.transform =
-      `translate(-50%,${ty}) translateX(${(x + ex).toFixed(2)}px) translateY(${(-lift + ey).toFixed(2)}px) translateZ(${(-abs * 46 + centerF * 30).toFixed(1)}px) rotateY(${cssRotY.toFixed(2)}deg) rotateX(${erx.toFixed(2)}deg) rotateZ(${cssRotZ.toFixed(3)}deg) scale(${(scale * esc).toFixed(4)})`;
+      `translate(-50%,${ty}) translateX(${(x + ex).toFixed(2)}px) translateY(${(-lift + ey).toFixed(2)}px) translateZ(${(-abs * 46 + centerF * 30).toFixed(1)}px) rotateY(${cssRotY.toFixed(2)}deg) rotateX(${cssRotX.toFixed(2)}deg) rotateZ(${cssRotZ.toFixed(3)}deg) scale(${(scale * esc).toFixed(4)})`;
     els[i].style.setProperty("--shade", shade.toFixed(3));
     // per-object life: LP slides out + spins at center, book opens a
     // whisper showing its page block, furniture turntable-sways,
