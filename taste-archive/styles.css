@@ -2,7 +2,7 @@
   --ink:#f0eadd; --muted:#9b958a; --line:rgba(236,231,221,.16);
   --ease:cubic-bezier(.22,.61,.21,1);
   --ease-out:cubic-bezier(.16,.84,.24,1);
-  --stage-h:100dvh;
+  --stage-h:100dvh; --stage-w:100dvw; --fashion-unit:min(100dvh,72dvw,760px);
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;background:#070605;color:var(--ink);
@@ -324,7 +324,7 @@ body.hint-on #shelfHint{opacity:1}
    No shared card/spec: cream cable knit is thick & short, charcoal knit
    loose & long, jeans long & narrow. Silhouettes are drawn per garment
    (SVG), so nothing shows outside the cloth. */
-#rail{display:none;position:absolute;left:3.5%;right:3.5%;top:12.4%;height:5px;border-radius:99px;z-index:1;
+#rail{display:none;position:absolute;left:3.5%;right:3.5%;top:calc(50% - var(--fashion-unit)*.38);height:clamp(3px,calc(var(--fashion-unit)*.011),6px);border-radius:99px;z-index:1;
   background:linear-gradient(180deg,#e2dccb 0,#8a8378 34%,#3a362e 72%,#171512 100%);
   box-shadow:0 10px 18px rgba(0,0,0,.65)}
 #rail::before,#rail::after{content:"";position:absolute;top:50%;width:9px;height:9px;border-radius:50%;
@@ -332,10 +332,11 @@ body.hint-on #shelfHint{opacity:1}
 #rail::before{left:-4px}#rail::after{right:-4px}
 #shelf[data-cat="fashion"] #rail{display:block}
 #shelf[data-cat="fashion"] #shelfFloor{display:none}
+#shelf[data-cat="fashion"] .shelf-foot{top:calc(50% + var(--fashion-unit)*.40);bottom:auto}
 .item.fashion{transform-origin:50% 0}
-.item.fashion.knit-cream{top:13.6%;height:calc(var(--stage-h)*.53);aspect-ratio:280/270}
-.item.fashion.knit-charcoal{top:12.1%;height:calc(var(--stage-h)*.635);aspect-ratio:260/340}
-.item.fashion.jeans{top:13%;height:calc(var(--stage-h)*.68);aspect-ratio:180/380}
+.item.fashion.knit-cream{top:calc(50% - var(--fashion-unit)*.364);height:calc(var(--fashion-unit)*.53);aspect-ratio:280/270}
+.item.fashion.knit-charcoal{top:calc(50% - var(--fashion-unit)*.379);height:calc(var(--fashion-unit)*.635);aspect-ratio:260/340}
+.item.fashion.jeans{top:calc(50% - var(--fashion-unit)*.37);height:calc(var(--fashion-unit)*.68);aspect-ratio:180/380}
 .garment-wrap{position:absolute;inset:0;transform-origin:50% 2%;
   transform:rotateZ(var(--sway,0deg))}
 .hanger-svg,.garment-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
@@ -350,10 +351,10 @@ body.hint-on #shelfHint{opacity:1}
 #detailModel:active{cursor:grabbing}
 #detail[data-cat="furniture"] #detailModel,#detail[data-cat="fashion"] #detailModel{display:block}
 #detail[data-cat="fashion"] #detailCover,#detail[data-cat="furniture"] #detailCover{padding:2.5% 4%}
-#detail[data-cat="fashion"] #detailModel{width:auto;height:calc(var(--stage-h)*.82)}
-#detail[data-cat="fashion"][data-form="knit-cream"] #detailModel{aspect-ratio:280/270;height:calc(var(--stage-h)*.74)}
+#detail[data-cat="fashion"] #detailModel{width:auto;height:calc(var(--fashion-unit)*.82)}
+#detail[data-cat="fashion"][data-form="knit-cream"] #detailModel{aspect-ratio:280/270;height:calc(var(--fashion-unit)*.74)}
 #detail[data-cat="fashion"][data-form="knit-charcoal"] #detailModel{aspect-ratio:260/340}
-#detail[data-cat="fashion"][data-form="jeans"] #detailModel{aspect-ratio:180/380;height:calc(var(--stage-h)*.86)}
+#detail[data-cat="fashion"][data-form="jeans"] #detailModel{aspect-ratio:180/380;height:calc(var(--fashion-unit)*.86)}
 #detailModel .furn-model{transform:rotateX(var(--model-rot-x,4deg)) rotateY(var(--model-rot,-16deg))}
 #detailModel .garment-wrap{transform:rotateZ(var(--sway,0deg))}
 #detailThumb{position:absolute;left:4%;bottom:4%;z-index:3;width:13%;max-width:76px;aspect-ratio:1/1;object-fit:cover;

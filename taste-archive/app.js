@@ -240,8 +240,8 @@ function knitSVG(form, uid) {
         d1 += ` Q${x + 8} ${y + 8} ${x - 7} ${y + 16}`;
         d2 += ` Q${x - 8} ${y + 8} ${x + 7} ${y + 16}`;
       }
-      texture += `<path d="${d1}" fill="none" stroke="${dark}.34)" stroke-width="4.5" stroke-linecap="round"/>
-        <path d="${d2}" fill="none" stroke="${lite}.5)" stroke-width="4.5" stroke-linecap="round"/>`;
+      texture += `<path d="${d1}" fill="none" stroke="${dark}.22)" stroke-width="3.2" stroke-linecap="round"/>
+        <path d="${d2}" fill="none" stroke="${lite}.34)" stroke-width="3.2" stroke-linecap="round"/>`;
     }
     for (let x = 88; x <= 192; x += 8)
       texture += `<path d="M${x} 222 V242" stroke="${dark}.28)" stroke-width="2.4"/>`;
@@ -249,7 +249,7 @@ function knitSVG(form, uid) {
       texture += `<path d="M84 ${y} H196" stroke="${dark}.07)" stroke-width="2"/>`;
   } else {
     for (let x = 34; x <= 226; x += 5)
-      texture += `<path d="M${x} 52 V306" stroke="${dark}.22)" stroke-width="1.6"/>`;
+      texture += `<path d="M${x} 52 V306" stroke="${dark}.15)" stroke-width="1.2"/>`;
     for (let y = 96; y < 280; y += 34) for (let x = 92; x <= 168; x += 26)
       texture += `<path d="M${x} ${y} l9 11 l-9 11 l-9 -11 Z" fill="none" stroke="${lite}.10)" stroke-width="1.6"/>`;
     for (let x = 74; x <= 186; x += 6)
@@ -298,21 +298,21 @@ function jeansSVG(uid) {
   const body = "M28 44 L152 44 L148 128 Q146 210 142 356 L104 356 Q98 250 90 158 Q82 250 76 354 L38 354 Q34 210 32 128 Z";
   let whisk = "";
   for (let i = 0; i < 4; i++) {
-    whisk += `<path d="M38 ${92 + i * 9} Q62 ${100 + i * 9} 84 ${94 + i * 8}" fill="none" stroke="rgba(196,214,238,.20)" stroke-width="3.4" filter="url(#soft${uid})"/>
-      <path d="M142 ${92 + i * 9} Q118 ${100 + i * 9} 96 ${94 + i * 8}" fill="none" stroke="rgba(196,214,238,.20)" stroke-width="3.4" filter="url(#soft${uid})"/>`;
+    whisk += `<path d="M38 ${92 + i * 9} Q62 ${100 + i * 9} 84 ${94 + i * 8}" fill="none" stroke="rgba(190,205,228,.11)" stroke-width="2.6" filter="url(#soft${uid})"/>
+      <path d="M142 ${92 + i * 9} Q118 ${100 + i * 9} 96 ${94 + i * 8}" fill="none" stroke="rgba(190,205,228,.11)" stroke-width="2.6" filter="url(#soft${uid})"/>`;
   }
   let twill = "";
   for (let x = -360; x < 180; x += 5)
     twill += `<path d="M${x} 380 L${x + 360} 20" stroke="rgba(210,226,248,.05)" stroke-width="1.6"/>`;
-  const stitch = "rgba(216,164,92,.85)";
+  const stitch = "rgba(198,150,92,.52)";
   return `<svg class="garment-svg" viewBox="0 0 180 380" aria-hidden="true">
     <defs>
       <linearGradient id="fab${uid}" x1="0" x2="1">
-        <stop offset="0" stop-color="#1c2c4c"/><stop offset=".24" stop-color="#33507e"/>
-        <stop offset=".5" stop-color="#243c66"/><stop offset=".78" stop-color="#365684"/>
+        <stop offset="0" stop-color="#1c2c4c"/><stop offset=".24" stop-color="#2b4266"/>
+        <stop offset=".5" stop-color="#243c66"/><stop offset=".78" stop-color="#2e4668"/>
         <stop offset="1" stop-color="#16233e"/></linearGradient>
       <radialGradient id="fade${uid}" cx=".5" cy=".5" r=".5">
-        <stop offset="0" stop-color="rgba(198,216,242,.34)"/><stop offset="1" stop-color="rgba(198,216,242,0)"/></radialGradient>
+        <stop offset="0" stop-color="rgba(190,205,228,.20)"/><stop offset="1" stop-color="rgba(198,216,242,0)"/></radialGradient>
       <clipPath id="sil${uid}"><path d="${body}"/></clipPath>
       <linearGradient id="side${uid}" x1="0" x2="1">
         <stop offset="0" stop-color="rgba(5,9,20,.42)"/><stop offset=".16" stop-color="rgba(5,9,20,0)"/>
@@ -340,12 +340,12 @@ function jeansSVG(uid) {
       <rect x="30" y="326" width="120" height="14" fill="rgba(5,9,20,.22)" filter="url(#soft${uid})"/>
       <path d="M62 158 Q60 250 61 344 M118 158 Q120 250 119 346" fill="none" stroke="rgba(196,214,238,.13)" stroke-width="3" filter="url(#soft${uid})"/>
     </g>
-    <path d="M28 72 H152" stroke="${stitch}" stroke-width="1.8" stroke-dasharray="4 3"/>
-    <path d="M34 74 Q40 104 66 108 L66 82" fill="none" stroke="${stitch}" stroke-width="1.8" stroke-dasharray="4 3"/>
-    <path d="M146 74 Q140 104 114 108 L114 82" fill="none" stroke="${stitch}" stroke-width="1.8" stroke-dasharray="4 3"/>
-    <path d="M90 74 V118 Q90 132 102 136" fill="none" stroke="${stitch}" stroke-width="1.8" stroke-dasharray="4 3"/>
-    <path d="M36 130 Q34 240 40 348 M144 130 Q146 240 140 350" fill="none" stroke="${stitch}" stroke-width="1.5" stroke-dasharray="4 3" opacity=".65"/>
-    <path d="M38 340 H76 M104 342 H142" stroke="${stitch}" stroke-width="1.8" stroke-dasharray="4 3"/>
+    <path d="M28 72 H152" stroke="${stitch}" stroke-width="1.25" stroke-dasharray="3 2.4"/>
+    <path d="M34 74 Q40 104 66 108 L66 82" fill="none" stroke="${stitch}" stroke-width="1.25" stroke-dasharray="3 2.4"/>
+    <path d="M146 74 Q140 104 114 108 L114 82" fill="none" stroke="${stitch}" stroke-width="1.25" stroke-dasharray="3 2.4"/>
+    <path d="M90 74 V118 Q90 132 102 136" fill="none" stroke="${stitch}" stroke-width="1.25" stroke-dasharray="3 2.4"/>
+    <path d="M36 130 Q34 240 40 348 M144 130 Q146 240 140 350" fill="none" stroke="${stitch}" stroke-width="1.1" stroke-dasharray="3 2.4" opacity=".5"/>
+    <path d="M38 340 H76 M104 342 H142" stroke="${stitch}" stroke-width="1.25" stroke-dasharray="3 2.4"/>
     ${[40, 66, 108, 134].map(x => `<rect x="${x}" y="42" width="8" height="32" rx="2" fill="#22365c" stroke="rgba(216,164,92,.5)" stroke-width="1"/>`).join("")}
     <circle cx="90" cy="57" r="5.5" fill="#b9b4aa"/><circle cx="90" cy="57" r="2.2" fill="#6f6a60"/>
     <circle cx="66" cy="104" r="2.6" fill="#c8a15e"/><circle cx="114" cy="104" r="2.6" fill="#c8a15e"/>
@@ -408,7 +408,7 @@ function buildShelf(cat, amp = 1) {
   $("#emptyTitle").textContent = CATEGORIES[cat].label;
   lastCaption = -1;
   trackEl.innerHTML = shelfItems.map((item, i) => `
-    <div class="item ${cat}" data-i="${i}" style="--hvar:${cat === "book" ? (0.93 + ((i * 37) % 8) / 100).toFixed(2) : 1};--thick:${cat === "book" ? 11 + ((i * 53) % 13) : 9}px">
+    <div class="item ${cat}${item.form ? " " + item.form : ""}" data-i="${i}" style="--hvar:${cat === "book" ? (0.93 + ((i * 37) % 8) / 100).toFixed(2) : 1};--thick:${cat === "book" ? 11 + ((i * 53) % 13) : 9}px">
       ${shelfItemHTML(item, i, cat)}
     </div>`).join("");
   $("#shelfHint").textContent = cat === "furniture" ? "밀어서 넘기고, 가운데를 눌러 돌려보기"
@@ -429,7 +429,13 @@ function shelfSpacing() {
   return base;
 }
 function syncStageSize() {
-  document.documentElement.style.setProperty("--stage-h", $("#stage").clientHeight + "px");
+  const st = $("#stage");
+  document.documentElement.style.setProperty("--stage-h", st.clientHeight + "px");
+  document.documentElement.style.setProperty("--stage-w", st.clientWidth + "px");
+  // fashion unit: garments scale with the smaller stage dimension and
+  // cap out on desktop so the rail composition stays centered
+  const unit = Math.min(st.clientHeight, st.clientWidth * 0.72, 760);
+  document.documentElement.style.setProperty("--fashion-unit", unit + "px");
 }
 
 function layoutShelf() {
@@ -453,11 +459,12 @@ function layoutShelf() {
     if (currentCat === "fashion") {
       // garments keep their own widths: rail spacing follows each piece,
       // centers accumulate by half-widths + a breathing gap
-      const widths = shelfItems.map((it) => stageH *
+      const unit = Math.min(stageH, $("#stage").clientWidth * 0.72, 760);
+      const widths = shelfItems.map((it) => unit *
         (it.form === "jeans" ? 0.322 : it.form === "knit-charcoal" ? 0.486 : 0.55));
       const centers = [0];
       for (let j = 1; j < widths.length; j++)
-        centers[j] = centers[j - 1] + (widths[j - 1] + widths[j]) / 2 + stageH * 0.055;
+        centers[j] = centers[j - 1] + (widths[j - 1] + widths[j]) / 2 + unit * 0.055;
       const lo = Math.max(0, Math.min(centers.length - 1, Math.floor(pos)));
       const hi = Math.min(centers.length - 1, lo + 1);
       const atPos = centers[lo] + (centers[hi] - centers[lo]) * (pos - lo);
