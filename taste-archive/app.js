@@ -216,16 +216,149 @@ function furnitureModelHTML(form) {
     <div class="fm-star s1"></div><div class="fm-star s2"></div><div class="fm-star s3"></div>
     <div class="fm-ottoman"><div class="fm-cushion otto-top"></div><div class="fm-stem otto-stem"></div></div></div>`;
 }
+/* Fashion: each garment is drawn to its own silhouette (no photo
+   clipped into a card, no background bleeding outside the cloth).
+   Cream cable knit = thick & short, charcoal knit = loose & long,
+   jeans = long & narrow with two legs. Photo stays as reference. */
+let garmentSeq = 0;
+function knitSVG(form, uid) {
+  const cream = form === "knit-cream";
+  const vb = cream ? "0 0 280 270" : "0 0 260 340";
+  const cx = cream ? 140 : 130;
+  const body = cream
+    ? "M112 42 Q140 60 168 42 L212 58 Q232 66 242 92 L254 162 Q255 176 242 178 L214 180 Q205 180 203 169 L196 120 L198 228 Q198 242 184 243 L96 243 Q82 242 82 228 L84 120 L77 169 Q75 180 66 180 L38 178 Q25 176 26 162 L38 92 Q48 66 68 58 Z"
+    : "M100 40 Q130 58 160 40 L204 56 Q224 64 234 94 L244 208 Q245 222 232 224 L206 226 Q197 226 195 215 L188 132 L192 292 Q192 307 177 308 L83 308 Q68 307 68 292 L72 132 L65 215 Q63 226 54 226 L28 224 Q15 222 16 208 L26 94 Q36 64 56 56 Z";
+  const base = cream ? ["#e9dfc9", "#d8c8a8", "#b39b72"] : ["#4a4a4e", "#343438", "#1d1d20"];
+  const dark = cream ? "rgba(122,96,58," : "rgba(0,0,0,";
+  const lite = cream ? "rgba(255,250,238," : "rgba(210,214,224,";
+  // cable columns (cream) / fine rib + jacquard diamonds (charcoal)
+  let texture = "";
+  if (cream) {
+    for (const x of [108, 140, 172]) {
+      let d1 = `M${x - 7} 66`, d2 = `M${x + 7} 66`;
+      for (let y = 66; y < 226; y += 16) {
+        d1 += ` Q${x + 8} ${y + 8} ${x - 7} ${y + 16}`;
+        d2 += ` Q${x - 8} ${y + 8} ${x + 7} ${y + 16}`;
+      }
+      texture += `<path d="${d1}" fill="none" stroke="${dark}.34)" stroke-width="4.5" stroke-linecap="round"/>
+        <path d="${d2}" fill="none" stroke="${lite}.5)" stroke-width="4.5" stroke-linecap="round"/>`;
+    }
+    for (let x = 88; x <= 192; x += 8)
+      texture += `<path d="M${x} 222 V242" stroke="${dark}.28)" stroke-width="2.4"/>`;
+  } else {
+    for (let x = 34; x <= 226; x += 5)
+      texture += `<path d="M${x} 52 V306" stroke="${dark}.22)" stroke-width="1.6"/>`;
+    for (let y = 96; y < 280; y += 34) for (let x = 92; x <= 168; x += 26)
+      texture += `<path d="M${x} ${y} l9 11 l-9 11 l-9 -11 Z" fill="none" stroke="${lite}.10)" stroke-width="1.6"/>`;
+    for (let x = 74; x <= 186; x += 6)
+      texture += `<path d="M${x} 284 V306" stroke="${dark}.4)" stroke-width="2.2"/>`;
+  }
+  const hemY = cream ? 220 : 282, cuffY = cream ? 158 : 204;
+  const folds = (cream ? [96, 122, 158, 186] : [86, 112, 148, 176]).map((x, i) =>
+    `<path d="M${x} ${cream ? 70 : 66} Q${x + (i % 2 ? 7 : -7)} ${hemY * .55} ${x + (i % 2 ? 3 : -3)} ${hemY}"
+      fill="none" stroke="${i % 2 ? lite + ".16)" : dark + ".20)"}" stroke-width="11" filter="url(#soft${uid})"/>`).join("");
+  return `<svg class="garment-svg" viewBox="${vb}" aria-hidden="true">
+    <defs>
+      <linearGradient id="fab${uid}" x1="0" x2="1">
+        <stop offset="0" stop-color="${base[2]}"/><stop offset=".22" stop-color="${base[0]}"/>
+        <stop offset=".52" stop-color="${base[1]}"/><stop offset=".8" stop-color="${base[0]}"/>
+        <stop offset="1" stop-color="${base[2]}"/></linearGradient>
+      <clipPath id="sil${uid}"><path d="${body}"/></clipPath>
+      <filter id="soft${uid}" x="-40%" y="-10%" width="180%" height="120%">
+        <feGaussianBlur stdDeviation="5"/></filter>
+    </defs>
+    <path d="${body}" fill="url(#fab${uid})"/>
+    <g clip-path="url(#sil${uid})">
+      ${folds}${texture}
+      <ellipse cx="${cx}" cy="${cream ? 52 : 50}" rx="${cream ? 34 : 36}" ry="13" fill="${dark}.30)" filter="url(#soft${uid})"/>
+      <path d="M${cream ? 84 : 72} 118 Q${cream ? 96 : 88} 140 ${cream ? 88 : 78} 168" fill="none" stroke="${dark}.26)" stroke-width="9" filter="url(#soft${uid})"/>
+      <path d="M${cream ? 196 : 188} 118 Q${cream ? 184 : 172} 140 ${cream ? 192 : 182} 168" fill="none" stroke="${dark}.26)" stroke-width="9" filter="url(#soft${uid})"/>
+      <rect x="0" y="${hemY}" width="280" height="34" fill="${dark}.14)"/>
+      <rect x="0" y="${cuffY}" width="280" height="24" fill="${dark}.12)"/>
+      <path d="M${cream ? 240 : 232} 96 L${cream ? 252 : 242} ${cuffY + 14}" stroke="${lite}.38)" stroke-width="2.4" fill="none"/>
+    </g>
+    <path d="M${cream ? 112 : 100} ${cream ? 42 : 40} Q${cx} ${cream ? 62 : 60} ${cream ? 168 : 160} ${cream ? 42 : 40}"
+      fill="none" stroke="${base[2]}" stroke-width="9" stroke-linecap="round"/>
+    <path d="M${cream ? 112 : 100} ${cream ? 42 : 40} Q${cx} ${cream ? 62 : 60} ${cream ? 168 : 160} ${cream ? 42 : 40}"
+      fill="none" stroke="${dark}.35)" stroke-width="9" stroke-dasharray="2.5 3.5" stroke-linecap="round"/>
+    <path d="${body}" fill="none" stroke="${dark}.30)" stroke-width="1.4"/>
+  </svg>`;
+}
+function jeansSVG(uid) {
+  const body = "M28 44 L152 44 L148 128 Q146 210 142 356 L104 356 Q98 250 90 158 Q82 250 76 354 L38 354 Q34 210 32 128 Z";
+  let whisk = "";
+  for (let i = 0; i < 4; i++) {
+    whisk += `<path d="M38 ${92 + i * 9} Q62 ${100 + i * 9} 84 ${94 + i * 8}" fill="none" stroke="rgba(196,214,238,.20)" stroke-width="3.4" filter="url(#soft${uid})"/>
+      <path d="M142 ${92 + i * 9} Q118 ${100 + i * 9} 96 ${94 + i * 8}" fill="none" stroke="rgba(196,214,238,.20)" stroke-width="3.4" filter="url(#soft${uid})"/>`;
+  }
+  let twill = "";
+  for (let x = -360; x < 180; x += 5)
+    twill += `<path d="M${x} 380 L${x + 360} 20" stroke="rgba(210,226,248,.05)" stroke-width="1.6"/>`;
+  const stitch = "rgba(216,164,92,.85)";
+  return `<svg class="garment-svg" viewBox="0 0 180 380" aria-hidden="true">
+    <defs>
+      <linearGradient id="fab${uid}" x1="0" x2="1">
+        <stop offset="0" stop-color="#1c2c4c"/><stop offset=".24" stop-color="#33507e"/>
+        <stop offset=".5" stop-color="#243c66"/><stop offset=".78" stop-color="#365684"/>
+        <stop offset="1" stop-color="#16233e"/></linearGradient>
+      <radialGradient id="fade${uid}" cx=".5" cy=".5" r=".5">
+        <stop offset="0" stop-color="rgba(198,216,242,.34)"/><stop offset="1" stop-color="rgba(198,216,242,0)"/></radialGradient>
+      <clipPath id="sil${uid}"><path d="${body}"/></clipPath>
+      <filter id="soft${uid}" x="-40%" y="-10%" width="180%" height="120%">
+        <feGaussianBlur stdDeviation="4"/></filter>
+    </defs>
+    <path d="${body}" fill="url(#fab${uid})"/>
+    <g clip-path="url(#sil${uid})">
+      ${twill}
+      <ellipse cx="58" cy="176" rx="26" ry="72" fill="url(#fade${uid})"/>
+      <ellipse cx="122" cy="176" rx="26" ry="72" fill="url(#fade${uid})"/>
+      <ellipse cx="57" cy="272" rx="20" ry="30" fill="url(#fade${uid})" opacity=".7"/>
+      <ellipse cx="123" cy="272" rx="20" ry="30" fill="url(#fade${uid})" opacity=".7"/>
+      ${whisk}
+      <path d="M57 150 Q54 250 56 350" fill="none" stroke="rgba(8,14,28,.4)" stroke-width="5" filter="url(#soft${uid})"/>
+      <path d="M123 150 Q126 250 124 352" fill="none" stroke="rgba(8,14,28,.4)" stroke-width="5" filter="url(#soft${uid})"/>
+      <path d="M90 158 Q88 250 84 352" fill="none" stroke="rgba(5,9,20,.55)" stroke-width="7" filter="url(#soft${uid})"/>
+      <path d="M90 158 Q92 250 96 354" fill="none" stroke="rgba(5,9,20,.55)" stroke-width="7" filter="url(#soft${uid})"/>
+      <rect x="0" y="42" width="180" height="30" fill="rgba(10,18,36,.34)"/>
+      <rect x="0" y="70" width="180" height="7" fill="rgba(5,9,20,.4)" filter="url(#soft${uid})"/>
+    </g>
+    <path d="M28 72 H152" stroke="${stitch}" stroke-width="1.8" stroke-dasharray="4 3"/>
+    <path d="M34 74 Q40 104 66 108 L66 82" fill="none" stroke="${stitch}" stroke-width="1.8" stroke-dasharray="4 3"/>
+    <path d="M146 74 Q140 104 114 108 L114 82" fill="none" stroke="${stitch}" stroke-width="1.8" stroke-dasharray="4 3"/>
+    <path d="M90 74 V118 Q90 132 102 136" fill="none" stroke="${stitch}" stroke-width="1.8" stroke-dasharray="4 3"/>
+    <path d="M36 130 Q34 240 40 348 M144 130 Q146 240 140 350" fill="none" stroke="${stitch}" stroke-width="1.5" stroke-dasharray="4 3" opacity=".65"/>
+    <path d="M38 340 H76 M104 342 H142" stroke="${stitch}" stroke-width="1.8" stroke-dasharray="4 3"/>
+    ${[40, 66, 108, 134].map(x => `<rect x="${x}" y="42" width="8" height="32" rx="2" fill="#22365c" stroke="rgba(216,164,92,.5)" stroke-width="1"/>`).join("")}
+    <circle cx="90" cy="57" r="5.5" fill="#b9b4aa"/><circle cx="90" cy="57" r="2.2" fill="#6f6a60"/>
+    <circle cx="66" cy="104" r="2.6" fill="#c8a15e"/><circle cx="114" cy="104" r="2.6" fill="#c8a15e"/>
+    <path d="${body}" fill="none" stroke="rgba(5,9,20,.55)" stroke-width="1.4"/>
+  </svg>`;
+}
+function hangerSVG(form) {
+  if (form === "jeans") return `<svg class="hanger-svg" viewBox="0 0 180 380" aria-hidden="true">
+    <path d="M90 34 V22 Q90 7 103 7 Q114 7 112 17 Q110 25 101 26" fill="none" stroke="#a49c8c" stroke-width="3" stroke-linecap="round"/>
+    <rect x="22" y="32" width="136" height="5" rx="2.5" fill="#8a8378"/>
+    <rect x="22" y="32" width="136" height="2" rx="1" fill="#d8d2c4"/>
+    <g fill="#3a362e"><rect x="42" y="30" width="13" height="30" rx="3"/><rect x="125" y="30" width="13" height="30" rx="3"/></g>
+    <g fill="#cfc8ba"><rect x="44" y="32" width="9" height="7" rx="2"/><rect x="127" y="32" width="9" height="7" rx="2"/></g>
+    <g stroke="#141210" stroke-width="1.6"><path d="M45 52 h7 M128 52 h7"/></g></svg>`;
+  const cream = form === "knit-cream", vb = cream ? "0 0 280 270" : "0 0 260 340";
+  const cx = cream ? 140 : 130, tipY = cream ? 66 : 64, tipX = cream ? 66 : 58;
+  return `<svg class="hanger-svg" viewBox="${vb}" aria-hidden="true">
+    <path d="M${cx} 40 V26 Q${cx} 9 ${cx + 14} 9 Q${cx + 26} 9 ${cx + 24} 20 Q${cx + 22} 29 ${cx + 12} 30"
+      fill="none" stroke="#a49c8c" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M${cx} 40 L${tipX} ${tipY} M${cx} 40 L${cx * 2 - tipX} ${tipY}"
+      stroke="#6b5136" stroke-width="8" stroke-linecap="round"/>
+    <path d="M${cx} 38 L${tipX + 4} ${tipY - 3} M${cx} 38 L${cx * 2 - tipX - 4} ${tipY - 3}"
+      stroke="#9a7a52" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M${tipX + 16} ${tipY + 12} H${cx * 2 - tipX - 16}" stroke="#7a6a52" stroke-width="4" stroke-linecap="round"/>
+  </svg>`;
+}
 function garmentHTML(item) {
   const form = item.form || "knit-cream";
-  const img = item.imageUrl ? `style="background-image:url('${item.imageUrl}')"` : "";
-  if (form === "jeans") return `<div class="garment-wrap jeans">
-    <div class="hanger clip"><span class="hook"></span><span class="bar"></span>
-      <span class="clip-l"></span><span class="clip-r"></span></div>
-    <div class="garment-body" ${img}><div class="denim-stitch"></div><div class="cloth-shade"></div></div></div>`;
-  return `<div class="garment-wrap ${form}">
-    <div class="hanger"><span class="hook"></span><span class="shoulder-l"></span><span class="shoulder-r"></span></div>
-    <div class="garment-body" ${img}><div class="knit-tex"></div><div class="cloth-shade"></div></div></div>`;
+  const uid = ++garmentSeq;
+  const cloth = form === "jeans" ? jeansSVG(uid) : knitSVG(form, uid);
+  return `<div class="garment-wrap ${form}">${hangerSVG(form)}${cloth}</div>`;
 }
 function shelfItemHTML(item, i, cat) {
   const img = item.imageUrl
@@ -298,7 +431,20 @@ function layoutShelf() {
     // neighbors are physically pushed aside as an item takes the center,
     // like pulling one record out of a crate opens a gap around it
     const push = Math.sign(off) * spacing * 0.07 * Math.exp(-Math.pow(abs - 1, 2) / 0.4);
-    const x = Math.sign(off) * spread * spacing * 1.28 * compression + push;
+    let x = Math.sign(off) * spread * spacing * 1.28 * compression + push;
+    if (currentCat === "fashion") {
+      // garments keep their own widths: rail spacing follows each piece,
+      // centers accumulate by half-widths + a breathing gap
+      const widths = shelfItems.map((it) => stageH *
+        (it.form === "jeans" ? 0.34 : it.form === "knit-charcoal" ? 0.51 : 0.57));
+      const centers = [0];
+      for (let j = 1; j < widths.length; j++)
+        centers[j] = centers[j - 1] + (widths[j - 1] + widths[j]) / 2 + stageH * 0.055;
+      const lo = Math.max(0, Math.min(centers.length - 1, Math.floor(pos)));
+      const hi = Math.min(centers.length - 1, lo + 1);
+      const atPos = centers[lo] + (centers[hi] - centers[lo]) * (pos - lo);
+      x = (centers[i] - atPos) * compression + push * 0.4;
+    }
     // furniture/fashion stand more frontal; books/film/music keep the spine grammar
     const rotY = currentCat === "furniture" ? -30 * Math.tanh(off * 1.2)
       : currentCat === "fashion" ? -38 * Math.tanh(off * 1.25)
@@ -358,7 +504,11 @@ function layoutShelf() {
     els[i].style.setProperty("--model-rot", (sway + ery + off * -14).toFixed(2) + "deg");
     const pend = REDUCED ? 0 : Math.sin(nowMs / 980 + i * 2.1) * 1.5 * centerF + lean * 0.55;
     els[i].style.setProperty("--sway", pend.toFixed(3) + "deg");
-    els[i].style.setProperty("--cloth", (pend * -0.55).toFixed(3) + "deg");
+    // segmented cloth: body lags the hanger, hem lags further still
+    const clothLag = REDUCED ? 0 : Math.sin(nowMs / 980 - 0.55 + i * 2.1) * 1.05 * centerF - lean * 0.3;
+    const hemLag = REDUCED ? 0 : Math.sin(nowMs / 980 - 1.15 + i * 2.1) * 1.5 * centerF - lean * 0.45;
+    els[i].style.setProperty("--cloth", clothLag.toFixed(3) + "deg");
+    els[i].style.setProperty("--hem", hemLag.toFixed(3) + "deg");
     els[i].style.setProperty("--lift", centerF.toFixed(3));
     els[i].style.setProperty("--sheen", sheen.toFixed(3));
     els[i].style.setProperty("--sheen-x", sheenX.toFixed(1) + "%");
@@ -619,7 +769,8 @@ function openDetail(item) {
     speed: 0, raf: null, last: performance.now(), showPhoto: false, swayPhase: Math.random() * 6 };
   if (detailState.playing) detailEl.classList.add("playing");
   startDetailTick();
-  detailEl.dataset.cat = item.category; // hinge / disc / push-in choreography in CSS
+  detailEl.dataset.cat = item.category;
+  detailEl.dataset.form = item.form || ""; // hinge / disc / push-in choreography in CSS
   const token = ++navToken;
   detailEl.hidden = false; // shelf stays beneath while detail dims over it
   requestAnimationFrame(() => requestAnimationFrame(() => detailEl.classList.add("open")));
@@ -651,7 +802,10 @@ function detailTick(now) {
   if (st.item.category === "fashion" && !REDUCED) {
     const pend = Math.sin(now / 1050 + st.swayPhase) * 1.7;
     cover.style.setProperty("--sway", pend.toFixed(3) + "deg");
-    cover.style.setProperty("--cloth", (pend * -0.55).toFixed(3) + "deg");
+    cover.style.setProperty("--cloth",
+      (Math.sin(now / 1050 - 0.55 + st.swayPhase) * 1.15).toFixed(3) + "deg");
+    cover.style.setProperty("--hem",
+      (Math.sin(now / 1050 - 1.15 + st.swayPhase) * 1.6).toFixed(3) + "deg");
   }
   cover.style.setProperty("--model-rot", st.rotY.toFixed(2) + "deg");
   cover.style.setProperty("--model-rot-x", st.rotX.toFixed(2) + "deg");
