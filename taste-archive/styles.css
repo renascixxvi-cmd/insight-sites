@@ -90,7 +90,7 @@ body.idle .chrome{opacity:.07}
   opacity:var(--sheen,0);transform:translateX(var(--sheen-x,0%)) skewX(-8deg)}
 .item .face img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
 .item .shade{position:absolute;inset:0;background:#000;opacity:var(--shade,0);pointer-events:none}
-.item .spine{position:absolute;top:0;bottom:0;width:9px;background-color:#1a1713;background-size:cover;background-position:center;box-shadow:inset 0 0 0 999px rgba(0,0,0,.45)}
+.item .spine{position:absolute;top:0;bottom:0;width:var(--thick,9px);background-color:#1a1713;background-size:cover;background-position:center;box-shadow:inset 0 0 0 999px rgba(0,0,0,.45)}
 .item .spine.l{left:0;transform-origin:left center;transform:rotateY(-74deg)}
 .item .spine.r{right:0;transform-origin:right center;transform:rotateY(74deg)}
 .item .fallback{position:absolute;inset:0;display:flex;align-items:flex-end;padding:12px;
@@ -205,6 +205,196 @@ body.hint-on #shelfHint{opacity:1}
 #rotateBtn{font-size:14px;font-weight:600;padding:12px 26px;border-radius:999px;
   background:var(--ink);color:#141210}
 #exitRotate{position:absolute;top:12px;right:14px;z-index:50}
+
+/* ---------- book: real thickness, page block, hinge ---------- */
+.item.book .face{transform-origin:0 50%;
+  transform:rotateY(calc(var(--open,0)*-4.5deg)) translateZ(1px)} /* pulled book opens a whisper */
+.item .hinge{display:none;position:absolute;top:0;bottom:0;left:0;width:16%;pointer-events:none;
+  background:linear-gradient(90deg,rgba(0,0,0,.5),rgba(0,0,0,.14) 55%,transparent);
+  opacity:calc(.45 + var(--open,0)*.55)}
+.item.book .hinge{display:block}
+.item .pages{position:absolute;top:1.2%;bottom:1.2%;right:0;width:var(--thick,14px);
+  transform-origin:right center;
+  transform:rotateY(calc(74deg - var(--open,0)*20deg));
+  background:
+    repeating-linear-gradient(90deg,#e8e0cc 0 1px,#cfc4a8 1px 2px,#f2ecd9 2px 3px),
+    linear-gradient(180deg,#efe8d4,#d9cfb4);
+  box-shadow:inset -2px 0 3px rgba(60,45,20,.35)}
+.item .page-top{position:absolute;left:1%;right:0;top:0;height:var(--thick,14px);
+  transform-origin:center top;transform:rotateX(76deg);
+  background:repeating-linear-gradient(0deg,#e8e0cc 0 1px,#cfc4a8 1px 2px,#f2ecd9 2px 3px);
+  opacity:calc(.25 + var(--open,0)*.75)}
+
+/* ---------- music: LP disc sliding out of the sleeve ---------- */
+.item.music .face{z-index:2}
+.lp-disc{position:absolute;z-index:1;left:4%;top:4%;width:92%;aspect-ratio:1/1;border-radius:50%;
+  background:
+    radial-gradient(circle,transparent 0 58%,rgba(255,246,230,.10) 72%,transparent 86%),
+    repeating-radial-gradient(circle,#171614 0 2px,#0b0b0a 2px 4px,#1d1c1a 4px 5px);
+  box-shadow:0 18px 44px rgba(0,0,0,.65),inset 0 0 0 1px rgba(236,231,221,.08);
+  transform:translateX(calc(var(--disc-out,0)*27%)) translateY(calc(var(--disc-out,0)*-6%))
+    rotate(var(--disc-rot,0deg))}
+.lp-disc::after{content:"";position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(from 210deg,transparent 0 18%,rgba(255,246,230,.16) 24%,transparent 34%,
+    transparent 58%,rgba(255,246,230,.09) 66%,transparent 76%)}
+.lp-label{position:absolute;left:50%;top:50%;width:34%;aspect-ratio:1/1;border-radius:50%;
+  transform:translate(-50%,-50%);background-color:#8a6a42;background-size:cover;background-position:center;
+  box-shadow:inset 0 0 0 999px rgba(20,14,8,.28),0 0 0 1px rgba(236,231,221,.14)}
+.lp-label::after{content:"";position:absolute;left:50%;top:50%;width:9%;aspect-ratio:1/1;border-radius:50%;
+  transform:translate(-50%,-50%);background:#0a0908;box-shadow:0 0 0 2px rgba(236,231,221,.25)}
+
+/* ---------- furniture: procedural CSS-3D showroom pieces ---------- */
+.item.furniture{aspect-ratio:1/1;height:calc(var(--stage-h)*.6)}
+#shelf[data-cat="furniture"] #shelfFloor{top:80.5%;left:6%;right:6%;
+  background:linear-gradient(90deg,transparent,rgba(246,223,174,.22),transparent)}
+.furn-model{position:absolute;inset:0;transform-style:preserve-3d;
+  transform:rotateX(var(--model-rot-x,3deg)) rotateY(var(--model-rot,0deg))}
+.fm-shadow{position:absolute;left:12%;right:12%;bottom:1%;height:7%;border-radius:50%;
+  background:radial-gradient(50% 50% at 50% 50%,rgba(0,0,0,.72),transparent 70%)}
+.model-shade{display:none}
+.item.furniture .furn-model,.item.fashion .garment-wrap{
+  filter:brightness(calc(1 - var(--shade,0)*.82))}
+/* chair: walnut shell, black leather cushions, chrome star base, ottoman */
+.furn-model.chair .fm-shell{position:absolute;left:16%;top:6%;width:56%;height:58%;border-radius:46% 46% 18% 18%/38% 38% 12% 12%;
+  background:linear-gradient(115deg,#5a3d24,#3a2716 55%,#241708);transform:translateZ(-16px) rotateX(6deg);
+  box-shadow:inset -14px 0 24px rgba(0,0,0,.5),inset 8px 0 18px rgba(255,226,180,.12)}
+.fm-cushion{position:absolute;border-radius:16px;
+  background:linear-gradient(150deg,#3d3a36,#171615 58%,#0d0c0b);
+  box-shadow:inset 0 2px 3px rgba(255,246,230,.18),inset 0 -10px 18px rgba(0,0,0,.65),0 14px 26px rgba(0,0,0,.5)}
+.furn-model.chair .head{left:27%;top:9%;width:34%;height:17%;transform:translateZ(6px) rotateX(8deg)}
+.furn-model.chair .back{left:24%;top:28%;width:40%;height:24%;transform:translateZ(10px) rotateX(5deg)}
+.furn-model.chair .seat{left:22%;top:53%;width:44%;height:13%;border-radius:12px;
+  transform:translateZ(22px) rotateX(38deg);transform-origin:center top}
+.fm-arm{position:absolute;top:44%;width:11%;height:22%;border-radius:12px;
+  background:linear-gradient(160deg,#45413c,#141312);box-shadow:inset 0 2px 3px rgba(255,246,230,.16),0 12px 22px rgba(0,0,0,.5)}
+.arm-l{left:14%;transform:translateZ(14px) rotateY(14deg)}
+.arm-r{right:26%;transform:translateZ(14px) rotateY(-14deg)}
+.fm-stem{position:absolute;left:42%;top:66%;width:3.5%;height:15%;
+  background:linear-gradient(90deg,#6f6a60,#d8d2c4,#55504a)}
+.fm-star{position:absolute;left:26%;top:82%;width:36%;height:2.6%;border-radius:99px;
+  background:linear-gradient(180deg,#cfc8ba,#5a564e);transform-origin:center}
+.fm-star.s1{transform:rotateZ(4deg)}.fm-star.s2{transform:rotateZ(-5deg) scaleX(.82)}
+.fm-star.s3{transform:rotateY(62deg)}
+.fm-ottoman{position:absolute;right:2%;bottom:6%;width:34%;height:30%;transform:translateZ(34px)}
+.fm-ottoman .otto-top{inset:0 0 42% 0;transform:rotateX(30deg);transform-origin:center top}
+.fm-ottoman .otto-stem{left:47%;top:52%;height:34%}
+/* table: free-form glass top over two sculptural walnut legs */
+.fm-glass{position:absolute;left:4%;top:34%;width:92%;height:30%;border-radius:48% 52% 55% 45%/62% 58% 42% 38%;
+  background:linear-gradient(125deg,rgba(214,232,226,.34),rgba(150,180,172,.10) 45%,rgba(230,242,238,.22));
+  box-shadow:inset 0 0 0 1px rgba(230,242,238,.4),inset -18px -10px 30px rgba(190,220,210,.14),0 22px 34px rgba(0,0,0,.45);
+  transform:rotateX(58deg);transform-origin:center}
+.fm-glass-edge{position:absolute;left:6%;top:47%;width:88%;height:3px;border-radius:99px;
+  background:linear-gradient(90deg,transparent,rgba(220,238,232,.55),transparent)}
+.fm-leg{position:absolute;top:46%;width:17%;height:42%;
+  background:linear-gradient(160deg,#6b4a2e,#3a2716 60%,#20140a);
+  box-shadow:inset -8px 0 16px rgba(0,0,0,.5),inset 5px 0 10px rgba(255,226,180,.12)}
+.leg-a{left:30%;clip-path:polygon(38% 0,92% 6%,58% 100%,4% 100%,30% 46%);transform:translateZ(8px)}
+.leg-b{right:28%;clip-path:polygon(8% 6%,62% 0,70% 46%,96% 100%,42% 100%);transform:translateZ(-8px)}
+.fm-pivot{position:absolute;left:48.5%;top:62%;width:3%;aspect-ratio:1/1;border-radius:50%;
+  background:radial-gradient(circle at 35% 32%,#e8e2d4,#7a756a 70%);transform:translateZ(14px)}
+/* lamp: Carrara marble block, steel arc, aluminium shade, warm glow */
+.fm-arc{position:absolute;inset:2% 0 8% 0;width:100%;height:90%}
+.fm-marble{position:absolute;left:8%;bottom:3%;width:27%;height:17%;border-radius:3px;
+  background:linear-gradient(140deg,#f2eee6,#cfc9bc 55%,#a49c8c);
+  box-shadow:inset -10px 0 18px rgba(90,80,60,.35),inset 0 2px 3px rgba(255,255,255,.8),0 16px 28px rgba(0,0,0,.55);
+  transform:translateZ(10px) rotateY(-10deg)}
+.fm-marble::before{content:"";position:absolute;inset:0;border-radius:3px;opacity:.5;
+  background:linear-gradient(115deg,transparent 42%,rgba(120,112,96,.35) 46%,transparent 52%),
+    linear-gradient(70deg,transparent 62%,rgba(120,112,96,.28) 66%,transparent 72%)}
+.fm-hole{position:absolute;left:42%;top:34%;width:17%;aspect-ratio:1/1;border-radius:50%;
+  background:radial-gradient(circle,#3a362e 55%,#8a8378 78%,transparent 82%)}
+.fm-shade{position:absolute;right:3%;top:13%;width:24%;height:15%;
+  clip-path:polygon(22% 0,78% 0,100% 100%,0 100%);
+  background:linear-gradient(160deg,#e8e4da,#9b958a 55%,#55504a);
+  box-shadow:0 14px 26px rgba(0,0,0,.5);transform:translateZ(16px) rotateZ(9deg)}
+.fm-glow{position:absolute;right:-6%;top:22%;width:44%;height:52%;pointer-events:none;
+  background:radial-gradient(50% 42% at 50% 18%,rgba(246,223,174,.42),transparent 70%)}
+
+/* ---------- fashion: garments hanging on a rail ---------- */
+#rail{display:none;position:absolute;left:5%;right:5%;top:14.5%;height:3px;border-radius:99px;z-index:1;
+  background:linear-gradient(180deg,#8a8378,#3a362e);box-shadow:0 6px 14px rgba(0,0,0,.6)}
+#shelf[data-cat="fashion"] #rail{display:block}
+#shelf[data-cat="fashion"] #shelfFloor{display:none}
+.item.fashion{top:14.5%;aspect-ratio:3/4.1;height:calc(var(--stage-h)*.64);transform-origin:50% 0}
+.garment-wrap{position:absolute;inset:0;transform-origin:50% 0;
+  transform:rotateZ(var(--sway,0deg))}
+.hanger{position:absolute;left:50%;top:0;width:62%;height:9%;transform:translateX(-50%);z-index:3}
+.hanger .hook{position:absolute;left:50%;top:-46%;width:13%;aspect-ratio:1/1.25;
+  border:2.5px solid #a49c8c;border-bottom:0;border-radius:99px 99px 0 0;transform:translateX(-50%) rotate(8deg)}
+.hanger .shoulder-l,.hanger .shoulder-r{position:absolute;top:52%;width:54%;height:3px;border-radius:99px;
+  background:linear-gradient(180deg,#7a6a52,#4a3a26)}
+.hanger .shoulder-l{left:0;transform-origin:right center;transform:rotate(13deg)}
+.hanger .shoulder-r{right:0;transform-origin:left center;transform:rotate(-13deg)}
+.hanger.clip .bar{position:absolute;left:4%;right:4%;top:58%;height:4px;border-radius:99px;
+  background:linear-gradient(180deg,#7a6a52,#4a3a26)}
+.hanger .clip-l,.hanger .clip-r{position:absolute;top:58%;width:7%;height:52%;border-radius:2px;
+  background:linear-gradient(180deg,#cfc8ba,#6f6a60)}
+.hanger .clip-l{left:14%}.hanger .clip-r{right:14%}
+.garment-body{position:absolute;left:6%;right:6%;top:7.5%;bottom:0;overflow:hidden;
+  background-color:#2a2723;background-size:cover;background-position:center 18%;
+  transform-origin:50% 0;transform:rotateZ(var(--cloth,0deg)) skewX(calc(var(--cloth,0deg)*.6));
+  filter:drop-shadow(0 26px 30px rgba(0,0,0,.55))}
+.knit-cream .garment-body{clip-path:polygon(36% 0,64% 0,78% 4%,96% 16%,90% 58%,82% 56%,80% 100%,20% 100%,18% 56%,10% 58%,4% 16%,22% 4%)}
+.knit-charcoal .garment-body{clip-path:polygon(37% 0,63% 0,76% 3%,94% 14%,88% 62%,80% 60%,79% 100%,21% 100%,20% 60%,12% 62%,6% 14%,24% 3%)}
+.jeans .garment-body{left:16%;right:16%;top:10%;
+  clip-path:polygon(4% 0,96% 0,92% 100%,58% 100%,50% 34%,42% 100%,8% 100%)}
+.knit-tex{position:absolute;inset:0;pointer-events:none;mix-blend-mode:overlay}
+.knit-cream .knit-tex{opacity:.5;
+  background:repeating-linear-gradient(90deg,rgba(120,95,60,.35) 0 3px,transparent 3px 9px,rgba(255,250,238,.4) 9px 12px,transparent 12px 18px),
+    repeating-linear-gradient(0deg,rgba(120,95,60,.18) 0 2px,transparent 2px 6px)}
+.knit-charcoal .knit-tex{opacity:.42;
+  background:repeating-linear-gradient(90deg,rgba(0,0,0,.5) 0 2px,transparent 2px 5px),
+    repeating-linear-gradient(0deg,rgba(255,255,255,.10) 0 1px,transparent 1px 4px)}
+.denim-stitch{position:absolute;inset:4% 6%;pointer-events:none;border:2px dashed rgba(216,164,92,.75);
+  border-top:0;border-radius:0 0 18px 18px;opacity:.85}
+.cloth-shade{position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(90deg,rgba(0,0,0,.42),transparent 24%,rgba(255,246,230,.10) 50%,transparent 76%,rgba(0,0,0,.46)),
+    linear-gradient(180deg,rgba(0,0,0,.28),transparent 16%,transparent 82%,rgba(0,0,0,.34))}
+
+/* ---------- detail objects: 3D viewer / hanger / turntable ---------- */
+#detailModel{display:none;position:relative;z-index:1;width:min(88%,calc(var(--stage-h)*1.05));
+  aspect-ratio:1/1;perspective:1100px;touch-action:none;cursor:grab}
+#detailModel:active{cursor:grabbing}
+#detail[data-cat="furniture"] #detailModel,#detail[data-cat="fashion"] #detailModel{display:block}
+#detail[data-cat="fashion"] #detailModel{width:min(62%,calc(var(--stage-h)*.72));aspect-ratio:3/4.1}
+#detailModel .furn-model{transform:rotateX(var(--model-rot-x,4deg)) rotateY(var(--model-rot,-16deg))}
+#detailModel .garment-wrap{transform:rotateZ(var(--sway,0deg))}
+#detailThumb{position:absolute;left:5%;bottom:6%;z-index:3;width:17%;aspect-ratio:1/1;object-fit:cover;
+  border-radius:4px;border:1px solid var(--line);box-shadow:0 16px 34px rgba(0,0,0,.6)}
+#detailToggle{position:absolute;right:5%;bottom:6%;z-index:4}
+#detail.show-photo #detailImg{display:block}
+#detail[data-cat="furniture"] #detailCover,#detail[data-cat="fashion"] #detailCover{cursor:grab}
+#turntable{display:none;position:relative;z-index:1;width:min(86%,calc(var(--stage-h)*1.02));aspect-ratio:1/1;
+  border-radius:14px;background:linear-gradient(155deg,#26221d,#141210 60%,#0d0b09);
+  box-shadow:0 44px 90px rgba(0,0,0,.75),inset 0 1px 0 rgba(236,231,221,.12);touch-action:none;cursor:pointer}
+#detail[data-cat="music"] #turntable{display:block}
+#detail[data-cat="music"] #detailDisc{display:none}
+.platter{position:absolute;left:6%;top:7%;width:80%;aspect-ratio:1/1;border-radius:50%;
+  background:radial-gradient(circle,#2e2a25 0 62%,#1a1713 63% 78%,#3a352e 79% 80%,#12100e 81%);
+  box-shadow:0 24px 50px rgba(0,0,0,.7),inset 0 0 0 1px rgba(236,231,221,.10)}
+.tt-disc{position:absolute;inset:2.5%;border-radius:50%;
+  background:repeating-radial-gradient(circle,#171614 0 2px,#0b0b0a 2px 4px,#1f1e1c 4px 5px);
+  box-shadow:inset 0 0 0 1px rgba(236,231,221,.08);
+  transform:rotate(var(--disc-rot,0deg))}
+.tt-disc::after{content:"";position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(from 205deg,transparent 0 16%,rgba(255,246,230,.15) 23%,transparent 33%,
+    transparent 57%,rgba(255,246,230,.08) 65%,transparent 75%)}
+.tt-label{position:absolute;left:50%;top:50%;width:33%;aspect-ratio:1/1;border-radius:50%;
+  transform:translate(-50%,-50%);background-color:#8a6a42;background-size:cover;background-position:center;
+  box-shadow:inset 0 0 0 999px rgba(20,14,8,.28),0 0 0 1px rgba(236,231,221,.14)}
+.tt-label::after{content:"";position:absolute;left:50%;top:50%;width:8%;aspect-ratio:1/1;border-radius:50%;
+  transform:translate(-50%,-50%);background:#d8d2c4}
+.tonearm{position:absolute;right:7%;top:6%;width:9%;aspect-ratio:1/1;border-radius:50%;
+  background:radial-gradient(circle at 38% 34%,#4a453e,#171512 72%);
+  box-shadow:0 10px 22px rgba(0,0,0,.6);transform-origin:50% 50%;
+  transform:rotate(24deg);transition:transform 1.5s var(--ease-out)}
+#detail.playing .tonearm{transform:rotate(-7deg)} /* needle settles onto the groove */
+.tonearm .arm{position:absolute;left:44%;top:88%;width:11%;height:340%;border-radius:99px;
+  background:linear-gradient(90deg,#6f6a60,#d8d2c4,#55504a);transform-origin:top center;transform:rotate(13deg)}
+.tonearm .head{position:absolute;left:6%;top:392%;width:34%;height:52%;border-radius:3px;
+  background:linear-gradient(160deg,#3a362e,#141210);transform:rotate(28deg)}
+.tt-hint{position:absolute;left:0;right:0;bottom:4.5%;text-align:center;font-size:11px;
+  letter-spacing:.14em;color:var(--muted)}
 
 @media (prefers-reduced-motion:reduce){
   *{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}

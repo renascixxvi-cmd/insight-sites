@@ -113,6 +113,7 @@
   <!-- ===== Shelf ===== -->
   <section id="shelf" hidden aria-label="카테고리 선반">
     <div id="shelfStage">
+      <div id="rail" aria-hidden="true"></div>
       <div id="track"></div>
       <div id="shelfFloor"></div>
       <div id="emptyState" hidden>
@@ -140,7 +141,18 @@
   <!-- ===== Detail ===== -->
   <section id="detail" hidden aria-label="상세">
     <div id="detailBg"></div>
-    <div id="detailCover"><div id="detailDisc" aria-hidden="true"></div><img id="detailImg" alt=""></div>
+    <div id="detailCover">
+      <div id="detailDisc" aria-hidden="true"></div>
+      <div id="turntable" aria-hidden="true">
+        <div class="platter"><div class="tt-disc"><div class="tt-label"></div></div></div>
+        <div class="tonearm"><span class="arm"></span><span class="head"></span></div>
+        <div class="tt-hint">눌러서 재생 · 정지</div>
+      </div>
+      <div id="detailModel" aria-hidden="true"></div>
+      <img id="detailImg" alt="">
+      <img id="detailThumb" alt="" hidden>
+      <button id="detailToggle" class="ghost" type="button" hidden>사진 보기</button>
+    </div>
     <article id="detailInfo">
       <p class="detail-cat" id="dCat"></p>
       <h1 id="dTitle"></h1>
