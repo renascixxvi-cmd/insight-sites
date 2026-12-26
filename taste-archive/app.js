@@ -78,7 +78,7 @@ async function loadData() {
       if (res.ok) {
         const rows = await res.json();
         if (Array.isArray(rows) && rows.length) {
-          allItems = rows.map((r) => ({
+          const live = rows.map((r) => ({
             id: r.id,
             category: r.category,
             title: r.title,
@@ -96,6 +96,10 @@ async function loadData() {
             backImageUrl: r.back_image_url || "",
             metadata: r.metadata || {}
           }));
+          const liveCats = new Set(live.map((i) => i.category));
+          const fallback = (Array.isArray(window.TASTE_DATA) ? window.TASTE_DATA : [])
+            .filter((i) => !liveCats.has(i.category));
+          allItems = [...live, ...fallback];
         }
       }
     } catch (e) { /* fall back to embedded example data */ }
