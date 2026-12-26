@@ -1011,6 +1011,11 @@ document.querySelectorAll(".obj").forEach((el) => {
 $("#backToRoom").addEventListener("click", backToRoom);
 $("#backToShelf").addEventListener("click", backToShelf);
 document.addEventListener("keydown", (e) => {
+  const inbox = $("#inboxModal");
+  if (inbox && !inbox.hidden) {
+    if (e.key === "Escape") closeInboxModal();
+    return;
+  }
   if (!detailEl.hidden && e.key === "Escape") backToShelf();
   else if (!shelfEl.hidden && e.key === "Escape") backToRoom();
   else if (!shelfEl.hidden && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
@@ -1022,6 +1027,174 @@ document.addEventListener("keydown", (e) => {
     openDetail(shelfItems[Math.round(pos)]);
   }
 });
+
+/* ---------------- inbox (link-drop & candidate -> confirmed) ---------------- */
+const OWNER_KEY_STORAGE = "taste_archive_owner_key";
+function getOwnerKey() {
+  try { return localStorage.getItem(OWNER_KEY_STORAGE) || ""; } catch (e) { return ""; }
+}
+function setOwnerKey(k) {
+  try { if (k) localStorage.setItem(OWNER_KEY_STORAGE, k); else localStorage.removeItem(OWNER_KEY_STORAGE); } catch (e) {}
+}
+async function callCurate(payload, keyOverride) {
+  const key = keyOverride || getOwnerKey();
+  if (!CONFIG.supabaseUrl || !key) throw new Error("큐레이션 키가 필요합니다.");
+  const base = CONFIG.supabaseUrl.replace(/\/+$/, "");
+  const res = await fetch(`${base}/functions/v1/taste-curate`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-api-key": key },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+function renderInboxCandidates(candidates, counts) {
+  const listEl = $("#inboxList");
+  const countsEl = $("#inboxCounts");
+  if (countsEl && counts) {
+    countsEl.textContent = `후보 ${counts.candidate ?? candidates.length}개 · 확정 ${counts.confirmed ?? 0}개`;
+  }
+  if (!candidates.length) {
+    listEl.innerHTML = `<div class="inbox-empty">대기 중인 후보가 없습니다.<br>위에서 링크를 던지거나 AI 에이전트(피클 등)가 가져오면 여기에 쌓입니다.</div>`;
+    return;
+  }
+  listEl.innerHTML = candidates.map((c) => {
+    const catLabel = (CATEGORIES[c.category] && CATEGORIES[c.category].label) || c.category;
+    const src = [c.source, c.imported_by].filter(Boolean).join(" · ");
+    const thumb = c.image_url
+      ? `<img class="inbox-thumb" src="${escapeHtml(c.image_url)}" alt="" loading="lazy">`
+      : `<div class="inbox-thumb"></div>`;
+    return `<div class="inbox-card" data-id="${c.id}">
+      ${thumb}
+      <div class="inbox-meta">
+        <div class="inbox-meta-top">
+          <span class="inbox-cat-pill">${escapeHtml(catLabel)}</span>
+          <span>${escapeHtml(c.creator || src || "")}</span>
+        </div>
+        <div class="inbox-item-title">${escapeHtml(c.title)}</div>
+        ${c.why ? `<div class="inbox-item-why">${escapeHtml(c.why)}</div>` : ""}
+      </div>
+      <div class="inbox-card-actions">
+        <button class="inbox-confirm" type="button" data-act="confirm" data-id="${c.id}">확정</button>
+        <button class="inbox-archive" type="button" data-act="archive" data-id="${c.id}">보관</button>
+      </div>
+    </div>`;
+  }).join("");
+}
+async function refreshInbox(keyOverride) {
+  const data = await callCurate({ action: "list" }, keyOverride);
+  renderInboxCandidates(data.candidates || [], data.counts);
+  return data;
+}
+function setInboxUnlocked(unlocked) {
+  $("#inboxUnlockForm").hidden = unlocked;
+  $("#inboxBody").hidden = !unlocked;
+  $("#inboxLockBtn").hidden = !unlocked;
+}
+async function openInboxModal() {
+  const modal = $("#inboxModal");
+  if (!modal) return;
+  modal.hidden = false;
+  $("#inboxLockMsg").textContent = "";
+  $("#inboxFormMsg").textContent = "";
+  const saved = getOwnerKey();
+  if (saved) {
+    setInboxUnlocked(true);
+    try {
+      await refreshInbox(saved);
+    } catch (e) {
+      setOwnerKey("");
+      setInboxUnlocked(false);
+      $("#inboxLockMsg").textContent = "저장된 키가 유효하지 않습니다. 다시 입력해 주세요.";
+      $("#inboxLockMsg").classList.add("err");
+    }
+  } else {
+    setInboxUnlocked(false);
+    setTimeout(() => $("#inboxKeyInput").focus(), 40);
+  }
+}
+function closeInboxModal() {
+  const modal = $("#inboxModal");
+  if (modal) modal.hidden = true;
+}
+(function initInbox() {
+  const openBtn = $("#openInbox");
+  if (!openBtn) return;
+  openBtn.addEventListener("click", openInboxModal);
+  $("#closeInbox").addEventListener("click", closeInboxModal);
+  $("#inboxModal").addEventListener("click", (e) => {
+    if (e.target.id === "inboxModal") closeInboxModal();
+  });
+  $("#inboxLockBtn").addEventListener("click", () => {
+    setOwnerKey("");
+    setInboxUnlocked(false);
+    $("#inboxKeyInput").value = "";
+    $("#inboxCounts").textContent = "링크를 던지거나 에이전트가 보낸 후보를 확정합니다";
+  });
+  $("#inboxUnlockForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const key = $("#inboxKeyInput").value.trim();
+    const msg = $("#inboxLockMsg");
+    msg.classList.remove("err");
+    msg.textContent = "확인 중...";
+    try {
+      await refreshInbox(key);
+      setOwnerKey(key);
+      setInboxUnlocked(true);
+      msg.textContent = "";
+    } catch (err) {
+      msg.textContent = "키가 올바르지 않습니다.";
+      msg.classList.add("err");
+    }
+  });
+  $("#inboxLinkForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const url = $("#inboxUrl").value.trim();
+    const category = $("#inboxCat").value || undefined;
+    const why = $("#inboxWhy").value.trim() || undefined;
+    const btn = $("#inboxAddBtn"), msg = $("#inboxFormMsg");
+    if (!url) return;
+    btn.disabled = true;
+    msg.classList.remove("err");
+    msg.textContent = "링크를 분석해 후보로 정리 중...";
+    try {
+      const r = await callCurate({ action: "link", url, category, why });
+      $("#inboxUrl").value = "";
+      $("#inboxWhy").value = "";
+      msg.textContent = r.action === "skipped"
+        ? "이미 확정/보관된 항목입니다."
+        : "후보 목록에 담았습니다.";
+      await refreshInbox();
+    } catch (err) {
+      msg.textContent = `등록 실패: ${err.message}`;
+      msg.classList.add("err");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  $("#inboxRefresh").addEventListener("click", () => refreshInbox().catch(() => {}));
+  $("#inboxList").addEventListener("click", async (e) => {
+    const btn = e.target.closest("button[data-act]");
+    if (!btn) return;
+    const act = btn.dataset.act;
+    const id = Number(btn.dataset.id);
+    btn.disabled = true;
+    try {
+      await callCurate({ action: act, id });
+      await refreshInbox();
+      if (act === "confirm") {
+        await loadData();
+        if (!shelfEl.hidden && currentCat) buildShelf(currentCat, 0.4);
+      }
+    } catch (err) {
+      const msg = $("#inboxFormMsg");
+      msg.textContent = `처리 실패: ${err.message}`;
+      msg.classList.add("err");
+      btn.disabled = false;
+    }
+  });
+})();
 
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) =>

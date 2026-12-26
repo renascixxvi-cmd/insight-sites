@@ -214,6 +214,56 @@
     </header>
   </section>
 
+  <!-- ===== Inbox (link-drop & candidate -> confirmed curation) ===== -->
+  <section id="inboxModal" hidden aria-label="취향 인박스">
+    <div class="inbox-panel">
+      <header class="inbox-head">
+        <div>
+          <div class="inbox-title">취향 인박스</div>
+          <div class="inbox-sub" id="inboxCounts">링크를 던지거나 에이전트가 보낸 후보를 확정합니다</div>
+        </div>
+        <div class="inbox-head-actions">
+          <button class="ghost" id="inboxLockBtn" type="button" hidden>잠금</button>
+          <button class="ghost" id="closeInbox" type="button">닫기</button>
+        </div>
+      </header>
+
+      <form id="inboxUnlockForm" class="inbox-lock">
+        <p class="inbox-lock-desc">JUNHEE 전용 큐레이션 키를 입력하면 후보 확인·확정 및 링크 등록이 열립니다. (이 기기 브라우저에만 저장됩니다)</p>
+        <div class="inbox-row">
+          <input id="inboxKeyInput" type="password" placeholder="ta_owner_..." autocomplete="off" required>
+          <button class="inbox-primary" type="submit">열기</button>
+        </div>
+        <p class="inbox-msg" id="inboxLockMsg"></p>
+      </form>
+
+      <div id="inboxBody" hidden>
+        <form id="inboxLinkForm" class="inbox-link-form">
+          <div class="inbox-row">
+            <input id="inboxUrl" type="url" placeholder="링크 붙여넣기 (무신사 · 교보 · 왓차 · 유튜브 등)" required>
+            <select id="inboxCat" aria-label="카테고리">
+              <option value="">자동</option>
+              <option value="book">도서</option>
+              <option value="film">영화</option>
+              <option value="music">음악</option>
+              <option value="fashion">패션</option>
+              <option value="furniture">가구</option>
+            </select>
+            <button class="inbox-primary" type="submit" id="inboxAddBtn">후보 담기</button>
+          </div>
+          <input id="inboxWhy" type="text" placeholder="왜 좋았는지 한 줄 메모 (선택)">
+          <p class="inbox-msg" id="inboxFormMsg"></p>
+        </form>
+
+        <div class="inbox-list-head">
+          <span>대기 중인 후보</span>
+          <button class="ghost" id="inboxRefresh" type="button">새로고침</button>
+        </div>
+        <div id="inboxList" class="inbox-list"></div>
+      </div>
+    </div>
+  </section>
+
   <!-- ===== Portrait guidance ===== -->
   <div id="rotateGuide" hidden>
     <p>가로로 보면 방이 펼쳐져요</p>
