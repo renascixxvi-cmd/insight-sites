@@ -63,6 +63,7 @@ function checkCenterTick() {
 
 /* ---------------- data loading (Supabase-ready) ---------------- */
 async function loadData() {
+  updateRoomCounts();
   if (CONFIG.supabaseUrl && CONFIG.supabaseAnonKey) {
     try {
       const base = CONFIG.supabaseUrl.replace(/\/+$/, "");
@@ -104,10 +105,116 @@ async function loadData() {
       }
     } catch (e) { /* fall back to embedded example data */ }
   }
+  updateRoomCounts();
+}
+
+function updateRoomCounts() {
+  const counts = {};
+  for (const it of allItems) counts[it.category] = (counts[it.category] || 0) + 1;
+  document.querySelectorAll(".obj-count[data-count]").forEach((el) => {
+    const n = counts[el.dataset.count] || 0;
+    el.textContent = n > 0 ? ` · ${n}` : "";
+  });
+}
+
+/* ---------------- room atmosphere: subtle 3D parallax + volumetric spotlight dust ---------------- */
+let roomAtmosRaf = null;
+function startRoomAtmosphere() {
+  if (REDUCED || roomAtmosRaf !== null || roomEl.hidden) return;
+  const stageEl = $("#roomStage");
+  const canvas = $("#roomDust");
+  if (!stageEl || !canvas) return;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  if (!canvas._motes) {
+    // 36 whisper-soft dust motes drifting inside the 5 overhead spotlight cones
+    const cones = [0.16, 0.35, 0.538, 0.715, 0.885];
+    canvas._motes = Array.from({ length: 36 }, (_, idx) => {
+      const cx = cones[idx % cones.length];
+      return {
+        cx,
+        ox: (Math.random() - 0.5) * 0.14,
+        y: 0.13 + Math.random() * 0.68,
+        r: 0.7 + Math.random() * 1.45,
+        vy: -(0.005 + Math.random() * 0.011),
+        vx: (Math.random() - 0.5) * 0.004,
+        phase: Math.random() * Math.PI * 2,
+        speed: 0.6 + Math.random() * 1.1,
+        alpha: 0.10 + Math.random() * 0.22,
+      };
+    });
+  }
+  const ptr = (canvas._ptr = canvas._ptr || { tx: 0, ty: 0, x: 0, y: 0 });
+  if (!canvas._wired) {
+    canvas._wired = true;
+    roomEl.addEventListener("pointermove", (e) => {
+      if (roomEl.hidden || roomEl.classList.contains("zooming")) return;
+      const r = roomEl.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const nx = ((e.clientX - r.left) / r.width) * 2 - 1;
+      const ny = ((e.clientY - r.top) / r.height) * 2 - 1;
+      ptr.tx = Math.max(-1, Math.min(1, nx));
+      ptr.ty = Math.max(-1, Math.min(1, ny));
+      roomEl.classList.add("parallax-live");
+    }, { passive: true });
+    roomEl.addEventListener("pointerleave", () => { ptr.tx = 0; ptr.ty = 0; }, { passive: true });
+  }
+
+  let last = performance.now();
+  function tick(now) {
+    if (roomEl.hidden) { roomAtmosRaf = null; return; }
+    const dt = Math.min((now - last) / 1000 || 0.016, 0.05);
+    last = now;
+
+    // Smooth critically-damped spatial parallax (freezes during dolly zoom)
+    if (!roomEl.classList.contains("zooming")) {
+      const ease = 1 - Math.exp(-dt * 4.2);
+      ptr.x += (ptr.tx - ptr.x) * ease;
+      ptr.y += (ptr.ty - ptr.y) * ease;
+      stageEl.style.setProperty("--px", (-ptr.x * 9).toFixed(2) + "px");
+      stageEl.style.setProperty("--py", (-ptr.y * 4.5).toFixed(2) + "px");
+      stageEl.style.setProperty("--ry", (ptr.x * 0.85).toFixed(3) + "deg");
+      stageEl.style.setProperty("--rx", (-ptr.y * 0.45).toFixed(3) + "deg");
+    }
+
+    // Resize canvas cleanly to stage
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
+    const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+
+    ctx.clearRect(0, 0, w, h);
+    if (!roomEl.classList.contains("zooming")) {
+      const t = now / 1000;
+      for (const m of canvas._motes) {
+        m.y += m.vy * dt;
+        m.ox += (m.vx + Math.sin(t * m.speed + m.phase) * 0.0022) * dt;
+        if (m.y < 0.12) { m.y = 0.81; m.ox = (Math.random() - 0.5) * 0.14; }
+        if (Math.abs(m.ox) > 0.11) m.ox *= 0.96;
+        const px = (m.cx + m.ox) * w;
+        const py = m.y * h;
+        const twinkle = 0.55 + 0.45 * Math.sin(t * m.speed * 1.6 + m.phase);
+        const fadeEdge = Math.min(1, (m.y - 0.12) * 7, (0.82 - m.y) * 5);
+        const a = m.alpha * twinkle * Math.max(0, fadeEdge);
+        const rad = m.r * dpr;
+        const g = ctx.createRadialGradient(px, py, 0, px, py, rad * 2.8);
+        g.addColorStop(0, `rgba(255,244,216,${a.toFixed(3)})`);
+        g.addColorStop(1, "rgba(255,244,216,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(px, py, rad * 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    roomAtmosRaf = requestAnimationFrame(tick);
+  }
+  roomAtmosRaf = requestAnimationFrame(tick);
 }
 
 /* ---------------- room decoration ---------------- */
 function decorateRoom() {
+  startRoomAtmosphere();
   const spinesEl = $("#spines"), crateEl = $("#crate"), garmentsEl = $("#garments");
   if (!spinesEl && !crateEl && !garmentsEl) return;
   const spineColors = ["#6b4a3a","#44546a","#7a6a52","#5a4632","#3f5a4a","#8a6a42","#6b3a3a","#4a4a42","#71563a","#39424e"];
@@ -152,9 +259,9 @@ function decorateRoom() {
    per-category physics. */
 const ENTRY = {
   // dur/stagger in ms; roomMs = dolly before the room is put away
-  book:      { dur: 800, stagger: 48, roomMs: 1080 },
-  music:     { dur: 740, stagger: 54, roomMs: 1040 },
-  film:      { dur: 920, stagger: 44, roomMs: 1180 },
+  book:      { dur: 840, stagger: 50, roomMs: 1120 },
+  music:     { dur: 760, stagger: 54, roomMs: 1080 },
+  film:      { dur: 940, stagger: 44, roomMs: 1180 },
   fashion:   { dur: 900, stagger: 60, roomMs: 1120 },
   furniture: { dur: 950, stagger: 60, roomMs: 1120 }
 };
@@ -165,18 +272,21 @@ function openCategory(cat, objEl) {
   const token = ++navToken;
   currentCat = cat;
   hapticsArmed = true; // the tap that opens a category arms the arrival tick
-  if (objEl) {
+  const stage = $("#roomStage");
+  if (objEl && stage) {
     const r = objEl.getBoundingClientRect(), st = $("#stage").getBoundingClientRect();
     const ox = ((r.left + r.width / 2 - st.left) / st.width) * 100;
     const oy = ((r.top + r.height * 0.44 - st.top) / st.height) * 100;
-    $("#roomSvg").style.transformOrigin = `${ox}% ${oy}%`;
+    stage.style.transformOrigin = `${ox}% ${oy}%`;
   }
   roomEl.dataset.cat = cat;
+  roomEl.classList.remove("parallax-live");
   roomEl.classList.add("zooming");
-  const reveal = REDUCED ? 40 : 560; // shelf fades in over the still-dollying room
+  const reveal = REDUCED ? 40 : 480; // shelf emerges mid-dolly for seamless depth handoff
   setTimeout(() => {
     if (token !== navToken) return;
     buildShelf(cat);
+    shelfEl.classList.remove("receded");
     shelfEl.hidden = false;
     requestAnimationFrame(() => shelfEl.classList.add("shelf-in"));
     wakeChrome();
@@ -199,20 +309,21 @@ function backToRoom() {
   detailEl.hidden = true;
   detailEl.classList.remove("open");
   // putting it back: room reappears close and dim, shelf fades off it
-  // while the camera pulls back to the panorama
+  // while the camera pulls smoothly back to the full gallery panorama
   roomEl.hidden = false;
-  roomEl.classList.remove("zooming");
-  const svg = $("#roomSvg");
-  if (!REDUCED) {
-    svg.style.transition = "none";
-    svg.style.transform = "scale(1.48)";
-    svg.style.filter = "brightness(.55)";
-    void svg.getBoundingClientRect();
-    svg.style.transition = "";
-    requestAnimationFrame(() => { svg.style.transform = ""; svg.style.filter = ""; });
+  roomEl.classList.remove("zooming", "parallax-live");
+  const stage = $("#roomStage");
+  if (stage && !REDUCED) {
+    stage.style.transition = "none";
+    stage.style.transform = "scale(1.42)";
+    stage.style.filter = "brightness(.48) blur(1.8px)";
+    void stage.getBoundingClientRect();
+    stage.style.transition = "";
+    requestAnimationFrame(() => { stage.style.transform = ""; stage.style.filter = ""; });
   }
-  shelfEl.classList.remove("shelf-in", "entering");
-  setTimeout(() => { if (token === navToken) shelfEl.hidden = true; }, REDUCED ? 40 : 560);
+  startRoomAtmosphere();
+  shelfEl.classList.remove("shelf-in", "entering", "receded");
+  setTimeout(() => { if (token === navToken) shelfEl.hidden = true; }, REDUCED ? 40 : 620);
   wakeChrome();
 }
 
@@ -418,18 +529,20 @@ function layoutShelf() {
     /* category entry choreography, layered on the resting layout.
        q = 1 at arrival start, easing to 0 with a long tail; every
        offset vanishes at q=0 so browsing physics is untouched. */
-    let ex = 0, ey = 0, erx = 0, erz = 0, esc = 1, eop = 1, ery = 0;
+    let ex = 0, ey = 0, ez = 0, erx = 0, erz = 0, esc = 1, eop = 1, ery = 0;
     if (entry) {
       const cfg = ENTRY[entry.cat];
       const delay = entry.cat === "music" ? i * cfg.stagger : abs * cfg.stagger;
       const p = Math.max(0, Math.min(1, (nowMs - entry.start - delay) / cfg.dur));
       const ease = 1 - Math.pow(1 - p, 3), q = 1 - ease, a = entry.amp;
       if (entry.cat === "book") {
-        // books rise from the shelf and straighten; neighbors part
-        ey = q * stageH * 0.045 * a;
-        erz = (off === 0 ? -1.8 : Math.sign(off) * 2.6) * q * a;
-        ex = -Math.sign(off) * q * 12 * a;
-        esc = 1 - q * 0.04 * a; eop = 1 - q * 0.82;
+        // books glide smoothly out from the bookcase and turn into YES24 3/4 view
+        ey = q * stageH * 0.042 * a;
+        ez = -q * 72 * a;
+        ery = (off === 0 ? 22 : Math.sign(off) * 14) * q * a;
+        erz = (off === 0 ? -1.4 : Math.sign(off) * 2.2) * q * a;
+        ex = -Math.sign(off) * q * 16 * a;
+        esc = 1 - q * 0.04 * a; eop = 1 - q * 0.85;
       } else if (entry.cat === "music") {
         // thumbing the crate: sleeves flip forward in sequence,
         // the center LP lifts out and settles back
@@ -451,11 +564,11 @@ function layoutShelf() {
     }
     const ty = currentCat === "fashion" ? "0%" : "-100%"; // garments hang from the rail
     // Fashion uses true WebGL 3D rotation inside each canvas, so keep CSS plane flat in Y
-    const cssRotY = currentCat === "fashion" ? 0 : rotY;
+    const cssRotY = currentCat === "fashion" ? 0 : rotY + (currentCat === "book" ? ery : 0);
     const cssRotX = erx + (currentCat === "book" ? -2.8 * (0.4 + 0.6 * centerF) : 0);
     const cssRotZ = currentCat === "fashion" ? 0 : lean + erz;
     els[i].style.transform =
-      `translate(-50%,${ty}) translateX(${(x + ex).toFixed(2)}px) translateY(${(-lift + ey).toFixed(2)}px) translateZ(${(-abs * 46 + centerF * 30).toFixed(1)}px) rotateY(${cssRotY.toFixed(2)}deg) rotateX(${cssRotX.toFixed(2)}deg) rotateZ(${cssRotZ.toFixed(3)}deg) scale(${(scale * esc).toFixed(4)})`;
+      `translate(-50%,${ty}) translateX(${(x + ex).toFixed(2)}px) translateY(${(-lift + ey).toFixed(2)}px) translateZ(${(-abs * 46 + centerF * 30 + ez).toFixed(1)}px) rotateY(${cssRotY.toFixed(2)}deg) rotateX(${cssRotX.toFixed(2)}deg) rotateZ(${cssRotZ.toFixed(3)}deg) scale(${(scale * esc).toFixed(4)})`;
     els[i].style.setProperty("--shade", shade.toFixed(3));
     // per-object life: LP slides out + spins at center, book opens a
     // whisper showing its page block, furniture turntable-sways,
@@ -868,9 +981,10 @@ function openDetail(item) {
   detailEl.dataset.cat = item.category;
   detailEl.dataset.form = item.form || ""; // hinge / disc / push-in choreography in CSS
   const token = ++navToken;
+  shelfEl.classList.add("receded"); // shelf softly recedes in depth as the item comes forward
   detailEl.hidden = false; // shelf stays beneath while detail dims over it
   requestAnimationFrame(() => requestAnimationFrame(() => detailEl.classList.add("open")));
-  setTimeout(() => { if (token === navToken) shelfEl.hidden = true; }, REDUCED ? 60 : 760);
+  setTimeout(() => { if (token === navToken) shelfEl.hidden = true; }, REDUCED ? 60 : 820);
   setTimeout(() => { if (token === navToken) hapticTick(5); }, REDUCED ? 0 : 520); // object in hand
   wakeChrome();
 }
@@ -1000,6 +1114,7 @@ function backToShelf() {
   if (detailState) detailState.raf = null;
   shelfEl.hidden = false;
   shelfEl.classList.add("shelf-in");
+  requestAnimationFrame(() => shelfEl.classList.remove("receded"));
   detailEl.classList.remove("open"); // cover hinge closes, disc slides home, bars retract
   const wait = REDUCED ? 60 : detailEl.dataset.cat === "film" ? 980 : 860;
   // putting it back on the shelf: same choreography at half amplitude,
@@ -1377,7 +1492,7 @@ function closeInboxModal() {
       try {
         await callCurate({ action: "delete", id: item.id });
         await loadData();
-        closeDetail();
+        backToShelf();
         if (currentCat) buildShelf(currentCat, 0.4);
       } catch (err) {
         alert(`삭제 실패: ${err.message}`);

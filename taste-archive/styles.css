@@ -204,12 +204,18 @@ body.hint-on #shelfHint{opacity:1}
 #detail[data-cat="furniture"].open #detailCover{transform:none}
 #detail[data-cat="furniture"].open #detailCover::after{animation:pageSweep 1.5s var(--ease-out) .3s both}
 #detailInfo{position:relative;flex:1;display:flex;flex-direction:column;justify-content:center;
-  gap:11px;padding:4% 5% 4% 1%;min-width:0;opacity:0;transform:translateY(10px);
-  transition:opacity .8s var(--ease-out) .1s,transform .8s var(--ease-out) .1s;overflow-y:auto}
-#detail.open #detailInfo{opacity:1;transform:none}
-#detail[data-cat="book"] #detailInfo{transition-delay:.3s}   /* words after the cover opens */
-#detail[data-cat="music"] #detailInfo{transition-delay:.24s}
-#detail[data-cat="film"] #detailInfo{transition-delay:.38s}  /* title card after the push-in */
+  gap:11px;padding:4% 5% 4% 1%;min-width:0;overflow-y:auto}
+#detailInfo>*{opacity:0;transform:translateY(14px);
+  transition:opacity .68s var(--ease-out),transform .78s var(--ease-out)}
+#detail.open #detailInfo>*{opacity:1;transform:none}
+#detail.open #detailInfo>:nth-child(1){transition-delay:.16s}
+#detail.open #detailInfo>:nth-child(2){transition-delay:.22s}
+#detail.open #detailInfo>:nth-child(3){transition-delay:.28s}
+#detail.open #detailInfo>:nth-child(4){transition-delay:.34s}
+#detail.open #detailInfo>:nth-child(5){transition-delay:.40s}
+#detail.open #detailInfo>:nth-child(6){transition-delay:.46s}
+#detail.open #detailInfo>:nth-child(7){transition-delay:.52s}
+#detail:not(.open) #detailInfo>*{transition-delay:0s;transition-duration:.35s}
 .detail-cat{font-size:11px;letter-spacing:.4em;color:var(--muted)}
 #dTitle{font-size:clamp(22px,calc(var(--stage-h)*.085),38px);line-height:1.25;font-weight:600;letter-spacing:-.015em}
 .detail-creator{font-size:16px;font-weight:300;color:#cfc8ba}
