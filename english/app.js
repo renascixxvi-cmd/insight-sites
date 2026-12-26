@@ -1624,6 +1624,267 @@
     };
   }
 
+  /* ---------- 복습 모드 '배운 단어' 목록 시트 (2026-12-26) ----------
+     - en.srs.<id> 는 읽기만 한다(목록 열람·검색·필터·정렬·카드 열기로 last/reps/due/ease 를 바꾸지 않음).
+     - 대상: reps > 0 || lapses > 0 || last > 0 인 항목. ITEMS(EN_DATA)에 없는 삭제된 id 는 자연히 제외.
+     - 상태 칩: 전체 · 오늘(last 가 오늘 로컬 날짜) · 다시(lapses > 0 && reps === 0) · 복습 대기(due > 0 && due <= now) · 장기 기억(ivl >= 7)
+     - 정렬: 최근순(last 내림차순, 기본) / 다음 복습순(due 오름차순) · 검색: 영어 표제어(t) · 한국어 뜻(m)
+     - 80개 단위 지연 렌더(더 보기 + IntersectionObserver). */
+  const LEARNED_CHUNK = 80;
+  const LEARNED_STATUS = [['all', '전체'], ['today', '오늘'], ['again', '다시'], ['due', '복습 대기'], ['long', '장기 기억']];
+  const learnedState = { status: 'all', sort: 'recent', q: '', records: [], qfiltered: [], list: [], count: 0, expanded: new Set(), observer: null };
+
+  function localDateKey(ms) {
+    const d = new Date(ms);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  function learnedSnapshot() {
+    const out = [];
+    for (let k = 0; k < ITEMS.length; k++) {
+      const it = ITEMS[k];
+      const s = LS.get(srsKey(it.i), null);
+      if (!s || typeof s !== 'object') continue;
+      const reps = +s.reps || 0, lapses = +s.lapses || 0, last = +s.last || 0;
+      if (!(reps > 0 || lapses > 0 || last > 0)) continue;
+      out.push({ it, s: { ease: +s.ease || 2.5, ivl: +s.ivl || 0, reps, lapses, due: +s.due || 0, last } });
+    }
+    return out;
+  }
+  function learnedCount() {
+    let n = 0;
+    for (let k = 0; k < ITEMS.length; k++) {
+      const s = LS.get(srsKey(ITEMS[k].i), null);
+      if (s && typeof s === 'object' && ((+s.reps || 0) > 0 || (+s.lapses || 0) > 0 || (+s.last || 0) > 0)) n++;
+    }
+    return n;
+  }
+  function learnedStateKind(s) {
+    if (s.lapses > 0 && s.reps === 0) return 'again';
+    if (s.due > 0 && s.due <= Date.now()) return 'due';
+    if (s.ivl >= 7) return 'long';
+    return '';
+  }
+  function learnedMatch(rec, status) {
+    const s = rec.s;
+    if (status === 'today') return s.last > 0 && localDateKey(s.last) === todayKey();
+    if (status === 'again') return s.lapses > 0 && s.reps === 0;
+    if (status === 'due') return s.due > 0 && s.due <= Date.now();
+    if (status === 'long') return s.ivl >= 7;
+    return true;
+  }
+  function learnedMetaText(s) {
+    return `복습 ${nf(s.reps)}회 · 간격 ${nf(s.ivl)}일 · 다음 복습 ${dueLabel(s.due)}${s.lapses > 0 ? ` · 다시 ${nf(s.lapses)}회` : ''}`;
+  }
+  function learnedDetailHTML(it, s) {
+    const ipa = ipaOf(it);
+    return `
+      ${ipa || it.o ? `<div class="lr-drow">${ipa ? `<span class="ipa">${esc(ipa)}</span>` : ''}${it.o ? ` <span class="badge">${esc(it.o)}</span>` : ''}</div>` : ''}
+      ${it.h ? `<div class="small muted mt8">💡 ${esc(it.h)}</div>` : ''}
+      ${it.e ? `<div class="lr-ex"><div class="row between"><b class="small">예문</b><button class="btn sm vc-mini" data-speak="${esc(it.e)}" data-speak-kind="ex">듣기</button></div><div class="mt8">${esc(it.e)}</div>${it.k ? `<div class="small muted mt8">${esc(it.k)}</div>` : ''}</div>` : ''}
+      ${it.n ? `<div class="small mt8"><b class="dim">원어민 뉘앙스</b><br>${esc(it.n)}</div>` : ''}
+      ${it.r ? `<div class="small mt8"><b class="dim">${it.s === 'sentence' ? '핵심 표현' : it.o === '문장 틀' ? '관련 틀' : '관련 표현'}</b><br>${esc(it.r)}</div>` : ''}
+      ${it.x ? `<div class="small mt8"><b class="dim">${it.s === 'bw' ? '원본 하이라이트' : it.s === 'phrase' ? '구문 구조' : it.s === 'sentence' ? '문장 구조·문법' : '핵심 표현'}</b><br>${esc(it.x)}</div>` : ''}
+      <div class="small mt8"><b class="dim">복습 기록</b><br>${esc(learnedMetaText(s))}</div>
+      <div class="row wrap mt8" style="gap:10px">
+        <button class="btn sm primary lr-open" data-lropen="${esc(it.i)}">복습 카드 열기</button>
+        <a href="${esc(ppUrl(it.t))}" target="_blank" rel="noopener" class="small" style="font-weight:700" onclick="event.stopPropagation()">PlayPhrase에서 실제 쓰임 보기 ↗</a>
+      </div>`;
+  }
+  function learnedRowHTML(rec) {
+    const it = rec.it, s = rec.s;
+    const open = learnedState.expanded.has(it.i);
+    const kind = learnedStateKind(s);
+    const dueNow = s.due > 0 && s.due <= Date.now();
+    const pills = (kind === 'again' ? '<span class="lr-pill lr-p-again">다시</span>' : '')
+      + (dueNow ? '<span class="lr-pill lr-p-due">복습 대기</span>' : '')
+      + (s.ivl >= 7 ? '<span class="lr-pill lr-p-long">장기 기억</span>' : '');
+    return `<div class="lr-row${kind ? ' lr-' + kind : ''}${open ? ' open' : ''}" data-id="${esc(it.i)}">
+      <div class="lr-main" data-lrtoggle="${esc(it.i)}" role="button" tabindex="0" aria-expanded="${open ? 'true' : 'false'}">
+        <div class="lr-top">
+          <div class="lr-term">${esc(it.t)}</div>
+          <span class="badge blue lr-src">${SRC_LABEL[it.s] || it.s}</span>
+          <button class="lr-spk" data-speak="${esc(it.t)}" aria-label="발음 듣기">${IC.spk}</button>
+        </div>
+        <div class="lr-mean">${esc(it.m)}</div>
+        <div class="lr-meta">${pills}<span class="lr-status">${esc(learnedMetaText(s))}</span></div>
+      </div>
+      <div class="lr-detail"><div class="lr-dinner">${learnedDetailHTML(it, s)}</div></div>
+    </div>`;
+  }
+  function learnedCounts() {
+    const src = learnedState.qfiltered || learnedState.records;
+    const c = { all: src.length, today: 0, again: 0, due: 0, long: 0 };
+    const now = Date.now(), tk = todayKey();
+    src.forEach(r => {
+      const s = r.s;
+      if (s.last > 0 && localDateKey(s.last) === tk) c.today++;
+      if (s.lapses > 0 && s.reps === 0) c.again++;
+      if (s.due > 0 && s.due <= now) c.due++;
+      if (s.ivl >= 7) c.long++;
+    });
+    return c;
+  }
+  function learnedChipsHTML() {
+    const c = learnedCounts();
+    return LEARNED_STATUS.map(([k, l]) => `<button class="chip soft vc-fchip lr-fchip${learnedState.status === k ? ' on' : ''}" data-lrstatus="${k}" aria-pressed="${learnedState.status === k ? 'true' : 'false'}">${l} <span class="vc-cnt">${nf(c[k])}</span></button>`).join('');
+  }
+  function learnedSummaryText() {
+    const n = learnedState.list.length;
+    const q = learnedState.q.trim();
+    if (!learnedState.records.length) return '0개';
+    return q ? `검색 일치 ${nf(learnedState.qfiltered.length)}개 · 표시 ${nf(n)}개` : `표시 ${nf(n)}개`;
+  }
+  function learnedBuild() {
+    const q = learnedState.q.trim().toLowerCase();
+    const qf = q ? learnedState.records.filter(r => String(r.it.t || '').toLowerCase().includes(q) || String(r.it.m || '').toLowerCase().includes(q)) : learnedState.records.slice();
+    learnedState.qfiltered = qf;
+    const st = learnedState.status;
+    const list = qf.filter(r => learnedMatch(r, st));
+    const dueKey = (r) => (r.s.due > 0 ? r.s.due : Infinity); // 마감 없는 기록(last만 있음)은 '다음 복습순' 맨 뒤로
+    if (learnedState.sort === 'due') list.sort((a, b) => (dueKey(a) - dueKey(b)) || (b.s.last - a.s.last));
+    else list.sort((a, b) => (b.s.last - a.s.last) || (a.s.due - b.s.due));
+    learnedState.list = list;
+    learnedState.count = 0;
+  }
+  function learnedListFooter() {
+    const listEl = $('#lrList'); if (!listEl) return;
+    const old = $('#lrFoot'); if (old) old.remove();
+    if (learnedState.observer) { try { learnedState.observer.disconnect(); } catch (e) {} learnedState.observer = null; }
+    const list = learnedState.list;
+    const foot = document.createElement('div'); foot.id = 'lrFoot'; foot.className = 'vc-lfoot lr-lfoot';
+    if (!learnedState.records.length) {
+      foot.innerHTML = `<div class="empty lr-empty" id="lrEmpty">아직 복습한 단어가 없어요. 카드를 넘기면 여기 쌓여요.</div>`;
+      listEl.appendChild(foot);
+      return;
+    }
+    if (!list.length) {
+      foot.innerHTML = `<div class="empty lr-empty" id="lrEmpty">이 조건에 맞는 단어가 없어요.<br><span class="small">다른 필터를 고르거나 검색어를 지워 보세요.</span></div>`;
+      listEl.appendChild(foot);
+      return;
+    }
+    const remain = list.length - learnedState.count;
+    if (remain > 0) {
+      foot.innerHTML = `<button class="btn vc-more" id="lrMore">더 보기 · ${nf(remain)}개 남음</button><div class="vc-sentinel" id="lrSentinel" aria-hidden="true"></div>`;
+      listEl.appendChild(foot);
+      const more = $('#lrMore'); if (more) more.onclick = () => learnedListAppendChunk();
+      const sent = $('#lrSentinel');
+      const sheetEl = listEl.closest ? listEl.closest('.sheet') : null;
+      if (sent && sheetEl && 'IntersectionObserver' in window) {
+        learnedState.observer = new IntersectionObserver((ents) => {
+          if (!ents.some(e => e.isIntersecting)) return;
+          if (learnedState.observer) { try { learnedState.observer.disconnect(); } catch (e) {} learnedState.observer = null; }
+          if (learnedState.count < learnedState.list.length) learnedListAppendChunk();
+        }, { root: sheetEl, rootMargin: '240px 0px' });
+        learnedState.observer.observe(sent);
+      }
+    } else {
+      foot.innerHTML = `<div class="tiny dim vc-lend">끝 · ${nf(list.length)}개</div>`;
+      listEl.appendChild(foot);
+    }
+  }
+  function learnedListAppendChunk() {
+    const listEl = $('#lrList'); if (!listEl) return;
+    const list = learnedState.list;
+    const start = learnedState.count;
+    const end = Math.min(list.length, start + LEARNED_CHUNK);
+    const old = $('#lrFoot'); if (old) old.remove();
+    if (end > start) {
+      let html = '';
+      for (let i = start; i < end; i++) html += learnedRowHTML(list[i]);
+      listEl.insertAdjacentHTML('beforeend', html);
+      learnedState.count = end;
+    }
+    learnedListFooter();
+    const sum = $('#lrSummary'); if (sum) sum.textContent = learnedSummaryText();
+    const tot = $('#lrTotal'); if (tot) tot.textContent = nf(learnedState.records.length);
+  }
+  function learnedRefresh() {
+    learnedBuild();
+    const listEl = $('#lrList'); if (listEl) listEl.innerHTML = '';
+    const chips = $('#lrChips'); if (chips) chips.innerHTML = learnedChipsHTML();
+    $$('#sheetWrap [data-lrsort]').forEach(b => { const on = b.dataset.lrsort === learnedState.sort; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    learnedListAppendChunk();
+    const qc = $('#lrQClear'); if (qc) qc.hidden = !learnedState.q;
+  }
+  function learnedToggleRow(tg) {
+    const row = tg.closest ? tg.closest('.lr-row') : null; if (!row) return;
+    const id = row.dataset.id;
+    const open = !row.classList.contains('open');
+    row.classList.toggle('open', open);
+    tg.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) learnedState.expanded.add(id); else learnedState.expanded.delete(id);
+    if (open) { try { setTimeout(() => { if (row.isConnected && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' }); }, 230); } catch (e) {} } // 펼침 전환(.2s) 뒤에 보이게
+  }
+  function openLearnedCard(id) {
+    const it = ITEMS.find(x => x.i === id);
+    if (!it) { toast('이 항목은 지금 학습 목록에 없어요'); return; }
+    closeSheet();
+    if (studyState.mode === 'vocat' || studyState.mode === 'slide') studyState.mode = 'word';
+    const q = studyState.queue;
+    const at = Math.max(0, Math.min(studyState.idx, q.length));
+    const cur = q[at];
+    if (!cur || cur.i !== it.i) {
+      const rest = q.filter(x => x.i !== it.i);
+      const pos = Math.min(at, rest.length);
+      rest.splice(pos, 0, it);
+      studyState.queue = rest;
+      studyState.idx = pos;
+    }
+    studyState.flipped = false; studyState.answered = null; quizOptions = null;
+    lastAutoKey = '';
+    renderStudy();
+    toast(`‘${it.t}’ 카드를 열었어요`);
+  }
+  function openLearnedSheet() {
+    learnedState.status = 'all'; learnedState.sort = 'recent'; learnedState.q = '';
+    learnedState.expanded = new Set(); learnedState.count = 0; learnedState.observer = null;
+    learnedState.records = learnedSnapshot();
+    learnedState.qfiltered = learnedState.records.slice();
+    const hasAny = learnedState.records.length > 0;
+    const inner = `<button class="iconbtn close" id="sheetClose" aria-label="닫기">${IC.x}</button>
+      <div class="row between lr-head"><h2 style="margin:0">배운 단어 <span class="lr-total" id="lrTotal">${nf(learnedState.records.length)}</span></h2></div>
+      ${hasAny ? `<div class="search lr-search"><span class="dim">${IC.search}</span><input id="lrQ" placeholder="영어 단어·한국어 뜻 검색" autocomplete="off" autocapitalize="off"><button class="btn sm" id="lrQClear" hidden>지우기</button></div>
+      <div class="chips lr-chips" id="lrChips"></div>
+      <div class="row between lr-tools">
+        <div class="st-seg lr-sort" role="tablist" aria-label="정렬">
+          <button class="st-seg-b" data-lrsort="recent" role="tab">최근순</button>
+          <button class="st-seg-b" data-lrsort="due" role="tab">다음 복습순</button>
+        </div>
+        <span class="tiny dim lr-sum" id="lrSummary"></span>
+      </div>` : ''}
+      <div class="lr-list${hasAny ? '' : ' lr-list-empty'}" id="lrList"></div>`;
+    openSheet(inner);
+    $('#sheetClose').onclick = closeSheet;
+    const chipsEl = $('#lrChips');
+    if (chipsEl) chipsEl.onclick = (e) => {
+      const b = e.target.closest && e.target.closest('[data-lrstatus]'); if (!b) return;
+      if (learnedState.status === b.dataset.lrstatus) return;
+      learnedState.status = b.dataset.lrstatus; learnedRefresh();
+    };
+    $$('#sheetWrap [data-lrsort]').forEach(b => b.onclick = () => {
+      if (learnedState.sort === b.dataset.lrsort) return;
+      learnedState.sort = b.dataset.lrsort; learnedRefresh();
+    });
+    const q = $('#lrQ');
+    if (q) {
+      q.oninput = () => { learnedState.q = q.value; learnedRefresh(); };
+      const qc = $('#lrQClear'); if (qc) qc.onclick = () => { learnedState.q = ''; q.value = ''; learnedRefresh(); q.focus(); };
+    }
+    const listEl = $('#lrList');
+    listEl.onclick = (e) => {
+      const t = e.target;
+      const spk = t.closest && t.closest('[data-speak]'); if (spk) { e.stopPropagation(); speak(spk.dataset.speak, { kind: spk.dataset.speakKind || 'auto' }); return; }
+      const op = t.closest && t.closest('[data-lropen]'); if (op) { e.stopPropagation(); openLearnedCard(op.dataset.lropen); return; }
+      const tg = t.closest && t.closest('[data-lrtoggle]'); if (tg) { learnedToggleRow(tg); return; }
+    };
+    listEl.onkeydown = (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const tg = e.target.closest && e.target.closest('[data-lrtoggle]'); if (!tg) return;
+      e.preventDefault(); learnedToggleRow(tg);
+    };
+    learnedRefresh();
+  }
+
   function openStudyOptions() {
     const isSlide = studyState.mode === 'slide';
     const isVocat = studyState.mode === 'vocat';
@@ -1737,6 +1998,7 @@
     const vcSummary = isVocat ? `${vocInList ? `${nf(vocListShown)} / ${nf(vocN)}` : (vocN ? `${nf(vocatState.idx + 1)} / ${nf(vocN)}` : '0 / 0')} · 앎 ${nf(vcnt.known)} · 모름 ${nf(vcnt.unknown)} · 헷갈림 ${nf(vcnt.fuzzy)} · 안 봄 ${nf(vcnt.unseen)}` : '';
     const prog = isVocat ? (vocInList ? (vocN > 0 ? Math.round(vocListShown / vocN * 100) : 0) : (vocN > 1 ? Math.round(vocatState.idx / (vocN - 1) * 100) : 0)) : isSlide ? (slideN > 1 ? Math.round(slideState.idx / (slideN - 1) * 100) : 0) : (studyState.queue.length ? Math.round(studyState.idx / studyState.queue.length * 100) : 0);
     const quickChips = QUICK.map(([k, l]) => `<button class="chip soft ${(prefs.quick || 'all') === k ? 'on' : ''}" data-quick="${k}">${l}</button>`).join('');
+    const learnedN = isVocat ? 0 : learnedCount();
     const vcStatusCount = (k) => k === 'all' ? vcnt.total : k === 'unseen' ? vcnt.unseen : k === 'unknown' ? vcnt.unknown : k === 'fuzzy' ? vcnt.fuzzy : k === 'known' ? vcnt.known : vcnt.review;
     const vocatChips = VOCAT_STATUSES.map(([k, l]) =>
       `<button class="chip soft vc-fchip ${vocatState.status === k ? 'on' : ''}" data-vstatus="${k}" aria-pressed="${vocatState.status === k ? 'true' : 'false'}">${l} <span class="vc-cnt">${nf(vcStatusCount(k))}</span></button>`
@@ -1760,7 +2022,7 @@
         </div>
         <div class="progress"><i style="width:${prog}%"></i></div>
         ${isVocat ? `<div class="vc-sum" id="studyPos">${vcSummary}</div>` : ''}
-        ${isVocat ? `<div class="chips st-quick" id="vocatChips">${vocatChips}</div>` : `<div class="chips st-quick" id="quickChips">${quickChips}</div>`}
+        ${isVocat ? `<div class="chips st-quick" id="vocatChips">${vocatChips}</div>` : `<div class="st-tools"><div class="chips st-quick" id="quickChips">${quickChips}</div><button class="chip soft lr-openbtn" id="openLearned" aria-label="배운 단어 목록 열기">배운 단어 <span class="vc-cnt" id="learnedCount">${nf(learnedN)}</span></button></div>`}
         <div class="st-body" id="studyBody">
           ${it ? `<div id="studyCard"></div>` : `<div class="card"><div class="empty">${isVocat ? '이 필터에 표시된 항목이 없어요.' : '지금 복습할 카드가 없어요.'}<br><span class="small">${isVocat ? '다른 필터를 골라 보세요.' : '다른 필터를 고르거나 새 카드를 불러와 보세요.'}</span></div>${(isSlide || isVocat) ? '' : '<button class="btn primary" id="moreCards">새 카드 20장 더 보기</button>'}</div>`}
         </div>
@@ -1792,6 +2054,7 @@
     $$('[data-vtype]').forEach(b => b.onclick = () => { vocatSetType(b.dataset.vtype); });
     const vh = $('#vcHome'); if (vh) vh.onclick = () => { vocatState.idx = 0; vocatState.flipped = false; vocatListState.count = 0; vocatListState.expanded.clear(); vocatSavePos(); renderStudy(); };
     $('#openOpts').onclick = openStudyOptions;
+    const ol = $('#openLearned'); if (ol) ol.onclick = openLearnedSheet;
     const mc = $('#moreCards'); if (mc) mc.onclick = () => { buildQueue(); renderStudy(); };
     if (vocInList) {
       if (vocatState.list.length) renderVocatList(); else studyBar('');
