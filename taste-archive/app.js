@@ -403,12 +403,17 @@ function layoutShelf() {
     els[i].style.setProperty("--open", centerF.toFixed(3));
     const sway = REDUCED ? 0 : Math.sin(nowMs / 1150 + i * 1.7) * 17 * centerF;
     els[i].style.setProperty("--model-rot", (sway + ery + off * -14).toFixed(2) + "deg");
-    const pend = REDUCED ? 0 : Math.sin(nowMs / 980 + i * 2.1) * 1.5 * centerF + lean * 0.55;
+    const pend = REDUCED ? 0 : Math.sin(nowMs / 1080 + i * 2.1) * 1.9 * centerF + lean * 0.65;
     if (currentCat === "fashion" && shelfFashionViewers[i]) {
       const sp = rackSpin[i];
-      const fSwayY = REDUCED || (sp && sp.dragging) ? 0 : Math.sin(nowMs / 1500 + i * 1.9) * 11 * centerF;
+      const fSwayY = REDUCED || (sp && sp.dragging) ? 0 : Math.sin(nowMs / 1600 + i * 1.9) * 10 * centerF;
       const spinY = sp ? sp.rotY : 0;
-      shelfFashionViewers[i].render(rotY + fSwayY + spinY, 2.5, pend + erz, shade);
+      const cloth = REDUCED ? null : {
+        time: nowMs / 1000 + i * 1.7,
+        bendX: Math.max(-1.4, Math.min(1.4, -lean * 0.14 + Math.sin(nowMs / 1080 - 0.65 + i * 2.1) * 0.16 * centerF)),
+        twistY: sp ? Math.max(-1.5, Math.min(1.5, -sp.velY / 180)) : 0,
+      };
+      shelfFashionViewers[i].render(rotY + fSwayY + spinY, 2.2, pend + erz, shade, cloth);
     }
     els[i].style.setProperty("--lift", centerF.toFixed(3));
     els[i].style.setProperty("--sheen", sheen.toFixed(3));
@@ -838,9 +843,14 @@ function detailTick(now) {
     cover.style.setProperty("--disc-rot", discAngle.toFixed(1) + "deg");
   }
   if (st.item.category === "fashion") {
-    const pend = REDUCED ? 0 : Math.sin(now / 1100 + st.swayPhase) * 1.1;
+    const pend = REDUCED ? 0 : Math.sin(now / 1150 + st.swayPhase) * 1.4;
     if (st.fashionViewer && !st.showPhoto) {
-      st.fashionViewer.render(st.rotY, st.rotX, pend, 0);
+      const cloth = REDUCED ? null : {
+        time: now / 1000 + st.swayPhase,
+        bendX: Math.sin(now / 1150 - 0.65 + st.swayPhase) * 0.14,
+        twistY: Math.max(-1.5, Math.min(1.5, -st.velY / 180)),
+      };
+      st.fashionViewer.render(st.rotY, st.rotX, pend, 0, cloth);
     }
     // Keep front/back flip button label synced with current facing side
     const norm = (((st.rotY % 360) + 360) % 360);

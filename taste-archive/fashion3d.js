@@ -9,40 +9,37 @@
   const MESH_CACHE = new Map();
   const IMG_CACHE = new Map();
 
-  // Per-garment 3D physical parameters (thickness, fabric roughness, bump, hanger)
+  // Per-garment 3D physical parameters (thickness, fabric bump, line-clip points, cloth weight)
   const FORM_SPEC = {
     "knit-cream": {
       thickness: 0.125,
       bump: 1.55,
       sheen: 0.24,
       drapeAmp: 0.011,
-      hanger: "coat",
-      hangerY: 0.875,
-      hangerW: 0.50,
-      garmentTop: 0.785,
-      garmentBot: -0.94,
+      billow: 0.85,      // chunky heavy cable wool
+      clipX: 0.38,       // twin clips gripping outer shoulder seams
+      garmentTop: 0.865,
+      garmentBot: -0.92,
     },
     "knit-charcoal": {
       thickness: 0.105,
       bump: 1.0,
       sheen: 0.30,
       drapeAmp: 0.010,
-      hanger: "coat",
-      hangerY: 0.88,
-      hangerW: 0.50,
-      garmentTop: 0.785,
-      garmentBot: -0.94,
+      billow: 1.0,       // softer merino wool drapes more fluidly
+      clipX: 0.36,
+      garmentTop: 0.865,
+      garmentBot: -0.92,
     },
     "jeans": {
       thickness: 0.095,
       bump: 1.15,
       sheen: 0.24,
       drapeAmp: 0.007,
-      hanger: "clip",
-      hangerY: 0.895,
-      hangerW: 0.52,
-      garmentTop: 0.795,
-      garmentBot: -0.95,
+      billow: 0.52,      // rigid raw denim has firmer weight
+      clipX: 0.68,       // twin clips gripping waistband edges
+      garmentTop: 0.87,
+      garmentBot: -0.94,
     },
   };
 
@@ -405,47 +402,19 @@
       }
     }
 
-    const hy = spec.hangerY;
-    // Metal hook curving up to the rail at y = 0.99
-    const hookPts = [
-      [0, hy - 0.015, 0],
-      [0, hy + 0.045, 0],
-      [-0.018, hy + 0.075, 0],
-      [-0.036, hy + 0.105, 0],
-      [-0.022, hy + 0.135, 0],
-      [0.014, hy + 0.142, 0],
-      [0.042, hy + 0.122, 0],
-      [0.046, hy + 0.095, 0],
-    ];
-    addTube(hookPts, 0.0085, 8, 1);
-
-    if (spec.hanger === "clip") {
-      // Pant clip hanger: horizontal walnut bar + two brushed-metal clips
-      const barW = Math.min(garmentHalfW * 1.12, 0.56);
-      const barY = hy - 0.02;
-      addBox(0, barY, 0, barW * 2, 0.032, 0.028, 0);
-      // Metal collar ring
-      addBox(0, barY + 0.02, 0, 0.028, 0.016, 0.032, 1);
-      // Two pant clips gripping the jeans waistband
-      const clipX = barW * 0.72;
-      for (const sx of [-clipX, clipX]) {
-        addBox(sx, barY - 0.045, 0.018, 0.036, 0.088, 0.016, 1);
-        addBox(sx, barY - 0.045, -0.018, 0.036, 0.088, 0.016, 1);
-        addBox(sx, barY - 0.004, 0, 0.044, 0.04, 0.042, 1);
-      }
-    } else {
-      // Contoured walnut coat hanger tucked inside sweater shoulders
-      const hw = Math.min(garmentHalfW * 0.62, 0.46);
-      const armPts = [];
-      const steps = 16;
-      for (let i = 0; i <= steps; i++) {
-        const t = (i / steps) * 2 - 1; // -1..1
-        const x = t * hw;
-        const y = hy - 0.015 - Math.abs(t) * 0.115 - t * t * 0.02;
-        const z = -t * t * 0.028; // subtle forward shoulder curve
-        armPts.push([x, y, z]);
-      }
-      addTube(armPts, 0.018, 10, 0);
+    // Minimalist twin gallery line-clips + slim vertical suspension wires gripping the garment onto the line
+    const cx = garmentHalfW * (spec.clipX || 0.42);
+    const topY = spec.garmentTop;
+    const railY = 0.99;
+    for (const sx of [-cx, cx]) {
+      // Hair-thin suspension wire from the overhead line down to the clip
+      addTube([[sx, railY, 0], [sx, topY + 0.032, 0]], 0.0042, 6, 1);
+      // Small ring/eyelet where the wire meets the tension line
+      addBox(sx, railY - 0.004, 0, 0.016, 0.018, 0.016, 1);
+      // Minimalist matte-metal pinch clip gripping front & back of shoulder/waistband
+      addBox(sx, topY + 0.022, 0, 0.026, 0.032, 0.024, 1);
+      addBox(sx, topY - 0.012, 0.014, 0.022, 0.048, 0.010, 1);
+      addBox(sx, topY - 0.012, -0.014, 0.022, 0.048, 0.010, 1);
     }
 
     return {
@@ -462,17 +431,38 @@
     attribute float aSide;
     uniform mat4 uMVP;
     uniform mat4 uModel;
+    uniform vec4 uCloth; // x=time, y=bendX (swipe/pendulum lag), z=twistY (spin hem lag), w=billow stiffness
     varying vec3 vNorm;
     varying vec3 vWorldPos;
     varying vec2 vUv;
     varying float vSide;
     void main() {
-      vec4 wp = uModel * vec4(aPos, 1.0);
+      // Top edge (vUv.y = 0) stays pinned to the line clips; lower body & hem drape/sway under gravity
+      float pin = clamp(aUv.y, 0.0, 1.0);
+      float w = pin * pin;
+      vec3 pos = aPos;
+
+      // 1. Horizontal cloth lag trailing behind rack swipe & gentle breeze
+      pos.x += uCloth.y * w * 0.14;
+
+      // 2. Gentle ambient air billow (front-to-back soft wave along hanging cloth)
+      float breeze = sin(uCloth.x * 1.35 + aPos.x * 4.2 + pin * 2.2) * 0.024 * uCloth.w * w
+                   + cos(uCloth.x * 0.85 - aPos.x * 2.6) * 0.012 * uCloth.w * w;
+      pos.z += breeze;
+
+      // 3. Rotational hem inertia: shoulders lead when spinning 360°, lower hem follows smoothly
+      float twist = uCloth.z * w * 0.22 * uCloth.w;
+      float ct = cos(twist), st = sin(twist);
+      vec2 rotXZ = vec2(pos.x * ct + pos.z * st, -pos.x * st + pos.z * ct);
+      pos.x = rotXZ.x;
+      pos.z = rotXZ.y;
+
+      vec4 wp = uModel * vec4(pos, 1.0);
       vWorldPos = wp.xyz;
       vNorm = normalize(mat3(uModel) * aNorm);
       vUv = aUv;
       vSide = aSide;
-      gl_Position = uMVP * vec4(aPos, 1.0);
+      gl_Position = uMVP * vec4(pos, 1.0);
     }
   `;
 
@@ -671,6 +661,7 @@
       uBump: gl.getUniformLocation(gProg, "uBump"),
       uSheen: gl.getUniformLocation(gProg, "uSheen"),
       uShade: gl.getUniformLocation(gProg, "uShade"),
+      uCloth: gl.getUniformLocation(gProg, "uCloth"),
     };
     const hLoc = {
       aPos: gl.getAttribLocation(hProg, "aPos"),
@@ -692,7 +683,7 @@
       return cw / ch;
     }
 
-    function render(rotYDeg, rotXDeg, rotZDeg, shade) {
+    function render(rotYDeg, rotXDeg, rotZDeg, shade, cloth) {
       if (state.destroyed || !state.ready) return;
       state.rotY = rotYDeg;
       state.rotX = rotXDeg;
@@ -713,19 +704,20 @@
       const proj = mat4Perspective(fov, aspect, 0.2, 20);
       const view = mat4Translate(0, -0.02, -dist);
 
-      // Pendulum pivot around top hook (y = 0.96), then 3D Y/X rotation
+      // Pendulum pivot around the overhead line (y = 0.99), then 3D Y/X rotation
       const ry = (rotYDeg || 0) * Math.PI / 180;
       const rx = (rotXDeg || 0) * Math.PI / 180;
       const rz = (rotZDeg || 0) * Math.PI / 180;
-      let model = mat4Translate(0, 0.96, 0);
+      let model = mat4Translate(0, 0.99, 0);
       model = mat4Mul(model, mat4RotZ(rz));
-      model = mat4Mul(model, mat4Translate(0, -0.96, 0));
+      model = mat4Mul(model, mat4Translate(0, -0.99, 0));
       model = mat4Mul(model, mat4RotX(rx));
       model = mat4Mul(model, mat4RotY(ry));
 
       const mvp = mat4Mul(proj, mat4Mul(view, model));
 
-      // 1. Draw 3D Hanger
+      // 1. Draw minimalist twin line-clips & suspension wires
+      gl.disable(gl.CULL_FACE);
       gl.useProgram(hProg);
       gl.bindBuffer(gl.ARRAY_BUFFER, state.hVbo);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, state.hIbo);
@@ -740,7 +732,9 @@
       gl.uniform1f(hLoc.uShade, shade || 0);
       gl.drawElements(gl.TRIANGLES, state.hCount, gl.UNSIGNED_SHORT, 0);
 
-      // 2. Draw 3D Garment
+      // 2. Draw 3D Garment with hanging-on-a-line cloth dynamics
+      gl.enable(gl.CULL_FACE);
+      gl.cullFace(gl.BACK);
       gl.useProgram(gProg);
       gl.bindBuffer(gl.ARRAY_BUFFER, state.gVbo);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, state.gIbo);
@@ -766,6 +760,8 @@
       gl.uniform1f(gLoc.uBump, spec.bump);
       gl.uniform1f(gLoc.uSheen, spec.sheen);
       gl.uniform1f(gLoc.uShade, shade || 0);
+      const c = cloth || {};
+      gl.uniform4f(gLoc.uCloth, c.time || 0, c.bendX || 0, c.twistY || 0, c.billow !== undefined ? c.billow : spec.billow);
       gl.drawElements(gl.TRIANGLES, state.gCount, state.gIdxType, 0);
     }
 
