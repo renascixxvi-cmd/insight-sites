@@ -108,42 +108,48 @@ async function loadData() {
 
 /* ---------------- room decoration ---------------- */
 function decorateRoom() {
+  const spinesEl = $("#spines"), crateEl = $("#crate"), garmentsEl = $("#garments");
+  if (!spinesEl && !crateEl && !garmentsEl) return;
   const spineColors = ["#6b4a3a","#44546a","#7a6a52","#5a4632","#3f5a4a","#8a6a42","#6b3a3a","#4a4a42","#71563a","#39424e"];
   let s = "", seed = 7;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  [322, 438, 554].forEach((shelfY) => {
-    let x = 140;
-    while (x < 372) {
-      const w = 9 + rnd() * 13, h = 78 + rnd() * 30;
-      s += `<rect x="${x.toFixed(1)}" y="${(shelfY - h).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="${spineColors[Math.floor(rnd() * spineColors.length)]}"/>`;
-      x += w + 2.5;
-    }
-  });
-  $("#spines").innerHTML = s;
-
-  let c = "";
-  for (let i = 0; i < 7; i++) {
-    const x = 772 + i * 26;
-    c += `<rect x="${x}" y="${586 - (i % 3) * 5}" width="20" height="104" fill="${spineColors[(i * 3) % spineColors.length]}" transform="rotate(${-4 + i} ${x + 10} 690)"/>`;
+  if (spinesEl) {
+    [322, 438, 554].forEach((shelfY) => {
+      let x = 140;
+      while (x < 372) {
+        const w = 9 + rnd() * 13, h = 78 + rnd() * 30;
+        s += `<rect x="${x.toFixed(1)}" y="${(shelfY - h).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="${spineColors[Math.floor(rnd() * spineColors.length)]}"/>`;
+        x += w + 2.5;
+      }
+    });
+    spinesEl.innerHTML = s;
   }
-  c += `<path d="M760 640 H966 L956 696 H770 Z" fill="#241708"/>`;
-  $("#crate").innerHTML = c;
-
-  const garments = [
-    ["M1086 252 q14 -12 28 0 l10 150 h-48 Z", "#4a4238"],
-    ["M1134 252 q14 -12 28 0 l8 190 h-44 Z", "#2e3138"],
-    ["M1180 252 q14 -12 28 0 l10 132 h-48 Z", "#6b5a44"]
-  ];
-  $("#garments").innerHTML = garments.map(([d, f], i) =>
-    `<g class="garment" style="animation-delay:${(i * 0.09).toFixed(2)}s"><path d="M${d.slice(1, 9)}" stroke="#8a8378" stroke-width="3" fill="none"/><path d="${d}" fill="${f}"/></g>`
-  ).join("");
+  if (crateEl) {
+    let c = "";
+    for (let i = 0; i < 7; i++) {
+      const x = 772 + i * 26;
+      c += `<rect x="${x}" y="${586 - (i % 3) * 5}" width="20" height="104" fill="${spineColors[(i * 3) % spineColors.length]}" transform="rotate(${-4 + i} ${x + 10} 690)"/>`;
+    }
+    c += `<path d="M760 640 H966 L956 696 H770 Z" fill="#241708"/>`;
+    crateEl.innerHTML = c;
+  }
+  if (garmentsEl) {
+    const garments = [
+      ["M1086 252 q14 -12 28 0 l10 150 h-48 Z", "#4a4238"],
+      ["M1134 252 q14 -12 28 0 l8 190 h-44 Z", "#2e3138"],
+      ["M1180 252 q14 -12 28 0 l10 132 h-48 Z", "#6b5a44"]
+    ];
+    garmentsEl.innerHTML = garments.map(([d, f], i) =>
+      `<g class="garment" style="animation-delay:${(i * 0.09).toFixed(2)}s"><path d="M${d.slice(1, 9)}" stroke="#8a8378" stroke-width="3" fill="none"/><path d="${d}" fill="${f}"/></g>`
+    ).join("");
+  }
 }
 
 /* ---------------- navigation / motion ----------------
    Entering a category should feel like handling the real object:
-   the room object reacts in character (spines part, sleeves flip,
-   projector warms, hangers swing, lamp blooms) while the camera
-   dollies in, then shelf items arrive with per-category physics. */
+   the room object reacts in character (spotlight blooms, projector warms,
+   lamp glows) while the camera dollies in, then shelf items arrive with
+   per-category physics. */
 const ENTRY = {
   // dur/stagger in ms; roomMs = dolly before the room is put away
   book:      { dur: 800, stagger: 48, roomMs: 1080 },
@@ -162,7 +168,7 @@ function openCategory(cat, objEl) {
   if (objEl) {
     const r = objEl.getBoundingClientRect(), st = $("#stage").getBoundingClientRect();
     const ox = ((r.left + r.width / 2 - st.left) / st.width) * 100;
-    const oy = ((r.top + r.height / 2 - st.top) / st.height) * 100;
+    const oy = ((r.top + r.height * 0.44 - st.top) / st.height) * 100;
     $("#roomSvg").style.transformOrigin = `${ox}% ${oy}%`;
   }
   roomEl.dataset.cat = cat;

@@ -16,126 +16,101 @@
 <div id="stage">
   <!-- ===== Room (home) ===== -->
   <section id="room" aria-label="취향의 방">
-    <svg id="roomSvg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" role="img" aria-label="어두운 방 전경">
+    <svg id="roomSvg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" role="img" aria-label="어두운 갤러리 방 전경">
       <defs>
-        <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#171512"/><stop offset=".72" stop-color="#100e0c"/><stop offset="1" stop-color="#0a0908"/>
+        <linearGradient id="spotBeam" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#f8e6be" stop-opacity=".62"/>
+          <stop offset=".38" stop-color="#f3dbb0" stop-opacity=".24"/>
+          <stop offset="1" stop-color="#f3dbb0" stop-opacity="0"/>
         </linearGradient>
-        <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#241a12"/><stop offset="1" stop-color="#0d0a07"/>
-        </linearGradient>
-        <linearGradient id="cone" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#f3e2bc" stop-opacity=".20"/><stop offset="1" stop-color="#f3e2bc" stop-opacity="0"/>
-        </linearGradient>
-        <linearGradient id="screen" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#3c4a55"/><stop offset=".55" stop-color="#1d262e"/><stop offset="1" stop-color="#10161c"/>
-        </linearGradient>
-        <radialGradient id="pool" cx=".5" cy=".5" r=".5">
-          <stop offset="0" stop-color="#f3e2bc" stop-opacity=".13"/><stop offset="1" stop-color="#f3e2bc" stop-opacity="0"/>
+        <radialGradient id="ringGlow" cx=".5" cy=".5" r=".5">
+          <stop offset="0" stop-color="#f6dfae" stop-opacity=".16"/>
+          <stop offset=".75" stop-color="#f6dfae" stop-opacity=".05"/>
+          <stop offset="1" stop-color="#f6dfae" stop-opacity="0"/>
         </radialGradient>
-        <radialGradient id="vig" cx=".5" cy=".44" r=".78">
-          <stop offset=".62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".5"/>
+        <radialGradient id="lampBloom" cx=".5" cy=".5" r=".5">
+          <stop offset="0" stop-color="#ffebc2" stop-opacity=".55"/>
+          <stop offset=".55" stop-color="#f6d89c" stop-opacity=".16"/>
+          <stop offset="1" stop-color="#f6d89c" stop-opacity="0"/>
         </radialGradient>
-        <radialGradient id="lampGlow" cx=".5" cy=".5" r=".5">
-          <stop offset="0" stop-color="#f6dfae" stop-opacity=".55"/><stop offset="1" stop-color="#f6dfae" stop-opacity="0"/>
+        <linearGradient id="topScrim" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#070605" stop-opacity=".58"/>
+          <stop offset="1" stop-color="#070605" stop-opacity="0"/>
+        </linearGradient>
+        <radialGradient id="vig" cx=".5" cy=".46" r=".76">
+          <stop offset=".64" stop-color="#000" stop-opacity="0"/>
+          <stop offset="1" stop-color="#000" stop-opacity=".42"/>
         </radialGradient>
       </defs>
 
-      <rect width="1600" height="690" fill="url(#wall)"/>
-      <polygon points="0,690 1600,690 1600,900 0,900" fill="url(#floor)"/>
-      <g stroke="#000" stroke-opacity=".35"><path d="M0 742H1600M0 806H1600M240 690L60 900M560 690L500 900M880 690L900 900M1200 690L1340 900"/></g>
-      <g stroke="#ffffff" stroke-opacity=".035"><path d="M428 0V690M706 0V690M1018 0V690M1280 0V690"/></g>
-      <rect x="0" y="682" width="1600" height="8" fill="#000" opacity=".45"/>
-      <g fill="url(#pool)">
-        <ellipse cx="260" cy="724" rx="240" ry="52"/><ellipse cx="570" cy="718" rx="190" ry="44"/>
-        <ellipse cx="862" cy="724" rx="220" ry="50"/><ellipse cx="1150" cy="720" rx="180" ry="44"/>
-        <ellipse cx="1412" cy="726" rx="210" ry="50"/>
-      </g>
-      <g fill="#000" opacity=".42">
-        <ellipse cx="260" cy="700" rx="168" ry="13"/><ellipse cx="570" cy="512" rx="118" ry="9"/>
-        <ellipse cx="862" cy="700" rx="140" ry="12"/><ellipse cx="1150" cy="700" rx="112" ry="11"/>
-        <ellipse cx="1412" cy="700" rx="126" ry="12"/>
-      </g>
+      <!-- Photorealistic dark gallery room backdrop -->
+      <image href="assets/room/gallery-room.webp" x="0" y="0" width="1600" height="900" preserveAspectRatio="none"/>
 
-      <!-- track lighting -->
-      <rect x="120" y="54" width="1360" height="6" rx="3" fill="#2b2723"/>
-      <g fill="#3a352f">
-        <rect x="252" y="60" width="16" height="34" rx="4"/><rect x="552" y="60" width="16" height="34" rx="4"/>
-        <rect x="852" y="60" width="16" height="34" rx="4"/><rect x="1132" y="60" width="16" height="34" rx="4"/>
-        <rect x="1402" y="60" width="16" height="34" rx="4"/>
-      </g>
-      <g fill="url(#cone)" pointer-events="none">
-        <polygon points="260,94 110,690 430,690"/><polygon points="560,94 420,690 720,690"/>
-        <polygon points="860,94 720,690 1010,690"/><polygon points="1140,94 1010,690 1280,690"/>
-        <polygon points="1410,94 1280,690 1560,690"/>
-      </g>
-
-      <g fill="url(#cone)" opacity=".55" pointer-events="none">
-        <polygon points="260,94 190,690 350,690"/><polygon points="560,94 500,690 640,690"/>
-        <polygon points="860,94 800,690 940,690"/><polygon points="1140,94 1080,690 1210,690"/>
-        <polygon points="1410,94 1350,690 1480,690"/>
-      </g>
-
-      <!-- BOOKS: walnut bookshelf -->
-      <g class="obj" data-cat="book" tabindex="0" role="button" aria-label="도서 열기">
-        <polygon points="402,196 420,214 420,696 402,696" fill="#1c1208"/>
-        <rect x="118" y="196" width="284" height="500" fill="#2a1c11"/>
-        <rect x="118" y="196" width="284" height="3" fill="#5a4230"/>
-        <rect x="132" y="210" width="256" height="472" fill="#191008"/>
-        <g id="spines"></g>
-        <g fill="#3a2716"><rect x="132" y="322" width="256" height="10"/><rect x="132" y="438" width="256" height="10"/><rect x="132" y="554" width="256" height="10"/></g>
-        <text class="obj-label" x="260" y="736" text-anchor="middle">도서</text>
-      </g>
-
-      <!-- FILM: poster / screen -->
-      <g class="obj" data-cat="film" tabindex="0" role="button" aria-label="영화 열기">
-        <rect x="466" y="176" width="208" height="308" fill="#0c0c0c"/>
-        <rect x="476" y="186" width="188" height="288" fill="url(#screen)"/>
-        <polygon points="476,186 560,186 500,474 476,474" fill="#ffffff" opacity=".045"/>
-        <circle cx="618" cy="252" r="26" fill="#cdbfa4" opacity=".8"/>
-        <polygon points="476,474 560,372 622,430 664,392 664,474" fill="#0e141a"/>
-        <rect x="466" y="500" width="208" height="8" fill="#241a12"/>
-        <text class="obj-label" x="570" y="736" text-anchor="middle">영화</text>
-      </g>
-
-      <!-- MUSIC: turntable console + vinyl crate -->
-      <g class="obj" data-cat="music" tabindex="0" role="button" aria-label="음악 열기">
-        <rect x="736" y="520" width="252" height="18" fill="#33220f"/>
-        <rect x="748" y="538" width="14" height="158" fill="#241708"/><rect x="962" y="538" width="14" height="158" fill="#241708"/>
-        <rect x="762" y="462" width="168" height="58" rx="4" fill="#1c1a18"/>
-        <circle cx="828" cy="491" r="42" fill="#0a0a0a"/><circle cx="828" cy="491" r="40" fill="none" stroke="#2e2c2a"/>
-        <circle cx="828" cy="491" r="13" fill="#8a6a42"/>
-        <path d="M914 466 L862 506" stroke="#9a938a" stroke-width="4" stroke-linecap="round"/>
-        <g id="crate"></g>
-        <text class="obj-label" x="862" y="736" text-anchor="middle">음악</text>
-      </g>
-
-      <!-- FASHION: hanger rail -->
-      <g class="obj" data-cat="fashion" tabindex="0" role="button" aria-label="패션 열기">
-        <rect x="1048" y="220" width="204" height="480" fill="transparent"/>
-        <path d="M1064 696 V236 M1236 696 V236 M1052 236 H1248" stroke="#4a453f" stroke-width="7" fill="none" stroke-linecap="round"/>
-        <g id="garments"></g>
-        <text class="obj-label" x="1150" y="736" text-anchor="middle">패션</text>
-      </g>
-
-      <!-- FURNITURE: showroom corner -->
-      <g class="obj" data-cat="furniture" tabindex="0" role="button" aria-label="가구 열기">
-        <path d="M1306 696 V330 Q1306 196 1412 196 Q1518 196 1518 330 V696" fill="#1d1a16"/>
-        <path d="M1306 696 V330 Q1306 196 1412 196 Q1518 196 1518 330 V696" fill="none" stroke="#3a332a" stroke-width="3"/>
-        <circle id="lampGlowCircle" cx="1478" cy="356" r="86" fill="url(#lampGlow)"/>
-        <path d="M1478 696 V392 Q1478 330 1428 322" stroke="#8a6a42" stroke-width="6" fill="none" stroke-linecap="round"/>
-        <polygon points="1406,306 1452,306 1442,344 1416,344" fill="#c9a86a"/>
-        <!-- lounge chair -->
-        <path d="M1332 560 Q1330 486 1380 478 L1406 478 Q1448 486 1446 560 L1440 626 L1338 626 Z" fill="#4a3a2a"/>
-        <rect x="1322" y="556" width="134" height="34" rx="14" fill="#5a4632"/>
-        <path d="M1346 626 L1338 692 M1432 626 L1442 692" stroke="#2a1c11" stroke-width="9" stroke-linecap="round"/>
-        <!-- side table -->
-        <ellipse cx="1492" cy="586" rx="34" ry="8" fill="#6b5638"/>
-        <path d="M1492 594 V692" stroke="#3a2c1a" stroke-width="7"/>
-        <rect x="1478" y="560" width="28" height="20" fill="#7a6a52"/>
-        <text class="obj-label" x="1412" y="736" text-anchor="middle">가구</text>
-      </g>
+      <!-- Subtle top scrim for chrome legibility + quiet gallery vignette -->
+      <rect x="0" y="0" width="1600" height="108" fill="url(#topScrim)" pointer-events="none"/>
       <rect width="1600" height="900" fill="url(#vig)" pointer-events="none"/>
+
+      <!-- 1. BOOKS: walnut bookcase -->
+      <g class="obj" data-cat="book" data-ox="16" data-oy="52" tabindex="0" role="button" aria-label="도서 열기">
+        <polygon class="bay-spot" points="256,105 90,746 432,746" fill="url(#spotBeam)"/>
+        <ellipse class="bay-pool" cx="256" cy="744" rx="168" ry="24" fill="url(#ringGlow)"/>
+        <ellipse class="bay-ring" cx="256" cy="744" rx="154" ry="18"/>
+        <rect class="bay-hit" x="92" y="160" width="332" height="662"/>
+        <g class="bay-pill-g">
+          <rect class="bay-pill" x="192" y="772" width="128" height="38" rx="19"/>
+          <text class="obj-label" x="256" y="797" text-anchor="middle">도서</text>
+        </g>
+      </g>
+
+      <!-- 2. FILM: cinema poster + 35mm projector cart -->
+      <g class="obj" data-cat="film" data-ox="35" data-oy="52" tabindex="0" role="button" aria-label="영화 열기">
+        <polygon class="bay-spot" points="560,105 418,746 704,746" fill="url(#spotBeam)"/>
+        <circle class="film-lens" cx="556" cy="436" r="68" fill="url(#lampBloom)"/>
+        <ellipse class="bay-pool" cx="560" cy="744" rx="134" ry="22" fill="url(#ringGlow)"/>
+        <ellipse class="bay-ring" cx="560" cy="744" rx="122" ry="17"/>
+        <rect class="bay-hit" x="432" y="160" width="266" height="662"/>
+        <g class="bay-pill-g">
+          <rect class="bay-pill" x="496" y="772" width="128" height="38" rx="19"/>
+          <text class="obj-label" x="560" y="797" text-anchor="middle">영화</text>
+        </g>
+      </g>
+
+      <!-- 3. MUSIC: walnut turntable console + vinyl crate -->
+      <g class="obj" data-cat="music" data-ox="53.8" data-oy="58" tabindex="0" role="button" aria-label="음악 열기">
+        <polygon class="bay-spot" points="860,105 696,746 1022,746" fill="url(#spotBeam)"/>
+        <ellipse class="bay-pool" cx="860" cy="744" rx="150" ry="23" fill="url(#ringGlow)"/>
+        <ellipse class="bay-ring" cx="860" cy="744" rx="138" ry="18"/>
+        <rect class="bay-hit" x="706" y="160" width="310" height="662"/>
+        <g class="bay-pill-g">
+          <rect class="bay-pill" x="796" y="772" width="128" height="38" rx="19"/>
+          <text class="obj-label" x="860" y="797" text-anchor="middle">음악</text>
+        </g>
+      </g>
+
+      <!-- 4. FASHION: pipe garment rack -->
+      <g class="obj" data-cat="fashion" data-ox="71.5" data-oy="52" tabindex="0" role="button" aria-label="패션 열기">
+        <polygon class="bay-spot" points="1143,105 1006,746 1288,746" fill="url(#spotBeam)"/>
+        <ellipse class="bay-pool" cx="1143" cy="744" rx="134" ry="22" fill="url(#ringGlow)"/>
+        <ellipse class="bay-ring" cx="1143" cy="744" rx="122" ry="17"/>
+        <rect class="bay-hit" x="1024" y="160" width="260" height="662"/>
+        <g class="bay-pill-g">
+          <rect class="bay-pill" x="1079" y="772" width="128" height="38" rx="19"/>
+          <text class="obj-label" x="1143" y="797" text-anchor="middle">패션</text>
+        </g>
+      </g>
+
+      <!-- 5. FURNITURE: arched plaster niche + armchair + brass lamp -->
+      <g class="obj" data-cat="furniture" data-ox="88.5" data-oy="55" tabindex="0" role="button" aria-label="가구 열기">
+        <polygon class="bay-spot" points="1417,105 1286,746 1554,746" fill="url(#spotBeam)"/>
+        <circle id="lampGlowCircle" cx="1434" cy="352" r="96" fill="url(#lampBloom)"/>
+        <ellipse class="bay-pool" cx="1417" cy="744" rx="118" ry="20" fill="url(#ringGlow)"/>
+        <ellipse class="bay-ring" cx="1417" cy="744" rx="106" ry="16"/>
+        <rect class="bay-hit" x="1294" y="160" width="260" height="662"/>
+        <g class="bay-pill-g">
+          <rect class="bay-pill" x="1353" y="772" width="128" height="38" rx="19"/>
+          <text class="obj-label" x="1417" y="797" text-anchor="middle">가구</text>
+        </g>
+      </g>
     </svg>
     <div id="roomDim"></div>
     <header class="chrome" id="roomChrome">
