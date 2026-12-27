@@ -260,12 +260,12 @@ function decorateRoom() {
    lamp glows) while the camera dollies in, then shelf items arrive with
    per-category physics. */
 const ENTRY = {
-  // dur/stagger in ms; roomMs = full 4-stage transition before room is put away
-  book:      { dur: 880, stagger: 50, roomMs: 1240 },
-  music:     { dur: 800, stagger: 54, roomMs: 1200 },
-  film:      { dur: 960, stagger: 44, roomMs: 1280 },
-  fashion:   { dur: 920, stagger: 60, roomMs: 1240 },
-  furniture: { dur: 960, stagger: 60, roomMs: 1240 }
+  // dur/stagger in ms; roomMs = full object transition breath before room is put away (~0.88–0.92s)
+  book:      { dur: 880, stagger: 50, roomMs: 900 },
+  music:     { dur: 800, stagger: 54, roomMs: 900 },
+  film:      { dur: 960, stagger: 44, roomMs: 920 },
+  fashion:   { dur: 920, stagger: 60, roomMs: 920 },
+  furniture: { dur: 960, stagger: 60, roomMs: 920 }
 };
 
 function openCategory(cat, objEl) {
@@ -277,40 +277,78 @@ function openCategory(cat, objEl) {
   $$(".obj").forEach((el) => el.removeAttribute("data-active"));
   if (objEl) objEl.setAttribute("data-active", "1");
 
+  syncStageSize(); // keep --stage-w/--stage-h fresh so mobile/rotated overlays size correctly
   const stage = $("#roomStage");
+  // aim the dolly at the object's declared focus point (data-ox / data-oy in 1600x900 room space),
+  // mapped through the same slice + safe-scale transform the SVG backdrop uses.
   let ox = 50, oy = 50;
   if (objEl && stage) {
-    const r = objEl.getBoundingClientRect(), st = $("#stage").getBoundingClientRect();
-    ox = ((r.left + r.width / 2 - st.left) / st.width) * 100;
-    oy = ((r.top + r.height * 0.44 - st.top) / st.height) * 100;
+    const W = stage.clientWidth, H = stage.clientHeight;
+    const map = roomMapper(W, H);
+    const dx = parseFloat(objEl.dataset.ox), dy = parseFloat(objEl.dataset.oy);
+    if (isFinite(dx) && isFinite(dy) && W && H) {
+      ox = (map.x((dx / 100) * ROOM_VIEW.w) / W) * 100;
+      oy = (map.y((dy / 100) * ROOM_VIEW.h) / H) * 100;
+    } else {
+      const r = objEl.getBoundingClientRect(), st = $("#stage").getBoundingClientRect();
+      ox = ((r.left + r.width / 2 - st.left) / st.width) * 100;
+      oy = ((r.top + r.height * 0.44 - st.top) / st.height) * 100;
+    }
+    ox = Math.max(0, Math.min(100, ox));
+    oy = Math.max(0, Math.min(100, oy));
+    // Move the transform-origin to the focus point now, with a compensating translate
+    // ((centre - origin) * (1 - baseScale)) so the resting framing does not jump.
+    stage.style.transition = "none";
     stage.style.transformOrigin = `${ox.toFixed(2)}% ${oy.toFixed(2)}%`;
+    roomEl.style.setProperty("--zoom-tx", ((0.5 - ox / 100) * W * (1 - ROOM_VIEW.k)).toFixed(2) + "px");
+    roomEl.style.setProperty("--zoom-ty", ((0.5 - oy / 100) * H * (1 - ROOM_VIEW.k)).toFixed(2) + "px");
+    // start the dolly from dead centre (drop any live pointer/gyro parallax offsets)
+    stage.style.setProperty("--px", "0px"); stage.style.setProperty("--py", "0px");
+    stage.style.setProperty("--ry", "0deg"); stage.style.setProperty("--rx", "0deg");
+    // signature-light anchors in stage space: projector lens (444,544), brass lamp shade (1299,424)
+    // and the 2.39:1 cinema letterbox bar height for this viewport.
+    const mapPt = (x, y) => [
+      ((map.x(x) / W) * 100).toFixed(2) + "%",
+      ((map.y(y) / H) * 100).toFixed(2) + "%"
+    ];
+    const lens = mapPt(444, 544), lamp = mapPt(1299, 424);
+    roomEl.style.setProperty("--lens-x", lens[0]); roomEl.style.setProperty("--lens-y", lens[1]);
+    roomEl.style.setProperty("--lamp-x", lamp[0]); roomEl.style.setProperty("--lamp-y", lamp[1]);
+    const barPct = Math.max(0, (H - W / 2.39) / 2 / H * 100);
+    roomEl.style.setProperty("--film-bar", barPct.toFixed(2) + "%");
+    void stage.getBoundingClientRect();
+    stage.style.transition = "";
   }
   roomEl.style.setProperty("--fx", `${ox.toFixed(2)}%`);
   roomEl.style.setProperty("--fy", `${oy.toFixed(2)}%`);
   roomEl.dataset.cat = cat;
-  roomEl.classList.remove("parallax-live", "zooming");
+  roomEl.classList.remove("parallax-live", "returning", "zooming");
 
-  // Stage 1 -> 2: Tactile tap-pop, floor ripple burst, 3D elevation & focus dimming
+  // Stage 1: tactile tap — soft focus vignette + ripple burst
   roomEl.classList.add("elevating");
   hapticTick(5);
 
-  const dollyAt = REDUCED ? 10 : 180;
-  const revealAt = REDUCED ? 40 : 620;
+  const dollyAt = REDUCED ? 10 : 70;
+  const revealAt = REDUCED ? 40 : Math.max(200, ENTRY[cat].roomMs - 300);
 
-  // Stage 3: Camera dolly-in + volumetric light tunnel + category thematic motion
+  // Stage 2: one restrained camera dolly — scale ~1.46, rack-focus blur 0→8px (6px on mobile), warm matte dissolve, ~0.9s total
   setTimeout(() => {
     if (token !== navToken) return;
     roomEl.classList.remove("elevating");
     roomEl.classList.add("zooming");
   }, dollyAt);
 
-  // Stage 4: Immersive archive UI reveal
+  // Stage 3: shelf arrives as the breath lands
   setTimeout(() => {
     if (token !== navToken) return;
     buildShelf(cat);
     shelfEl.classList.remove("receded");
     shelfEl.hidden = false;
     requestAnimationFrame(() => shelfEl.classList.add("shelf-in"));
+    // fashion: the veils part and the hung clothes catch a soft sway impulse
+    if (cat === "fashion" && window.__tiltDebug && typeof window.__tiltDebug.shake === "function") {
+      window.__tiltDebug.shake(0.5);
+    }
     wakeChrome();
   }, revealAt);
 
@@ -332,23 +370,31 @@ function backToRoom() {
   if (detailState) detailState.raf = null;
   detailEl.hidden = true;
   detailEl.classList.remove("open");
-  // putting it back: room reappears close and dim, shelf fades off it
-  // while the camera pulls smoothly back to the full gallery panorama
+  // putting it back: the room reappears one step in front of the work, soft and dim,
+  // then takes a gentle step back to the full gallery panorama (scale 1.06→1.0, blur 4px→0)
   roomEl.hidden = false;
   roomEl.classList.remove("elevating", "zooming", "parallax-live");
   $$(".obj").forEach((el) => el.removeAttribute("data-active"));
   const stage = $("#roomStage");
-  if (stage && !REDUCED) {
+  roomEl.style.removeProperty("--zoom-tx");
+  roomEl.style.removeProperty("--zoom-ty");
+  if (stage) {
+    stage.style.transformOrigin = "50% 50%";
     stage.style.transition = "none";
-    stage.style.transform = "scale(1.42)";
-    stage.style.filter = "brightness(.48) blur(1.8px)";
+    if (!REDUCED) {
+      stage.style.transform = "translate3d(0,0,0) scale(calc(var(--room-scale,1.06) * 1.06)) translate3d(0,0,0) rotateY(0deg) rotateX(0deg)";
+      stage.style.filter = "blur(4px) brightness(.84)";
+    }
     void stage.getBoundingClientRect();
     stage.style.transition = "";
-    requestAnimationFrame(() => { stage.style.transform = ""; stage.style.filter = ""; });
+    if (!REDUCED) requestAnimationFrame(() => { stage.style.transform = ""; stage.style.filter = ""; });
+    else { stage.style.transform = ""; stage.style.filter = ""; }
   }
+  roomEl.classList.add("returning");
+  setTimeout(() => { if (token === navToken) roomEl.classList.remove("returning"); }, REDUCED ? 60 : 780);
   startRoomAtmosphere();
   shelfEl.classList.remove("shelf-in", "entering", "receded");
-  setTimeout(() => { if (token === navToken) shelfEl.hidden = true; }, REDUCED ? 40 : 620);
+  setTimeout(() => { if (token === navToken) shelfEl.hidden = true; }, REDUCED ? 40 : 560);
   wakeChrome();
 }
 
@@ -384,6 +430,7 @@ function furnitureModelHTML(form) {
    Each piece keeps its own natural silhouette and proportions. */
 let shelfFashionViewers = [];
 let rackSpin = [];
+let shelfBuildToken = 0;
 function destroyShelfFashionViewers() {
   for (const v of shelfFashionViewers) if (v) v.destroy();
   shelfFashionViewers = [];
@@ -677,6 +724,7 @@ function setBookViewMode(mode) {
 })();
 
 function buildShelf(cat, amp = 1) {
+  const buildToken = ++shelfBuildToken;
   destroyShelfFashionViewers();
   shelfItems = allItems.filter((i) => i.category === cat);
   pos = 0; velocity = 0; animTarget = null; lean = leanVel = press = pressVel = pressTarget = 0; lastTickIndex = 0;
@@ -710,13 +758,28 @@ function buildShelf(cat, amp = 1) {
     </div>`;
   }).join("");
   if (cat === "fashion" && window.Fashion3D) {
-    shelfFashionViewers = shelfItems.map((item, i) => {
-      const cv = trackEl.children[i] && trackEl.children[i].querySelector(".garment-3d-canvas");
-      return cv ? window.Fashion3D.createViewer(cv, { ...item, form: resolveFashionForm(item) }) : null;
-    });
+    // Create the WebGL garment viewers one per tick so shader setup never blocks the
+    // room→shelf transition on mobile GPUs (fallback cutouts show until each canvas is ready).
+    shelfFashionViewers = shelfItems.map(() => null);
     rackSpin = shelfItems.map(() => ({ rotY: 0, velY: 0, targetRotY: null, dragging: false }));
     const flipBtn = $("#rackFlipBtn");
     if (flipBtn) flipBtn.textContent = "뒷면 보기";
+    let nextViewer = 0;
+    const makeNextViewer = () => {
+      if (buildToken !== shelfBuildToken || shelfEl.hidden) return;
+      while (nextViewer < shelfItems.length) {
+        const idx = nextViewer++;
+        const row = trackEl.children[idx];
+        const cv = row && row.querySelector(".garment-3d-canvas");
+        const item = shelfItems[idx];
+        if (!cv || !item) continue;
+        shelfFashionViewers[idx] = window.Fashion3D.createViewer(cv, { ...item, form: resolveFashionForm(item) });
+        if (nextViewer < shelfItems.length) setTimeout(makeNextViewer, 60);
+        return;
+      }
+    };
+    // start after the room→shelf breath has fully landed (fallback cutouts cover the gap)
+    setTimeout(makeNextViewer, 360);
   }
   const isYears = cat === "book" && bookViewMode === "years";
   shelfEl.classList.toggle("year-view", isYears);
@@ -777,7 +840,7 @@ function readSafeInsets() {
   return { t: parseFloat(cs.paddingTop) || 0, r: parseFloat(cs.paddingRight) || 0,
            b: parseFloat(cs.paddingBottom) || 0, l: parseFloat(cs.paddingLeft) || 0 };
 }
-const ROOM_VIEW = { w: 1600, h: 900, k: 1.032 };
+const ROOM_VIEW = { w: 1600, h: 900, k: 1.06 };
 function roomMapper(W, H) {
   const s = Math.max(W / ROOM_VIEW.w, H / ROOM_VIEW.h); // preserveAspectRatio="xMidYMid slice"
   const offX = (W - ROOM_VIEW.w * s) / 2, offY = (H - ROOM_VIEW.h * s) / 2;

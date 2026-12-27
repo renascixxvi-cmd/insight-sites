@@ -11,8 +11,8 @@
 <link rel="preconnect" href="https://image.msscdn.net">
 <link rel="preconnect" href="https://image.yes24.com">
 <link rel="preconnect" href="https://ynelintrgvgrgdisbmfe.supabase.co">
-<link rel="stylesheet" href="styles.css?v=20261227n">
-<link rel="stylesheet" href="film-enhance.css?v=20261227n">
+<link rel="stylesheet" href="styles.css?v=20261227o">
+<link rel="stylesheet" href="film-enhance.css?v=20261227o">
 </head>
 <body>
 <div id="stage">
@@ -178,21 +178,41 @@
     </div>
     <div id="roomFocusDim" aria-hidden="true"></div>
     <div id="roomDim"></div>
-    <div id="lightTunnel" aria-hidden="true"></div>
     <div id="thematicStage" aria-hidden="true">
-      <!-- Book: 3D page-flip wings -->
-      <div class="tm-layer tm-book"><span class="tm-wing l"></span><span class="tm-wing r"></span></div>
-      <!-- Film: projector beam + cinema screen + film strips -->
-      <div class="tm-layer tm-film"><span class="tm-proj-beam"></span><span class="tm-film-strip top"></span><span class="tm-cinema-screen"></span><span class="tm-film-strip bottom"></span></div>
-      <!-- Music: rhythmic concentric audio wave ripples -->
-      <div class="tm-layer tm-music"><span class="tm-wave w1"></span><span class="tm-wave w2"></span><span class="tm-wave w3"></span></div>
-      <!-- Fashion: sleek tension rail glide -->
-      <div class="tm-layer tm-fashion"><span class="tm-rail-glide"></span></div>
-      <!-- Furniture: expanding 3D showroom arch portal -->
-      <div class="tm-layer tm-furniture"><span class="tm-arch-portal"></span></div>
+      <!-- Book: linen hardcover pulls out of the shelf and opens (spine + front cover rotateY -135deg) -->
+      <div class="tm-layer tm-book">
+        <div class="tm-book3d">
+          <div class="tmb-back"></div>
+          <div class="tmb-pages"></div>
+          <div class="tmb-hinge">
+            <div class="tmb-spine"></div>
+            <div class="tmb-cover"></div>
+          </div>
+        </div>
+      </div>
+      <!-- Film: warm projector bloom + 2.39:1 cinema letterbox that settles, then opens -->
+      <div class="tm-layer tm-film">
+        <span class="tm-film-glow"></span>
+        <span class="tm-letterbox top"></span>
+        <span class="tm-letterbox bottom"></span>
+      </div>
+      <!-- Music: dark matte sleeve, glossy LP slides out and turns -->
+      <div class="tm-layer tm-music">
+        <div class="tm-lp-set">
+          <div class="tm-lp-sleeve"></div>
+          <div class="tm-lp-disc"><span class="tm-lp-grooves"></span><span class="tm-lp-sheen"></span><span class="tm-lp-label"></span></div>
+        </div>
+      </div>
+      <!-- Fashion: warm linen veils part left / right -->
+      <div class="tm-layer tm-fashion">
+        <span class="tm-veil l"></span><span class="tm-veil r"></span>
+      </div>
+      <!-- Furniture: amber lamp sunlight spreads across the room -->
+      <div class="tm-layer tm-furniture">
+        <span class="tm-sun"></span>
+      </div>
     </div>
     <header class="chrome" id="roomChrome">
-      <div class="brand">취향 아카이브</div>
       <button class="ghost" id="openInbox" type="button">인박스</button>
     </header>
     <nav id="roomDock" aria-label="방 선택">
@@ -375,9 +395,10 @@
   <button id="exitRotate" class="ghost" type="button" hidden>✕ 세로로</button>
 </div>
 
-<script src="data.js?v=20261227n"></script>
-<script src="fashion3d.js?v=20261227n"></script>
-<script src="app.js?v=20261227n"></script>
-<script src="film-enhance.js?v=20261227n"></script>
+<script src="data.js?v=20261227o"></script>
+<script src="fashion3d.js?v=20261227o"></script>
+<script src="app.js?v=20261227o"></script>
+<script src="film-enhance.js?v=20261227o"></script>
+<script src="tilt-physics.js?v=20261227o"></script>
 </body>
 </html>
