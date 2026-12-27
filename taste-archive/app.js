@@ -259,12 +259,12 @@ function decorateRoom() {
    lamp glows) while the camera dollies in, then shelf items arrive with
    per-category physics. */
 const ENTRY = {
-  // dur/stagger in ms; roomMs = dolly before the room is put away
-  book:      { dur: 840, stagger: 50, roomMs: 1120 },
-  music:     { dur: 760, stagger: 54, roomMs: 1080 },
-  film:      { dur: 940, stagger: 44, roomMs: 1180 },
-  fashion:   { dur: 900, stagger: 60, roomMs: 1120 },
-  furniture: { dur: 950, stagger: 60, roomMs: 1120 }
+  // dur/stagger in ms; roomMs = full 4-stage transition before room is put away
+  book:      { dur: 880, stagger: 50, roomMs: 1240 },
+  music:     { dur: 800, stagger: 54, roomMs: 1200 },
+  film:      { dur: 960, stagger: 44, roomMs: 1280 },
+  fashion:   { dur: 920, stagger: 60, roomMs: 1240 },
+  furniture: { dur: 960, stagger: 60, roomMs: 1240 }
 };
 
 function openCategory(cat, objEl) {
@@ -273,17 +273,37 @@ function openCategory(cat, objEl) {
   const token = ++navToken;
   currentCat = cat;
   hapticsArmed = true; // the tap that opens a category arms the arrival tick
+  $$(".obj").forEach((el) => el.removeAttribute("data-active"));
+  if (objEl) objEl.setAttribute("data-active", "1");
+
   const stage = $("#roomStage");
+  let ox = 50, oy = 50;
   if (objEl && stage) {
     const r = objEl.getBoundingClientRect(), st = $("#stage").getBoundingClientRect();
-    const ox = ((r.left + r.width / 2 - st.left) / st.width) * 100;
-    const oy = ((r.top + r.height * 0.44 - st.top) / st.height) * 100;
-    stage.style.transformOrigin = `${ox}% ${oy}%`;
+    ox = ((r.left + r.width / 2 - st.left) / st.width) * 100;
+    oy = ((r.top + r.height * 0.44 - st.top) / st.height) * 100;
+    stage.style.transformOrigin = `${ox.toFixed(2)}% ${oy.toFixed(2)}%`;
   }
+  roomEl.style.setProperty("--fx", `${ox.toFixed(2)}%`);
+  roomEl.style.setProperty("--fy", `${oy.toFixed(2)}%`);
   roomEl.dataset.cat = cat;
-  roomEl.classList.remove("parallax-live");
-  roomEl.classList.add("zooming");
-  const reveal = REDUCED ? 40 : 480; // shelf emerges mid-dolly for seamless depth handoff
+  roomEl.classList.remove("parallax-live", "zooming");
+
+  // Stage 1 -> 2: Tactile tap-pop, floor ripple burst, 3D elevation & focus dimming
+  roomEl.classList.add("elevating");
+  hapticTick(5);
+
+  const dollyAt = REDUCED ? 10 : 180;
+  const revealAt = REDUCED ? 40 : 620;
+
+  // Stage 3: Camera dolly-in + volumetric light tunnel + category thematic motion
+  setTimeout(() => {
+    if (token !== navToken) return;
+    roomEl.classList.remove("elevating");
+    roomEl.classList.add("zooming");
+  }, dollyAt);
+
+  // Stage 4: Immersive archive UI reveal
   setTimeout(() => {
     if (token !== navToken) return;
     buildShelf(cat);
@@ -291,11 +311,13 @@ function openCategory(cat, objEl) {
     shelfEl.hidden = false;
     requestAnimationFrame(() => shelfEl.classList.add("shelf-in"));
     wakeChrome();
-  }, reveal);
+  }, revealAt);
+
   setTimeout(() => {
     if (token !== navToken) return;
     roomEl.hidden = true;
-    roomEl.classList.remove("zooming");
+    roomEl.classList.remove("elevating", "zooming");
+    $$(".obj").forEach((el) => el.removeAttribute("data-active"));
     navigating = false;
     hapticTick(7); // arrival: the object is in hand
   }, REDUCED ? 80 : ENTRY[cat].roomMs);
@@ -312,7 +334,8 @@ function backToRoom() {
   // putting it back: room reappears close and dim, shelf fades off it
   // while the camera pulls smoothly back to the full gallery panorama
   roomEl.hidden = false;
-  roomEl.classList.remove("zooming", "parallax-live");
+  roomEl.classList.remove("elevating", "zooming", "parallax-live");
+  $$(".obj").forEach((el) => el.removeAttribute("data-active"));
   const stage = $("#roomStage");
   if (stage && !REDUCED) {
     stage.style.transition = "none";
