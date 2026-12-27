@@ -34,7 +34,7 @@ body.idle .chrome{opacity:.07}
 body.rotated .chrome{padding-right:104px} /* clear the ✕ 세로로 button */
 
 /* ---------- room ---------- */
-#room{background:#0a0908;perspective:1800px;overflow:hidden;--fx:50%;--fy:50%}
+#room{background:#171310;perspective:1800px;overflow:hidden;--fx:50%;--fy:50%}
 #roomStage{position:absolute;inset:0;will-change:transform,filter;
   transform:scale(1.032) translate3d(var(--px,0px),var(--py,0px),0) rotateY(var(--ry,0deg)) rotateX(var(--rx,0deg));
   transition:transform 1.18s var(--ease-out),filter 1.18s var(--ease-out)}
@@ -48,10 +48,10 @@ body.rotated .chrome{padding-right:104px} /* clear the ✕ 세로로 button */
   transition:transform 1.12s var(--ease-out),filter 1.12s var(--ease-out)!important}
 #roomSvg{position:absolute;inset:0;width:100%;height:100%;display:block}
 #roomDust{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
-  mix-blend-mode:screen;opacity:.85;transition:opacity .7s var(--ease-out)}
+  mix-blend-mode:normal;opacity:1;filter:url(#dustSoft);transition:opacity .7s var(--ease-out)}
 #room.zooming #roomDust{opacity:0}
 #roomFocusDim{position:absolute;inset:0;pointer-events:none;opacity:0;
-  background:radial-gradient(ellipse 26% 58% at var(--fx) var(--fy),transparent 26%,rgba(5,4,3,.82) 96%);
+  background:radial-gradient(ellipse 26% 58% at var(--fx) var(--fy),transparent 26%,rgba(26,18,10,.74) 96%);
   transition:opacity .32s var(--ease-out)}
 #room.elevating #roomFocusDim,#room.zooming #roomFocusDim{opacity:1}
 #roomDim{position:absolute;inset:0;background:radial-gradient(65% 65% at 50% 50%,rgba(0,0,0,.35),#000);
@@ -78,15 +78,20 @@ body.rotated .chrome{padding-right:104px} /* clear the ✕ 세로로 button */
 
 /* Stage 1: Hover Ripple Wave + Tactile Tap-Expand */
 #roomChrome{top:0}
+#roomChrome .brand{text-shadow:0 1px 12px rgba(18,12,6,.55)}
+#roomChrome .hint{color:rgba(240,234,221,.84);text-shadow:0 1px 8px rgba(18,12,6,.52)}
+#roomChrome .ghost{background:rgba(24,18,12,.42);border-color:rgba(255,240,214,.32);
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#roomChrome .ghost:hover{border-color:rgba(255,236,200,.62);background:rgba(24,18,12,.58)}
 .obj{cursor:pointer;outline:none;transition:opacity .45s var(--ease-out)}
 .bay-hit{fill:transparent}
-.bay-spot{opacity:.08;mix-blend-mode:screen;pointer-events:none;
+.bay-spot{opacity:.09;mix-blend-mode:normal;pointer-events:none;
   transition:opacity .6s var(--ease-out)}
 .bay-pool{opacity:.52;mix-blend-mode:screen;pointer-events:none;
   transition:opacity .55s var(--ease-out)}
-.bay-ring{fill:none;stroke:rgba(246,223,174,.30);stroke-width:1.4;pointer-events:none;
+.bay-ring{fill:none;stroke:rgba(198,142,64,.52);stroke-width:1.4;pointer-events:none;
   transition:stroke .5s var(--ease-out),stroke-width .5s var(--ease-out),opacity .5s var(--ease-out)}
-.bay-ripple{fill:none;stroke:rgba(246,223,174,.65);stroke-width:1.4;opacity:0;pointer-events:none;
+.bay-ripple{fill:none;stroke:rgba(206,150,70,.82);stroke-width:1.4;opacity:0;pointer-events:none;
   transform-box:fill-box;transform-origin:center}
 .obj:hover .bay-ripple,.obj:focus-visible .bay-ripple{animation:floorRipple 1.85s var(--ease-out) infinite}
 @keyframes floorRipple{
@@ -101,10 +106,10 @@ body.rotated .chrome{padding-right:104px} /* clear the ✕ 세로로 button */
 }
 .bay-pill-g{transform-box:fill-box;transform-origin:center;
   transition:transform .42s var(--ease-out),opacity .45s var(--ease-out)}
-.bay-pill{fill:url(#pillFill);stroke:rgba(240,234,221,.22);stroke-width:1.1;
-  filter:drop-shadow(0 8px 18px rgba(0,0,0,.62));
+.bay-pill{fill:url(#pillFill);stroke:rgba(255,240,214,.30);stroke-width:1.1;
+  filter:drop-shadow(0 8px 18px rgba(30,18,8,.42));
   transition:stroke .42s var(--ease-out),filter .42s var(--ease-out)}
-.bay-pill-hi{stroke:rgba(255,248,236,.28);stroke-width:1;stroke-linecap:round;pointer-events:none;
+.bay-pill-hi{stroke:rgba(255,246,226,.36);stroke-width:1;stroke-linecap:round;pointer-events:none;
   transition:stroke .42s var(--ease-out)}
 .obj-label{fill:#ece5d6;font-size:16.5px;letter-spacing:.30em;font-weight:500;pointer-events:none;
   transition:fill .38s var(--ease-out)}
@@ -118,13 +123,13 @@ body.rotated .chrome{padding-right:104px} /* clear the ✕ 세로로 button */
 #roomSvg:has(.obj:hover) .obj:not(:hover) .bay-spot,
 #roomSvg:has(.obj:focus-visible) .obj:not(:focus-visible) .bay-spot{opacity:.02}
 
-.obj:hover .bay-spot,.obj:focus-visible .bay-spot{opacity:.50}
+.obj:hover .bay-spot,.obj:focus-visible .bay-spot{opacity:.46}
 .obj:hover .bay-pool,.obj:focus-visible .bay-pool{opacity:1}
-.obj:hover .bay-ring,.obj:focus-visible .bay-ring{stroke:rgba(246,223,174,.86);stroke-width:2}
+.obj:hover .bay-ring,.obj:focus-visible .bay-ring{stroke:rgba(196,132,46,.92);stroke-width:2}
 .obj:hover .bay-pill-g,.obj:focus-visible .bay-pill-g{transform:translateY(-4px) scale(1.03)}
-.obj:hover .bay-pill,.obj:focus-visible .bay-pill{stroke:rgba(246,223,174,.68);
-  filter:drop-shadow(0 12px 24px rgba(0,0,0,.78))}
-.obj:hover .bay-pill-hi,.obj:focus-visible .bay-pill-hi{stroke:rgba(255,244,218,.62)}
+.obj:hover .bay-pill,.obj:focus-visible .bay-pill{stroke:rgba(255,224,164,.78);
+  filter:drop-shadow(0 12px 24px rgba(30,18,8,.52))}
+.obj:hover .bay-pill-hi,.obj:focus-visible .bay-pill-hi{stroke:rgba(255,244,218,.66)}
 .obj:hover .obj-label,.obj:focus-visible .obj-label{fill:#fffaf0}
 .obj:hover .obj-count,.obj:focus-visible .obj-count{fill:rgba(246,223,174,.9)}
 .obj:active .bay-pill-g{transform:translateY(0) scale(.94)}
@@ -142,8 +147,8 @@ body.rotated .chrome{padding-right:104px} /* clear the ✕ 세로로 button */
 #room.zooming .obj .bay-ring{opacity:0;transition:opacity .35s var(--ease-out)}
 
 /* quiet category-specific ambient lighting reactions on hover & dolly-in */
-.film-lens{opacity:.09;mix-blend-mode:screen;pointer-events:none;transition:opacity .55s var(--ease-out)}
-.obj[data-cat="film"]:hover .film-lens,.obj[data-cat="film"]:focus-visible .film-lens{opacity:.46}
+.film-lens{opacity:.12;mix-blend-mode:screen;pointer-events:none;transition:opacity .55s var(--ease-out)}
+.obj[data-cat="film"]:hover .film-lens,.obj[data-cat="film"]:focus-visible .film-lens{opacity:.72}
 #room[data-cat="film"].elevating .film-lens,
 #room[data-cat="film"].zooming .film-lens{animation:projector 1.15s var(--ease) both}
 @keyframes projector{0%{opacity:.28}22%{opacity:.82}44%{opacity:.48}72%{opacity:.94}100%{opacity:.65}}
@@ -152,7 +157,7 @@ body.rotated .chrome{padding-right:104px} /* clear the ✕ 세로로 button */
   transition:opacity .55s var(--ease-out),transform .55s var(--ease-out)}
 @keyframes lampBreathe{0%,100%{opacity:.30;transform:scale(.98)}50%{opacity:.44;transform:scale(1.04)}}
 .obj[data-cat="furniture"]:hover #lampGlowCircle,.obj[data-cat="furniture"]:focus-visible #lampGlowCircle{
-  animation:none;opacity:.76;transform:scale(1.14)}
+  animation:none;opacity:.88;transform:scale(1.16)}
 #room[data-cat="furniture"].elevating #lampGlowCircle,
 #room[data-cat="furniture"].zooming #lampGlowCircle{animation:lampUp 1.15s var(--ease-out) both}
 @keyframes lampUp{from{transform:scale(.95);opacity:.48}to{transform:scale(1.42);opacity:.96}}

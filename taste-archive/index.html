@@ -11,121 +11,128 @@
 <link rel="preconnect" href="https://image.msscdn.net">
 <link rel="preconnect" href="https://image.yes24.com">
 <link rel="preconnect" href="https://ynelintrgvgrgdisbmfe.supabase.co">
-<link rel="stylesheet" href="styles.css?v=20261227i">
-<link rel="stylesheet" href="film-enhance.css?v=20261227i">
+<link rel="stylesheet" href="styles.css?v=20261227j">
+<link rel="stylesheet" href="film-enhance.css?v=20261227j">
 </head>
 <body>
 <div id="stage">
   <!-- ===== Room (home) ===== -->
   <section id="room" aria-label="취향의 방">
     <div id="roomStage">
-      <svg id="roomSvg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" role="img" aria-label="어두운 갤러리 방 전경">
+      <svg id="roomSvg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" role="img" aria-label="햇살 드는 취향의 방 전경">
         <defs>
           <linearGradient id="spotBeam" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#f8e6be" stop-opacity=".68"/>
-            <stop offset=".38" stop-color="#f3dbb0" stop-opacity=".26"/>
-            <stop offset="1" stop-color="#f3dbb0" stop-opacity="0"/>
+            <stop offset="0" stop-color="#fff5de" stop-opacity=".34"/>
+            <stop offset=".42" stop-color="#ffedc8" stop-opacity=".14"/>
+            <stop offset="1" stop-color="#ffedc8" stop-opacity="0"/>
           </linearGradient>
           <linearGradient id="pillFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="rgba(34,29,24,.76)"/>
-            <stop offset="1" stop-color="rgba(14,12,10,.68)"/>
+            <stop offset="0" stop-color="rgba(54,44,32,.82)"/>
+            <stop offset="1" stop-color="rgba(26,20,14,.74)"/>
           </linearGradient>
           <radialGradient id="ringGlow" cx=".5" cy=".5" r=".5">
-            <stop offset="0" stop-color="#f6dfae" stop-opacity=".18"/>
-            <stop offset=".75" stop-color="#f6dfae" stop-opacity=".06"/>
-            <stop offset="1" stop-color="#f6dfae" stop-opacity="0"/>
+            <stop offset="0" stop-color="#ffe8ba" stop-opacity=".34"/>
+            <stop offset=".72" stop-color="#ffe8ba" stop-opacity=".12"/>
+            <stop offset="1" stop-color="#ffe8ba" stop-opacity="0"/>
           </radialGradient>
           <radialGradient id="lampBloom" cx=".5" cy=".5" r=".5">
-            <stop offset="0" stop-color="#ffebc2" stop-opacity=".58"/>
-            <stop offset=".55" stop-color="#f6d89c" stop-opacity=".18"/>
-            <stop offset="1" stop-color="#f6d89c" stop-opacity="0"/>
+            <stop offset="0" stop-color="#fff2d2" stop-opacity=".66"/>
+            <stop offset=".55" stop-color="#ffdf9e" stop-opacity=".24"/>
+            <stop offset="1" stop-color="#ffdf9e" stop-opacity="0"/>
           </radialGradient>
           <linearGradient id="topScrim" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#070605" stop-opacity=".62"/>
-            <stop offset="1" stop-color="#070605" stop-opacity="0"/>
+            <stop offset="0" stop-color="#1c1610" stop-opacity=".46"/>
+            <stop offset=".46" stop-color="#1c1610" stop-opacity=".27"/>
+            <stop offset="1" stop-color="#1c1610" stop-opacity="0"/>
           </linearGradient>
           <radialGradient id="vig" cx=".5" cy=".46" r=".76">
-            <stop offset=".62" stop-color="#000" stop-opacity="0"/>
-            <stop offset="1" stop-color="#000" stop-opacity=".46"/>
+            <stop offset=".66" stop-color="#2a1e12" stop-opacity="0"/>
+            <stop offset="1" stop-color="#2a1e12" stop-opacity=".24"/>
           </radialGradient>
+          <!-- lift the faint dust-mote canvas so sunlit motes read on the bright plaster -->
+          <filter id="dustSoft" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+            <feComponentTransfer>
+              <feFuncA type="linear" slope="2.3"/>
+            </feComponentTransfer>
+          </filter>
         </defs>
 
-        <!-- Photorealistic dark gallery room backdrop -->
-        <image href="assets/room/gallery-room.webp" x="0" y="0" width="1600" height="900" preserveAspectRatio="none"/>
+        <!-- Photorealistic sunlit plaster room backdrop -->
+        <image href="assets/room/gallery-room-sunlit.webp" x="0" y="0" width="1600" height="900" preserveAspectRatio="none"/>
 
-        <!-- Subtle top scrim for chrome legibility + quiet gallery vignette -->
-        <rect x="0" y="0" width="1600" height="108" fill="url(#topScrim)" pointer-events="none"/>
+        <!-- Soft top scrim for chrome legibility + quiet warm vignette -->
+        <rect x="0" y="0" width="1600" height="118" fill="url(#topScrim)" pointer-events="none"/>
         <rect width="1600" height="900" fill="url(#vig)" pointer-events="none"/>
 
-        <!-- 1. BOOKS: walnut bookcase -->
-        <g class="obj" data-cat="book" data-ox="16" data-oy="52" tabindex="0" role="button" aria-label="도서 열기">
-          <polygon class="bay-spot" points="256,105 90,746 432,746" fill="url(#spotBeam)"/>
-          <ellipse class="bay-pool" cx="256" cy="744" rx="168" ry="24" fill="url(#ringGlow)"/>
-          <ellipse class="bay-ripple" cx="256" cy="744" rx="154" ry="18"/>
-          <ellipse class="bay-ring" cx="256" cy="744" rx="154" ry="18"/>
-          <rect class="bay-hit" x="92" y="160" width="332" height="662"/>
+        <!-- 1. BOOKS: walnut bookcase along the left wall -->
+        <g class="obj" data-cat="book" data-ox="10.8" data-oy="49" tabindex="0" role="button" aria-label="도서 열기">
+          <polygon class="bay-spot" points="172,100 52,766 292,766" fill="url(#spotBeam)"/>
+          <ellipse class="bay-pool" cx="172" cy="766" rx="110" ry="19" fill="url(#ringGlow)"/>
+          <ellipse class="bay-ripple" cx="172" cy="766" rx="98" ry="14"/>
+          <ellipse class="bay-ring" cx="172" cy="766" rx="98" ry="14"/>
+          <rect class="bay-hit" x="46" y="62" width="230" height="790"/>
           <g class="bay-pill-g">
-            <rect class="bay-pill" x="190" y="772" width="132" height="38" rx="19"/>
-            <line class="bay-pill-hi" x1="210" y1="773.2" x2="302" y2="773.2"/>
-            <text class="obj-label" x="256" y="797" text-anchor="middle">도서<tspan class="obj-count" data-count="book"></tspan></text>
+            <rect class="bay-pill" x="106" y="790" width="132" height="38" rx="19"/>
+            <line class="bay-pill-hi" x1="126" y1="791.2" x2="218" y2="791.2"/>
+            <text class="obj-label" x="172" y="815" text-anchor="middle">도서<tspan class="obj-count" data-count="book"></tspan></text>
           </g>
         </g>
 
-        <!-- 2. FILM: cinema poster + 35mm projector cart -->
-        <g class="obj" data-cat="film" data-ox="35" data-oy="52" tabindex="0" role="button" aria-label="영화 열기">
-          <polygon class="bay-spot" points="560,105 418,746 704,746" fill="url(#spotBeam)"/>
-          <circle class="film-lens" cx="556" cy="436" r="68" fill="url(#lampBloom)"/>
-          <ellipse class="bay-pool" cx="560" cy="744" rx="134" ry="22" fill="url(#ringGlow)"/>
-          <ellipse class="bay-ripple" cx="560" cy="744" rx="122" ry="17"/>
-          <ellipse class="bay-ring" cx="560" cy="744" rx="122" ry="17"/>
-          <rect class="bay-hit" x="432" y="160" width="266" height="662"/>
+        <!-- 2. FILM: framed painting + vintage 35mm projector on travertine console -->
+        <g class="obj" data-cat="film" data-ox="29.3" data-oy="53.9" tabindex="0" role="button" aria-label="영화 열기">
+          <polygon class="bay-spot" points="469,100 339,740 599,740" fill="url(#spotBeam)"/>
+          <circle class="film-lens" cx="444" cy="544" r="66" fill="url(#lampBloom)"/>
+          <ellipse class="bay-pool" cx="469" cy="740" rx="122" ry="20" fill="url(#ringGlow)"/>
+          <ellipse class="bay-ripple" cx="469" cy="740" rx="110" ry="15"/>
+          <ellipse class="bay-ring" cx="469" cy="740" rx="110" ry="15"/>
+          <rect class="bay-hit" x="308" y="218" width="322" height="634"/>
           <g class="bay-pill-g">
-            <rect class="bay-pill" x="494" y="772" width="132" height="38" rx="19"/>
-            <line class="bay-pill-hi" x1="514" y1="773.2" x2="606" y2="773.2"/>
-            <text class="obj-label" x="560" y="797" text-anchor="middle">영화<tspan class="obj-count" data-count="film"></tspan></text>
+            <rect class="bay-pill" x="403" y="790" width="132" height="38" rx="19"/>
+            <line class="bay-pill-hi" x1="423" y1="791.2" x2="515" y2="791.2"/>
+            <text class="obj-label" x="469" y="815" text-anchor="middle">영화<tspan class="obj-count" data-count="film"></tspan></text>
           </g>
         </g>
 
-        <!-- 3. MUSIC: walnut turntable console + vinyl crate -->
-        <g class="obj" data-cat="music" data-ox="53.8" data-oy="58" tabindex="0" role="button" aria-label="음악 열기">
-          <polygon class="bay-spot" points="860,105 696,746 1022,746" fill="url(#spotBeam)"/>
-          <ellipse class="bay-pool" cx="860" cy="744" rx="150" ry="23" fill="url(#ringGlow)"/>
-          <ellipse class="bay-ripple" cx="860" cy="744" rx="138" ry="18"/>
-          <ellipse class="bay-ring" cx="860" cy="744" rx="138" ry="18"/>
-          <rect class="bay-hit" x="706" y="160" width="310" height="662"/>
+        <!-- 3. MUSIC: walnut credenza with turntable, speaker and vinyl -->
+        <g class="obj" data-cat="music" data-ox="50" data-oy="64.9" tabindex="0" role="button" aria-label="음악 열기">
+          <polygon class="bay-spot" points="800,100 652,708 948,708" fill="url(#spotBeam)"/>
+          <ellipse class="bay-pool" cx="800" cy="708" rx="138" ry="20" fill="url(#ringGlow)"/>
+          <ellipse class="bay-ripple" cx="800" cy="708" rx="125" ry="15"/>
+          <ellipse class="bay-ring" cx="800" cy="708" rx="125" ry="15"/>
+          <rect class="bay-hit" x="630" y="452" width="342" height="400"/>
           <g class="bay-pill-g">
-            <rect class="bay-pill" x="794" y="772" width="132" height="38" rx="19"/>
-            <line class="bay-pill-hi" x1="814" y1="773.2" x2="906" y2="773.2"/>
-            <text class="obj-label" x="860" y="797" text-anchor="middle">음악<tspan class="obj-count" data-count="music"></tspan></text>
+            <rect class="bay-pill" x="734" y="790" width="132" height="38" rx="19"/>
+            <line class="bay-pill-hi" x1="754" y1="791.2" x2="846" y2="791.2"/>
+            <text class="obj-label" x="800" y="815" text-anchor="middle">음악<tspan class="obj-count" data-count="music"></tspan></text>
           </g>
         </g>
 
-        <!-- 4. FASHION: pipe garment rack -->
-        <g class="obj" data-cat="fashion" data-ox="71.5" data-oy="52" tabindex="0" role="button" aria-label="패션 열기">
-          <polygon class="bay-spot" points="1143,105 1006,746 1288,746" fill="url(#spotBeam)"/>
-          <ellipse class="bay-pool" cx="1143" cy="744" rx="134" ry="22" fill="url(#ringGlow)"/>
-          <ellipse class="bay-ripple" cx="1143" cy="744" rx="122" ry="17"/>
-          <ellipse class="bay-ring" cx="1143" cy="744" rx="122" ry="17"/>
-          <rect class="bay-hit" x="1024" y="160" width="260" height="662"/>
+        <!-- 4. FASHION: stainless garment rack with coat, jacket, knit and trousers -->
+        <g class="obj" data-cat="fashion" data-ox="69.3" data-oy="57.4" tabindex="0" role="button" aria-label="패션 열기">
+          <polygon class="bay-spot" points="1108,100 988,712 1228,712" fill="url(#spotBeam)"/>
+          <ellipse class="bay-pool" cx="1108" cy="712" rx="110" ry="18" fill="url(#ringGlow)"/>
+          <ellipse class="bay-ripple" cx="1108" cy="712" rx="98" ry="13"/>
+          <ellipse class="bay-ring" cx="1108" cy="712" rx="98" ry="13"/>
+          <rect class="bay-hit" x="978" y="306" width="256" height="546"/>
           <g class="bay-pill-g">
-            <rect class="bay-pill" x="1077" y="772" width="132" height="38" rx="19"/>
-            <line class="bay-pill-hi" x1="1097" y1="773.2" x2="1189" y2="773.2"/>
-            <text class="obj-label" x="1143" y="797" text-anchor="middle">패션<tspan class="obj-count" data-count="fashion"></tspan></text>
+            <rect class="bay-pill" x="1042" y="790" width="132" height="38" rx="19"/>
+            <line class="bay-pill-hi" x1="1062" y1="791.2" x2="1154" y2="791.2"/>
+            <text class="obj-label" x="1108" y="815" text-anchor="middle">패션<tspan class="obj-count" data-count="fashion"></tspan></text>
           </g>
         </g>
 
-        <!-- 5. FURNITURE: arched plaster niche + armchair + brass lamp -->
-        <g class="obj" data-cat="furniture" data-ox="88.5" data-oy="55" tabindex="0" role="button" aria-label="가구 열기">
-          <polygon class="bay-spot" points="1417,105 1286,746 1554,746" fill="url(#spotBeam)"/>
-          <circle id="lampGlowCircle" cx="1434" cy="352" r="96" fill="url(#lampBloom)"/>
-          <ellipse class="bay-pool" cx="1417" cy="744" rx="118" ry="20" fill="url(#ringGlow)"/>
-          <ellipse class="bay-ripple" cx="1417" cy="744" rx="106" ry="16"/>
-          <ellipse class="bay-ring" cx="1417" cy="744" rx="106" ry="16"/>
-          <rect class="bay-hit" x="1294" y="160" width="260" height="662"/>
+        <!-- 5. FURNITURE: bouclé armchair + brass floor lamp + wood side table on the rug -->
+        <g class="obj" data-cat="furniture" data-ox="87.8" data-oy="65.6" tabindex="0" role="button" aria-label="가구 열기">
+          <polygon class="bay-spot" points="1405,100 1267,770 1543,770" fill="url(#spotBeam)"/>
+          <circle id="lampGlowCircle" cx="1299" cy="424" r="84" fill="url(#lampBloom)"/>
+          <ellipse class="bay-pool" cx="1405" cy="770" rx="124" ry="20" fill="url(#ringGlow)"/>
+          <ellipse class="bay-ripple" cx="1405" cy="770" rx="111" ry="15"/>
+          <ellipse class="bay-ring" cx="1405" cy="770" rx="111" ry="15"/>
+          <rect class="bay-hit" x="1234" y="360" width="366" height="492"/>
           <g class="bay-pill-g">
-            <rect class="bay-pill" x="1351" y="772" width="132" height="38" rx="19"/>
-            <line class="bay-pill-hi" x1="1371" y1="773.2" x2="1463" y2="773.2"/>
-            <text class="obj-label" x="1417" y="797" text-anchor="middle">가구<tspan class="obj-count" data-count="furniture"></tspan></text>
+            <rect class="bay-pill" x="1339" y="790" width="132" height="38" rx="19"/>
+            <line class="bay-pill-hi" x1="1359" y1="791.2" x2="1451" y2="791.2"/>
+            <text class="obj-label" x="1405" y="815" text-anchor="middle">가구<tspan class="obj-count" data-count="furniture"></tspan></text>
           </g>
         </g>
       </svg>
@@ -324,9 +331,9 @@
   <button id="exitRotate" class="ghost" type="button" hidden>✕ 세로로</button>
 </div>
 
-<script src="data.js?v=20261227i"></script>
-<script src="fashion3d.js?v=20261227i"></script>
-<script src="app.js?v=20261227i"></script>
-<script src="film-enhance.js?v=20261227i"></script>
+<script src="data.js?v=20261227j"></script>
+<script src="fashion3d.js?v=20261227j"></script>
+<script src="app.js?v=20261227j"></script>
+<script src="film-enhance.js?v=20261227j"></script>
 </body>
 </html>
