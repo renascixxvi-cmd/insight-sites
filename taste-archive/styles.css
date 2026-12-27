@@ -222,10 +222,14 @@ body.hint-on #shelfHint{opacity:1}
 #dMeta{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:13px;color:var(--muted)}
 #dMeta dt{display:inline;letter-spacing:.08em;margin-right:6px}
 #dMeta dd{display:inline;color:var(--ink)}
-.detail-why{font-size:14.5px;line-height:1.72;color:#ddd6c8;max-width:34em}
+.detail-synopsis{font-size:14px;line-height:1.78;color:#e5ded0;max-width:36em;white-space:pre-line}
+.detail-cast{font-size:12.5px;line-height:1.6;color:#b4aca0;max-width:36em}
+.detail-why{font-size:14px;line-height:1.72;color:#cfc7b8;max-width:36em}
 .tags{display:flex;flex-wrap:wrap;gap:8px}
 .tags span{font-size:12px;color:var(--muted);letter-spacing:.06em}.tags span+span::before{content:"·";margin-right:8px;color:var(--line)}
 .detail-source{font-size:12px;color:var(--muted);letter-spacing:.04em}
+.detail-source a{color:var(--muted);text-decoration:none;border-bottom:1px solid rgba(236,231,221,.22);padding-bottom:1px;transition:color .2s,border-color .2s}
+.detail-source a:hover{color:var(--ink);border-color:rgba(236,231,221,.55)}
 .detail-chrome{top:0;justify-content:flex-start}
 
 /* ---------- portrait guidance ---------- */

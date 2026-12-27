@@ -131,7 +131,7 @@ curl -X POST "https://ynelintrgvgrgdisbmfe.supabase.co/functions/v1/taste-import
 ## 5. 카테고리별 추천 임포트 규격
 
 - **도서 (`source: "millie"` 또는 `"yes24"`)**: `external_id`에 밀리/YES24 도서 ID, `status`는 완독이면 `experienced` / 담기면 `wish`, `metadata`에 `publisher`, `pages`, `highlights[]`. 3D 책등/뒷표지 회전을 위해 YES24 상품 ID가 있으면 `image_url: https://image.yes24.com/goods/{id}/XL`, `metadata.spine_url: https://image.yes24.com/goods/{id}/SIDE/XL`, `metadata.back_url: https://image.yes24.com/goods/{id}/BACK/XL`를 함께 넣으면 좋습니다 (`taste-import`에 YES24 URL을 던지면 자동 추출됩니다).
-- **영화 (`source: "watcha"` 등)**: `external_id`에 왓차피디아 콘텐츠 코드, `creator`에 감독명, `metadata`에 `rating`, `runtime_min`, `memorable_scene`.
+- **영화 (`source: "watcha"` 등)**: `external_id`에 왓챠피디아 콘텐츠 코드(`mYdE9md` 등), `creator`에 감독명, `year`에 개봉 연도, `metadata`에 `synopsis`(작품 소개/줄거리), `runtime_min`(러닝타임 분), `genres`(장르 배열), `country`(국가), `cast`(주요 출연진 배열), `avg_rating`(평균 별점), `my_rating`/`my_comment`(내 별점·코멘트)를 함께 넣어 주세요. 이미 확정(`confirmed`)된 영화도 같은 `source + external_id`로 재전송하면 `state`와 개인 메모를 건드리지 않고 누락된 감독·연도·`metadata`(줄거리/정보)만 안전하게 보강됩니다.
 - **패션 (`source: "musinsa"` 등)**:
   - `form`에 표준 실루엣 코드(`outer` 아우터/패딩/자켓/코트 · `top` 셔츠/니트/가디건/후디 · `bottom` 바지/데님/팬츠 · `bag` 가방 · `cap` 모자/볼캡 · `shoes` 신발)를 명시하면 가장 정확한 비율과 클립 위치로 걸립니다 (`null`로 넣어도 앱이 `title`/`metadata.item_type`/`metadata.musinsa_category`로 자동 추론).
   - 3D 입체 렌더링을 위해 배경 제거된 투명 `.webp`(권장 768px)를 `front_image_url` / `back_image_url`에 넣고, **정면·후면은 동일 캔버스 크기 + 1:1 실루엣 정렬 + 상하좌우 불필요한 투명 여백 최소화(타이트 크롭)**를 권장합니다. (원본 상품 사진은 `image_url`에 유지, `back_image_url`이 없으면 `null` 가능.)

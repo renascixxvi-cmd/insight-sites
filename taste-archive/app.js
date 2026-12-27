@@ -967,16 +967,46 @@ function rubberBand(overshoot) {
 function openDetail(item) {
   if (!item) return;
   const cat = CATEGORIES[item.category];
+  const md = (item.metadata && typeof item.metadata === "object") ? item.metadata : {};
   $("#dCat").textContent = cat.label;
   $("#dTitle").textContent = item.title;
   $("#dCreator").textContent = item.creator || "";
   const meta = [];
   if (item.year) meta.push(["연도", item.year]);
+  if (md.runtime_min) meta.push(["러닝타임", `${md.runtime_min}분`]);
+  const country = md.country || (Array.isArray(md.nations) ? md.nations.join(" · ") : "");
+  if (country) meta.push(["국가", country]);
+  const genres = Array.isArray(md.genres) ? md.genres.join(" · ") : (md.genre || "");
+  if (genres) meta.push(["장르", genres]);
+  if (md.avg_rating || md.rating) meta.push(["평점", `★ ${md.avg_rating || md.rating}`]);
+  else if (md.expected_rating) meta.push(["예상", `★ ${md.expected_rating}`]);
   if (item.status) meta.push(["상태", STATUS_LABEL[item.status] || item.status]);
   $("#dMeta").innerHTML = meta.map(([k, v]) => `<div><dt>${k}</dt><dd>${escapeHtml(String(v))}</dd></div>`).join("");
-  $("#dWhy").textContent = item.why || "";
+
+  const synopsis = md.synopsis || md.description || md.overview || "";
+  const synEl = $("#dSynopsis");
+  if (synEl) {
+    synEl.textContent = synopsis;
+    synEl.hidden = !synopsis;
+  }
+  const castArr = Array.isArray(md.cast) ? md.cast : (typeof md.cast === "string" && md.cast ? [md.cast] : []);
+  const castEl = $("#dCast");
+  if (castEl) {
+    castEl.textContent = castArr.length ? `출연 · ${castArr.slice(0, 6).join(", ")}` : "";
+    castEl.hidden = !castArr.length;
+  }
+
+  const whyText = (md.my_comment || item.why || "").trim();
+  const isGenericWatcha = synopsis && /^왓챠피디아\s*(보고싶어요|컬렉션)/.test(whyText);
+  $("#dWhy").textContent = isGenericWatcha ? "" : whyText;
+  $("#dWhy").hidden = !$("#dWhy").textContent;
   $("#dTags").innerHTML = (item.tags || []).map((t) => `<span>${escapeHtml(t)}</span>`).join("");
-  $("#dSource").textContent = item.source ? `출처 · ${item.source}` : "";
+  const srcEl = $("#dSource");
+  if (item.source && item.sourceUrl) {
+    srcEl.innerHTML = `출처 · <a href="${escapeHtml(item.sourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.source)} ↗</a>`;
+  } else {
+    srcEl.textContent = item.source ? `출처 · ${item.source}` : "";
+  }
   const img = $("#detailImg");
   img.decoding = "async"; img.src = item.imageUrl || "";
   img.alt = item.title;
