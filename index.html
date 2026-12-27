@@ -21,6 +21,8 @@
     --gy-soft: rgba(47, 107, 255, 0.10);
     --os: #0B7A75;
     --os-soft: rgba(11, 122, 117, 0.10);
+    --kp: #1E3A5F;
+    --kp-soft: rgba(30, 58, 95, 0.10);
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -38,6 +40,8 @@
       --gy-soft: rgba(122, 162, 255, 0.16);
       --os: #4ECDC4;
       --os-soft: rgba(78, 205, 196, 0.16);
+      --kp: #9DBBE0;
+      --kp-soft: rgba(157, 187, 224, 0.16);
     }
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -125,6 +129,7 @@
   .nyc .badge { color: var(--nyc); background: var(--nyc-soft); }
   .gy .badge { color: var(--gy); background: var(--gy-soft); }
   .os .badge { color: var(--os); background: var(--os-soft); }
+  .kp .badge { color: var(--kp); background: var(--kp-soft); }
   a.card h2 {
     font-size: 18px;
     font-weight: 700;
@@ -335,6 +340,23 @@
     @media (hover: hover) {
       a.card:hover { transform: translateY(-2px); box-shadow: 0 18px 40px -26px rgba(0, 0, 0, 0.45); }
     }
+    /* 김포퍼 가설 서재 — 다섯째 카드는 한 줄 전체를 쓰는 피처드 카드 */
+    a.card.kp {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      grid-template-rows: auto auto;
+      column-gap: 44px;
+      align-items: start;
+    }
+    a.card.kp .card-top { grid-column: 1; grid-row: 1; padding-right: 0; }
+    a.card.kp p.card-body { grid-column: 1; grid-row: 2; margin-top: 14px; }
+    a.card.kp .pc-stats {
+      grid-column: 2; grid-row: 1; margin-top: 0; padding-top: 0;
+      border-top: 0; align-self: center; padding-right: 36px;
+    }
+    a.card.kp .pc-latest { grid-column: 2; grid-row: 2; margin-top: 14px; }
+    a.card.kp .arrow { top: 36px; right: 28px; }
     .install-card { max-width: 560px; margin: 24px auto 0; }
     footer { margin-top: 44px; font-size: 13px; text-align: center; }
     .ios-sheet-body {
@@ -349,7 +371,7 @@
   }
 </style>
 <!-- pwa:head:start -->
-<meta name="description" content="Sight — 사운드 사운드·털게의 상담실·개념쌓기·아웃스탠딩 인사이트를 한곳에 모은 허브">
+<meta name="description" content="Sight — 사운드 사운드·털게의 상담실·개념쌓기·아웃스탠딩·김포퍼 가설 서재를 한곳에 모은 허브">
 <meta name="theme-color" content="#1E2A3A">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -373,6 +395,7 @@
       <a href="#card-nyc">털게의 상담실</a>
       <a href="#card-gy">개념쌓기</a>
       <a href="#card-os">아웃스탠딩</a>
+      <a href="#card-kp">김포퍼</a>
     </nav>
   </header>
   <section class="install-card" id="installCard" hidden>
@@ -454,6 +477,24 @@
         <div class="pc-stat"><b>12</b><span>성패 패턴</span></div>
       </div>
       <div class="pc-latest"><span>최근 기사</span><b>2026.12.23</b></div>
+      <span class="arrow" aria-hidden="true">→</span>
+    </a>
+    <a class="card kp" id="card-kp" href="./kim-popper/">
+      <div class="card-top">
+        <img class="card-ic" src="./kim-popper/favicon.svg" alt="" width="48" height="48">
+        <div class="card-txt">
+          <span class="badge">유튜브 · 가설 노트</span>
+          <h2>김포퍼 가설 서재</h2>
+        </div>
+      </div>
+      <p class="card-body">학설과 사견을 구분해 읽는 가설 노트. 반증 질문과 이론 사전으로 논지를 비판적으로 곱씹어요.</p>
+      <div class="meta card-body">논지 155장 · 이론·사전 78개 · 영상 34편</div>
+      <div class="pc-stats">
+        <div class="pc-stat"><b>155</b><span>논지 카드</span></div>
+        <div class="pc-stat"><b>78</b><span>이론 사전</span></div>
+        <div class="pc-stat"><b>34</b><span>영상</span></div>
+      </div>
+      <div class="pc-latest"><span>최신 영상</span><b>2022.12.20</b></div>
       <span class="arrow" aria-hidden="true">→</span>
     </a>
   </section>
@@ -581,7 +622,7 @@
 </script>
 <script>
 /* Sight 허브·서브앱 안드로이드 뒤로가기 내비게이션 — build.py 가 pwa:body 블록에 함께 주입합니다.
-   - 서브앱(sound·nyc·gaenyum·outstanding)에서 오버레이/상세 시트가 열리면 history.pushState 로
+   - 서브앱(sound·nyc·gaenyum·outstanding·kim-popper)에서 오버레이/상세 시트가 열리면 history.pushState 로
      레이어를 하나씩 쌓고, 뒤로가기(popstate)에서 가장 위 레이어만 앱의 닫기 동작으로 닫는다.
    - 화면의 닫기 버튼(X)으로 직접 닫힌 경우엔 쌓아 둔 히스토리 엔트리를 history.go 로 걷어내
      유령 엔트리가 다음 뒤로가기를 먹지 않게 한다(무한 루프·깜빡임 없음).
@@ -600,7 +641,7 @@
   /* 로컬 QA(/sound/)·GitHub Pages(/insight-sites/sound/) 처럼 사이트 폴더 아래에 있으면
      한 단계 위(../)가 허브다. Vercel 서브도메인(/ )에서는 허브 URL 로 이동한다. */
   var pathNoIndex = location.pathname.replace(/index\.html?$/i, "");
-  var inSiteDir = /\/(sound|nyc|gaenyum|outstanding)\/$/.test(pathNoIndex);
+  var inSiteDir = /\/(sound|nyc|gaenyum|outstanding|kim-popper)\/$/.test(pathNoIndex);
   var hubHref = inSiteDir ? new URL("../", location.origin + pathNoIndex).href : HUB_URL;
 
   var IS_SUBAPP = SITE !== "root";
@@ -656,6 +697,21 @@
         isOpen: function (e) { return !e.hidden; },
         trigger: "#lbClose",
         fallback: function (e) { e.hidden = true; } }
+    ];
+  } else if (SITE === "kim-popper") {
+    DEFS = [
+      { name: "cardDetail", id: "card-detail", attrs: ["class"],
+        isOpen: function (e) { return e.classList.contains("open"); },
+        trigger: "#card-detail .back-btn",
+        fallback: function (e) { e.classList.remove("open"); } },
+      { name: "glossaryDetail", id: "glossary-detail", attrs: ["class"],
+        isOpen: function (e) { return e.classList.contains("open"); },
+        trigger: "#glossary-detail .back-btn",
+        fallback: function (e) { e.classList.remove("open"); } },
+      { name: "videoDetail", id: "video-detail", attrs: ["class"],
+        isOpen: function (e) { return e.classList.contains("open"); },
+        trigger: "#video-detail .back-btn",
+        fallback: function (e) { e.classList.remove("open"); } }
     ];
   }
   if (!DEFS.length) return;
