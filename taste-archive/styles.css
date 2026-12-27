@@ -96,7 +96,7 @@ body.rotated .chrome{padding-right:calc(104px + var(--pad-r))} /* clear the ✕ 
   backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 #roomChrome .ghost:hover{border-color:rgba(255,236,200,.62);background:rgba(24,18,12,.72)}
 .obj{cursor:pointer;outline:none;transition:opacity .45s var(--ease-out)}
-.bay-hit{fill:transparent}
+.bay-hit{fill:transparent;pointer-events:all}
 .bay-spot{opacity:.09;mix-blend-mode:normal;pointer-events:none;
   transition:opacity .6s var(--ease-out)}
 .bay-pool{opacity:.52;mix-blend-mode:screen;pointer-events:none;

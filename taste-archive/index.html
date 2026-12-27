@@ -11,8 +11,8 @@
 <link rel="preconnect" href="https://image.msscdn.net">
 <link rel="preconnect" href="https://image.yes24.com">
 <link rel="preconnect" href="https://ynelintrgvgrgdisbmfe.supabase.co">
-<link rel="stylesheet" href="styles.css?v=20261227m">
-<link rel="stylesheet" href="film-enhance.css?v=20261227m">
+<link rel="stylesheet" href="styles.css?v=20261227n">
+<link rel="stylesheet" href="film-enhance.css?v=20261227n">
 </head>
 <body>
 <div id="stage">
@@ -64,13 +64,13 @@
         <rect x="0" y="0" width="1600" height="118" fill="url(#topScrim)" pointer-events="none"/>
         <rect width="1600" height="900" fill="url(#vig)" pointer-events="none"/>
 
-        <!-- 1. BOOKS: walnut bookcase along the left wall -->
+        <!-- 1. BOOKS: walnut bookcase along the left wall (hit = perspective trapezoid hugging the case) -->
         <g class="obj" data-cat="book" data-ox="10.8" data-oy="49" tabindex="0" role="button" aria-label="도서 열기">
           <polygon class="bay-spot" points="172,100 52,766 292,766" fill="url(#spotBeam)"/>
           <ellipse class="bay-pool" cx="172" cy="766" rx="110" ry="19" fill="url(#ringGlow)"/>
           <ellipse class="bay-ripple" cx="172" cy="766" rx="98" ry="14"/>
           <ellipse class="bay-ring" cx="172" cy="766" rx="98" ry="14"/>
-          <rect class="bay-hit" x="46" y="62" width="230" height="790"/>
+          <polygon class="bay-hit" points="63,76 250,170 250,717 63,800"/>
           <g class="bay-pill-g">
             <rect class="bay-pill" x="126" y="790" width="132" height="38" rx="19"/>
             <line class="bay-pill-hi" x1="146" y1="791.2" x2="238" y2="791.2"/>
@@ -78,14 +78,27 @@
           </g>
         </g>
 
-        <!-- 2. FILM: framed painting + vintage 35mm projector on travertine console -->
+        <!-- 2. FILM: framed painting + vintage 35mm projector on travertine console (hit = frame + console/projector/clapper/cans outlines) -->
         <g class="obj" data-cat="film" data-ox="29.3" data-oy="53.9" tabindex="0" role="button" aria-label="영화 열기">
           <polygon class="bay-spot" points="469,100 339,740 599,740" fill="url(#spotBeam)"/>
           <circle class="film-lens" cx="444" cy="544" r="66" fill="url(#lampBloom)"/>
           <ellipse class="bay-pool" cx="469" cy="740" rx="122" ry="20" fill="url(#ringGlow)"/>
           <ellipse class="bay-ripple" cx="469" cy="740" rx="110" ry="15"/>
           <ellipse class="bay-ring" cx="469" cy="740" rx="110" ry="15"/>
-          <rect class="bay-hit" x="308" y="218" width="322" height="634"/>
+          <rect class="bay-hit" x="407" y="230" width="173" height="240"/>
+          <polygon class="bay-hit" points="316,597 621,590 604,611 316,611"/>
+          <polygon class="bay-hit" points="361,611 400,611 401,707 362,706"/>
+          <polygon class="bay-hit" points="553,611 582,611 582,707 555,707"/>
+          <polygon class="bay-hit" points="322,655 617,652 617,666 322,669"/>
+          <rect class="bay-hit" x="396" y="633" width="76" height="27"/>
+          <rect class="bay-hit" x="479" y="641" width="65" height="19"/>
+          <polygon class="bay-hit" points="366,556 387,528 455,528 455,598 366,598"/>
+          <rect class="bay-hit" x="392" y="518" width="28" height="12"/>
+          <circle class="bay-hit" cx="361" cy="531" r="26"/>
+          <circle class="bay-hit" cx="442" cy="503" r="26"/>
+          <rect class="bay-hit" x="481" y="532" width="66" height="58"/>
+          <polygon class="bay-hit" points="481,532 546,512 547,525 490,541"/>
+          <rect class="bay-hit" x="534" y="561" width="55" height="36"/>
           <g class="bay-pill-g">
             <rect class="bay-pill" x="403" y="790" width="132" height="38" rx="19"/>
             <line class="bay-pill-hi" x1="423" y1="791.2" x2="515" y2="791.2"/>
@@ -93,13 +106,19 @@
           </g>
         </g>
 
-        <!-- 3. MUSIC: walnut credenza with turntable, speaker and vinyl -->
+        <!-- 3. MUSIC: walnut credenza with turntable, speaker and vinyl (hit = credenza+legs, plant, bowl, turntable, headphones, speaker outlines) -->
         <g class="obj" data-cat="music" data-ox="50" data-oy="64.9" tabindex="0" role="button" aria-label="음악 열기">
           <polygon class="bay-spot" points="800,100 652,708 948,708" fill="url(#spotBeam)"/>
           <ellipse class="bay-pool" cx="800" cy="708" rx="138" ry="20" fill="url(#ringGlow)"/>
           <ellipse class="bay-ripple" cx="800" cy="708" rx="125" ry="15"/>
           <ellipse class="bay-ring" cx="800" cy="708" rx="125" ry="15"/>
-          <rect class="bay-hit" x="630" y="452" width="342" height="400"/>
+          <polygon class="bay-hit" points="636,527 961,530 961,662 934,662 933,713 919,713 919,662 679,662 678,710 663,710 663,662 636,662"/>
+          <polygon class="bay-hit" points="652,490 650,480 658,474 668,472 672,467 684,464 692,468 700,474 709,478 708,486 706,494 697,498 690,502 668,502 658,500 652,498"/>
+          <rect class="bay-hit" x="663" y="496" width="29" height="32"/>
+          <polygon class="bay-hit" points="692,509 728,509 726,520 719,528 699,528 692,520"/>
+          <polygon class="bay-hit" points="741,530 741,510 748,502 800,500 848,502 851,512 850,530"/>
+          <ellipse class="bay-hit" cx="879" cy="516" rx="23" ry="11"/>
+          <rect class="bay-hit" x="905" y="466" width="41" height="62"/>
           <g class="bay-pill-g">
             <rect class="bay-pill" x="734" y="790" width="132" height="38" rx="19"/>
             <line class="bay-pill-hi" x1="754" y1="791.2" x2="846" y2="791.2"/>
@@ -107,13 +126,20 @@
           </g>
         </g>
 
-        <!-- 4. FASHION: stainless garment rack with coat, jacket, knit and trousers -->
+        <!-- 4. FASHION: stainless garment rack with coat, jacket, knit and trousers (hit = rack bars/poles/feet, garments, 2 shoe pairs) -->
         <g class="obj" data-cat="fashion" data-ox="69.3" data-oy="57.4" tabindex="0" role="button" aria-label="패션 열기">
           <polygon class="bay-spot" points="1108,100 988,712 1228,712" fill="url(#spotBeam)"/>
           <ellipse class="bay-pool" cx="1108" cy="712" rx="110" ry="18" fill="url(#ringGlow)"/>
           <ellipse class="bay-ripple" cx="1108" cy="712" rx="98" ry="13"/>
           <ellipse class="bay-ring" cx="1108" cy="712" rx="98" ry="13"/>
-          <rect class="bay-hit" x="978" y="306" width="256" height="546"/>
+          <rect class="bay-hit" x="996" y="318" width="218" height="13"/>
+          <rect class="bay-hit" x="997" y="318" width="13" height="390"/>
+          <rect class="bay-hit" x="1201" y="318" width="13" height="400"/>
+          <polygon class="bay-hit" points="986,684 1002,680 1018,704 1012,717 996,714 986,697"/>
+          <polygon class="bay-hit" points="1198,682 1214,682 1232,706 1226,718 1210,716 1198,696"/>
+          <polygon class="bay-hit" points="1013,583 1012,522 1000,518 1000,480 1008,420 1024,375 1035,355 1044,344 1050,336 1060,342 1072,352 1082,343 1093,336 1104,342 1116,354 1126,342 1134,336 1144,343 1148,340 1194,336 1200,348 1198,372 1198,586 1174,586 1174,541 1168,541 1168,575 1143,575 1143,531 1128,531 1128,534 1090,534 1090,590 1040,589 1040,580 1020,585"/>
+          <polygon class="bay-hit" points="1036,680 1050,672 1092,671 1103,684 1104,705 1098,714 1052,716 1038,704"/>
+          <polygon class="bay-hit" points="1118,682 1132,672 1174,671 1184,686 1184,706 1176,714 1132,715 1119,703"/>
           <g class="bay-pill-g">
             <rect class="bay-pill" x="1042" y="790" width="132" height="38" rx="19"/>
             <line class="bay-pill-hi" x1="1062" y1="791.2" x2="1154" y2="791.2"/>
@@ -121,14 +147,26 @@
           </g>
         </g>
 
-        <!-- 5. FURNITURE: bouclé armchair + brass floor lamp + wood side table on the rug -->
+        <!-- 5. FURNITURE: bouclé armchair + brass floor lamp + wood side table on the rug (hit = lamp, armchair+legs, table+mug outlines) -->
         <g class="obj" data-cat="furniture" data-ox="87.8" data-oy="65.6" tabindex="0" role="button" aria-label="가구 열기">
           <polygon class="bay-spot" points="1405,100 1267,770 1543,770" fill="url(#spotBeam)"/>
           <circle id="lampGlowCircle" cx="1299" cy="424" r="84" fill="url(#lampBloom)"/>
           <ellipse class="bay-pool" cx="1405" cy="770" rx="124" ry="20" fill="url(#ringGlow)"/>
           <ellipse class="bay-ripple" cx="1405" cy="770" rx="111" ry="15"/>
           <ellipse class="bay-ring" cx="1405" cy="770" rx="111" ry="15"/>
-          <rect class="bay-hit" x="1234" y="360" width="366" height="492"/>
+          <rect class="bay-hit" x="1249" y="408" width="21" height="293"/>
+          <polygon class="bay-hit" points="1249,409 1259,394 1283,382 1288,394 1272,410 1270,416 1249,416"/>
+          <polygon class="bay-hit" points="1280,378 1297,377 1314,406 1322,423 1318,436 1276,437 1275,428 1279,400"/>
+          <ellipse class="bay-hit" cx="1262" cy="700" rx="34" ry="11"/>
+          <polygon class="bay-hit" points="1286,540 1310,530 1360,533 1420,534 1470,538 1496,545 1497,577 1485,622 1472,652 1464,677 1459,696 1430,705 1360,710 1280,704 1252,692 1247,660 1250,640 1262,634 1298,634 1290,615 1285,577"/>
+          <polygon class="bay-hit" points="1258,700 1274,700 1264,751 1250,750"/>
+          <rect class="bay-hit" x="1329" y="704" width="12" height="28"/>
+          <rect class="bay-hit" x="1384" y="700" width="17" height="82"/>
+          <polygon class="bay-hit" points="1440,698 1460,698 1459,753 1445,753"/>
+          <ellipse class="bay-hit" cx="1530" cy="673" rx="73" ry="20"/>
+          <polygon class="bay-hit" points="1477,686 1578,684 1579,820 1538,823 1536,806 1477,806"/>
+          <polygon class="bay-hit" points="1505,635 1541,635 1541,659 1546,661 1545,668 1493,667 1493,660 1505,659"/>
+          <ellipse class="bay-hit" cx="1503" cy="650" rx="9" ry="9"/>
           <g class="bay-pill-g">
             <rect class="bay-pill" x="1320" y="790" width="132" height="38" rx="19"/>
             <line class="bay-pill-hi" x1="1340" y1="791.2" x2="1432" y2="791.2"/>
@@ -337,9 +375,9 @@
   <button id="exitRotate" class="ghost" type="button" hidden>✕ 세로로</button>
 </div>
 
-<script src="data.js?v=20261227m"></script>
-<script src="fashion3d.js?v=20261227m"></script>
-<script src="app.js?v=20261227m"></script>
-<script src="film-enhance.js?v=20261227m"></script>
+<script src="data.js?v=20261227n"></script>
+<script src="fashion3d.js?v=20261227n"></script>
+<script src="app.js?v=20261227n"></script>
+<script src="film-enhance.js?v=20261227n"></script>
 </body>
 </html>
