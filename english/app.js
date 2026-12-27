@@ -99,9 +99,9 @@
     del(k) { try { localStorage.removeItem(k); } catch (e) {} }
   };
   let toastTimer = null;
-  function toast(msg) {
+  function toast(msg, ms) {
     const el = $('#toast'); el.textContent = msg; el.classList.add('show');
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 1900);
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), ms || 1900);
   }
   function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
   function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -764,12 +764,16 @@
     document.body.style.overflow = 'hidden';
   }
   function closeSheet() { $('#sheetWrap').innerHTML = ''; document.body.style.overflow = ''; }
-  /* ---------- PC 키보드 단축키 (2026-12-26) ----------
-     - 훑어보기(Vocat) > 카드: 1 모름 · 2 헷갈림 · 3 앎 · ←/→ 이전/다음 · Space 뒤집기
-     - 복습>카드 · 전체 슬라이드 · 훑어보기 카드: R 표제어 발음 · E 예문 발음
-       (빈칸 · 뜻→영어는 스포일러 방지를 위해 정답 공개 후에만 R/E 허용)
-     - input/textarea/select/contentEditable 포커스, 옵션 시트 열림, 리스트 보기, 다른 탭,
-       Ctrl/Meta/Alt 조합키, e.repeat(연타)에서는 무시한다. */
+  /* ---------- PC 키보드 단축키 (2026-12-26, 2026-12-27 전 학습 모드 확장) ----------
+     공통: B 저장(북마크) · I 상세 시트 · ? 단축키 안내 · Esc 시트 닫기
+     소리: R 표제어 발음 · E 예문 발음 (빈칸 · 뜻→영어 · 예전 뜻 카드 앞면은 스포일러 방지로 정답 공개 후에만)
+     복습>카드(word): Space/Enter 뒤집기 · 뒤집은 뒤 1 다시 · 2 어려움 · 3 알맞음 · 4 쉬움
+     복습>빈칸(cloze): 정답 공개 전 1~4 보기 선택 · 정답 공개 후 1~4 채점
+     복습>뜻→영어(recall): Enter 확인 · 확인 후 1~4 채점
+     전체 슬라이드(slide): ←/→ 이전·다음 · Space/Enter 뒤집기
+     훑어보기(Vocat)>카드: 1 모름 · 2 헷갈림 · 3 앎 · ←/→ 이전·다음 · Space/Enter 뒤집기
+     input/textarea/select/contentEditable 포커스, 옵션·상세 시트 열림, 리스트 보기, 다른 탭,
+     Ctrl/Meta/Alt 조합키, e.repeat(연타)에서는 무시한다. */
   let lastKeyHit = { key: '', until: 0 };
   function noteKeyHit(key) { lastKeyHit = { key: String(key), until: Date.now() + 220 }; }
   function flashKeyControl(sel) {
@@ -794,6 +798,31 @@
     const sw = $('#sheetWrap'); if (sw && sw.children.length) return true; // 옵션 시트·모달 열림
     return false;
   }
+  function gradeKeyToIndex(k) { return k === '1' ? 0 : k === '2' ? 1 : k === '3' ? 2 : k === '4' ? 3 : null; }
+  // 정답(표제어·뜻·예문)이 화면에 공개됐는지 — 공개 전에는 R/E·채점 키를 막는다
+  function studyAnswerShown() {
+    const m = studyState.mode;
+    if (m === 'cloze') return studyState.answered != null;
+    if (m === 'recall') { const rr = $('#recallResult'); return !!(rr && rr.innerHTML.trim()); }
+    if (m === 'card') return !!studyState.flipped; // 예전 '뜻→영어' 카드: 앞면에 뜻만 보임
+    return true; // word · slide · vocat 카드는 앞면에 표제어가 이미 보인다
+  }
+  function toggleBmKey(it) {
+    const on = !isBm(it.i);
+    setBm(it.i, on);
+    const cb = $('#cardBm');
+    if (cb) { cb.classList.toggle('on', on); cb.innerHTML = IC.star(on); } // 카드 전체를 다시 그리지 않아 입력·뒷면 상태 유지
+    flashKeyControl('#cardBm');
+    toast(on ? '저장했어요' : '저장을 풀었어요');
+  }
+  function shortcutLegend(mode) {
+    const tail = 'R 발음 · E 예문 · B 저장 · I 상세';
+    if (mode === 'vocat') return '단축키 · Space 뒤집기 · ←/→ 이전·다음 · 1 모름 · 2 헷갈림 · 3 앎 · ' + tail;
+    if (mode === 'slide') return '단축키 · ←/→ 이전·다음 · Space 뒤집기 · ' + tail;
+    if (mode === 'cloze') return '단축키 · 1~4 보기 선택 · 정답 공개 후 1~4 채점 · ' + tail;
+    if (mode === 'recall') return '단축키 · Enter 확인 · 확인 후 1~4 채점 · ' + tail;
+    return '단축키 · Space 뒤집기 · 1~4 채점 · ' + tail;
+  }
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { closeSheet(); return; }
     if (currentTab !== 'study' || shortcutsBlocked(e)) return;
@@ -803,11 +832,15 @@
     if (isVocat && vocatView() === 'list') return; // 리스트 보기에서는 단축키를 쓰지 않는다
     const k = e.key;
     const tag = e.target && e.target.tagName ? e.target.tagName : '';
-    // R(표제어) · E(예문) 발음 재생
+    const it = currentStudyItem(); if (!it) return;
+    // ? : 이 모드의 단축키 안내
+    if (k === '?') { e.preventDefault(); toast(shortcutLegend(mode), 4200); return; }
+    // B 저장 토글 · I 상세 시트 (모든 학습 모드 공통)
+    if (k === 'b' || k === 'B') { e.preventDefault(); toggleBmKey(it); return; }
+    if (k === 'i' || k === 'I') { e.preventDefault(); openItemSheet(it); return; }
+    // R(표제어) · E(예문) 발음 재생 — 정답 공개 전에는 막는다
     if (k === 'r' || k === 'R' || k === 'e' || k === 'E') {
-      const it = currentStudyItem(); if (!it) return;
-      if (mode === 'cloze' && studyState.answered == null) return; // 정답 공개 전 스포일러 방지
-      if (mode === 'recall') { const rr = $('#recallResult'); if (!rr || !rr.innerHTML.trim()) return; }
+      if (!studyAnswerShown()) return;
       e.preventDefault();
       if (k === 'r' || k === 'R') {
         flashKeyControl('#studyCard .term-row .iconbtn[data-speak], #btnSpeakTerm, #recallSpeak');
@@ -818,12 +851,48 @@
       }
       return;
     }
+    // 복습(SRS) 모드: 카드 · 빈칸 · 뜻→영어
+    if (!isSlide && !isVocat) {
+      if (mode === 'cloze' && studyState.answered == null) {
+        // 정답 공개 전: 1~4 로 보기 선택
+        const n = gradeKeyToIndex(k);
+        if (n != null && quizOptions && quizOptions[n] != null) {
+          e.preventDefault();
+          studyState.answered = quizOptions[n];
+          renderStudyCard(it);
+        }
+        return;
+      }
+      if (mode === 'recall' && !studyAnswerShown()) {
+        // 확인 전: Enter 로 확인 (입력창에 포커스가 있으면 입력창 자체 핸들러가 처리)
+        if (k === 'Enter') {
+          const c = $('#recallCheck'); if (c && !c.hidden) { e.preventDefault(); c.click(); }
+        }
+        return;
+      }
+      if ((mode === 'word' || mode === 'card') && (k === ' ' || k === 'Enter')) {
+        if (tag === 'BUTTON' || tag === 'A') return;
+        e.preventDefault();
+        studyState.flipped = !studyState.flipped;
+        renderStudyCard(it);
+        return;
+      }
+      if ((mode === 'word' || mode === 'card') ? studyState.flipped : true) {
+        // 정답 공개 후: 1 다시 · 2 어려움 · 3 알맞음 · 4 쉬움
+        const g = gradeKeyToIndex(k);
+        if (g != null) {
+          e.preventDefault();
+          applyGrade(it, g);
+          return;
+        }
+      }
+      return;
+    }
     // 훑어보기 카드: 1 모름 · 2 헷갈림 · 3 앎 (기존 버튼과 동일 동작)
     if (isVocat) {
       const mk = k === '1' ? 'unknown' : k === '2' ? 'fuzzy' : k === '3' ? 'known' : '';
       if (mk) { e.preventDefault(); noteKeyHit(k); vocatMarkCurrent(mk); return; }
     }
-    if (!isSlide && !isVocat) return;
     if (k === 'ArrowRight') { e.preventDefault(); if (isVocat) vocatGo(1); else slideGo(1); }
     else if (k === 'ArrowLeft') { e.preventDefault(); if (isVocat) vocatGo(-1); else slideGo(-1); }
     else if (k === ' ' || k === 'Enter') {
@@ -2071,19 +2140,21 @@
       <button class="g-easy" data-g="3">쉬움<span class="lbl">${p(3)}</span></button>
     </div>`;
   }
+  function applyGrade(it, g) {
+    grade(it.i, g);
+    studyState.idx++; studyState.flipped = false; studyState.answered = null; quizOptions = null;
+    // Anki식: '다시(Again)'는 간격을 1분으로 되돌리고 같은 세션 대기열 끝에 다시 넣는다.
+    if (g === 0 && studyState.idx < studyState.queue.length) studyState.queue.push(it);
+    else if (g === 0 && studyState.idx >= studyState.queue.length) { studyState.queue = [it]; studyState.idx = 0; }
+    if (studyState.idx >= studyState.queue.length) { studyState.queue = []; }
+    lastAutoKey = ''; // 평가 후에는 같은 카드가 다시 와도 새 카드처럼 재생
+    cancelPendingAutoSpeak();
+    renderStudy();
+  }
   function bindGrades(it) {
     $$('#studyBar [data-g], #studyCard [data-g]').forEach(b => b.onclick = (e) => {
       e.stopPropagation();
-      const g = +b.dataset.g;
-      grade(it.i, g);
-      studyState.idx++; studyState.flipped = false; studyState.answered = null; quizOptions = null;
-      // Anki식: '다시(Again)'는 간격을 1분으로 되돌리고 같은 세션 대기열 끝에 다시 넣는다.
-      if (g === 0 && studyState.idx < studyState.queue.length) studyState.queue.push(it);
-      else if (g === 0 && studyState.idx >= studyState.queue.length) { studyState.queue = [it]; studyState.idx = 0; }
-      if (studyState.idx >= studyState.queue.length) { studyState.queue = []; }
-      lastAutoKey = ''; // 평가 후에는 같은 카드가 다시 와도 새 카드처럼 재생
-      cancelPendingAutoSpeak();
-      renderStudy();
+      applyGrade(it, +b.dataset.g);
     });
   }
   function detailHTML(it, compact) {
@@ -2234,7 +2305,7 @@
           ${done != null ? `<div class="card flat mt12"><div style="font-weight:800">${done === it.t ? '정답이에요!' : '아쉬워요. 정답은 ' + esc(it.t)}</div><div class="small mt8">${esc(it.m)}</div>${it.e ? `<div class="small muted mt8">${esc(it.e)}</div>` : ''}</div>` : ''}
         </div>
       </div>`;
-      if (done == null) { studyBar(`<div class="st-bar-hint">보기에서 답을 고르면 채점 버튼이 나타나요</div>`); $$('[data-opt]').forEach(b => b.onclick = () => { studyState.answered = b.dataset.opt; renderStudyCard(it); }); }
+      if (done == null) { studyBar(`<div class="st-bar-hint">보기에서 답을 고르면 채점 버튼이 나타나요<span class="pc-key-hint"> · 키보드 1~4</span></div>`); $$('[data-opt]').forEach(b => b.onclick = () => { studyState.answered = b.dataset.opt; renderStudyCard(it); }); }
       else { studyBar(gradeButtonsHTML(it)); bindGrades(it); }
     } else {
       box.innerHTML = `<div class="fc front" style="cursor:default">
@@ -2248,7 +2319,7 @@
           <div id="recallResult" class="mt12"></div>
         </div>
       </div>`;
-      studyBar(`<div class="st-bar-hint">답을 입력하고 확인을 누르면 채점 버튼이 나타나요</div>`);
+      studyBar(`<div class="st-bar-hint">답을 입력하고 확인을 누르면 채점 버튼이 나타나요<span class="pc-key-hint"> · Enter 확인</span></div>`);
       const check = () => {
         const inp = ($('#recallInput').value || '').trim();
         if (!inp) { toast('표현을 입력하거나 입으로 말해 보세요'); return; }
@@ -2533,5 +2604,5 @@
   }
 
   // expose small debug hook for QA
-  window.__EN_APP__ = { ITEMS, prefs, switchTab, todayPlan, buildBrief, srsGet, srsNext, speak, playDictAudio, ppUrl, ppQuery, COACH_PROMPT, COACH_DB_URL, copyCoachPrompt, legacyCopy, fitTerms, normalizeSpeechText, pickBestEnVoice, pickEnVoice, speechRateFor, guessSpeechKind, stopAllSpeech, getLastAutoKey: () => lastAutoKey, pod: () => {}, playNeuralAudio, neuralUrlFor, audioRateFor, preloadNearbyCards, getNeuralCacheUrls: () => Array.from(neuralCache.keys()), getStudyNextTerms: () => { const q = studyState.queue; return [q[studyState.idx], q[studyState.idx + 1], q[studyState.idx + 2]].map(x => x ? x.t : null); }, getStudyMode: () => studyState.mode, getVocatCurrent: () => { const it = vocatState.list[vocatState.idx]; return it ? { i: it.i, t: it.t, e: it.e || '' } : null; }, getStudyCurrent: () => { const it = currentStudyItem(); return it ? { i: it.i, t: it.t, e: it.e || '' } : null; }, hasNeural: (t) => !!neuralUrlFor(normalizeSpeechText(t)) };
+  window.__EN_APP__ = { ITEMS, prefs, switchTab, todayPlan, buildBrief, srsGet, srsNext, isBm: (id) => isBm(id), getStudyState: () => ({ mode: studyState.mode, flipped: studyState.flipped, idx: studyState.idx, answered: studyState.answered, quizOptions: quizOptions ? quizOptions.slice() : null, queueLen: studyState.queue.length }), speak, playDictAudio, ppUrl, ppQuery, COACH_PROMPT, COACH_DB_URL, copyCoachPrompt, legacyCopy, fitTerms, normalizeSpeechText, pickBestEnVoice, pickEnVoice, speechRateFor, guessSpeechKind, stopAllSpeech, getLastAutoKey: () => lastAutoKey, pod: () => {}, playNeuralAudio, neuralUrlFor, audioRateFor, preloadNearbyCards, getNeuralCacheUrls: () => Array.from(neuralCache.keys()), getStudyNextTerms: () => { const q = studyState.queue; return [q[studyState.idx], q[studyState.idx + 1], q[studyState.idx + 2]].map(x => x ? x.t : null); }, getStudyMode: () => studyState.mode, getVocatCurrent: () => { const it = vocatState.list[vocatState.idx]; return it ? { i: it.i, t: it.t, e: it.e || '' } : null; }, getStudyCurrent: () => { const it = currentStudyItem(); return it ? { i: it.i, t: it.t, e: it.e || '' } : null; }, hasNeural: (t) => !!neuralUrlFor(normalizeSpeechText(t)) };
 })();

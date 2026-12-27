@@ -322,6 +322,7 @@ body.is-study .toast{bottom:calc(146px + env(safe-area-inset-bottom))}
 .vc-lend{font-size:12px; color:var(--tx3); padding:4px 0}
 
 /* ---------- PC 키보드 단축키 힌트 · 피드백 (2026-12-26) ---------- */
+.pc-key-hint{display:none}
 .keyhit{animation:kbHit .15s ease}
 @keyframes kbHit{0%{transform:scale(1)}45%{transform:scale(.93)}100%{transform:scale(1)}}
 @media (hover:hover) and (pointer:fine){
@@ -347,6 +348,33 @@ body.is-study .toast{bottom:calc(146px + env(safe-area-inset-bottom))}
     background:var(--bg); color:var(--tx3); border:1px solid var(--line);
     font:800 9.5px/13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; text-align:center;
   }
+  /* 2026-12-27 전 학습 모드 확장: 채점(1~4) · 뒤집기/확인(Space/Enter) · 저장(B) · 상세(I) */
+  .st-bar .grades button{position:relative}
+  .st-bar .grades button::after{
+    content:''; position:absolute; top:5px; right:6px; min-width:14px; padding:0 3px; border-radius:4px;
+    background:rgba(127,127,127,.18); color:inherit; opacity:.72;
+    font:800 9.5px/13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; text-align:center; pointer-events:none;
+  }
+  .st-bar .grades [data-g="0"]::after{content:'1'}
+  .st-bar .grades [data-g="1"]::after{content:'2'}
+  .st-bar .grades [data-g="2"]::after{content:'3'}
+  .st-bar .grades [data-g="3"]::after{content:'4'}
+  #btnFlip::after, #recallCheck::after, #slFlip::after{
+    display:inline-block; padding:1px 5px; border-radius:5px; background:rgba(255,255,255,.24); color:#fff; opacity:.92;
+    font:800 10px/14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; text-align:center; vertical-align:1px;
+  }
+  #btnFlip::after{content:'Space'}
+  #recallCheck::after{content:'Enter'}
+  #slFlip::after{content:'Space'}
+  #studyCard .fc-acts .iconbtn{position:relative}
+  #cardBm::after, #cardInfo::after{
+    content:''; position:absolute; right:1px; bottom:1px; min-width:13px; padding:0 2px; border-radius:4px;
+    background:var(--bg); color:var(--tx3); border:1px solid var(--line);
+    font:800 9px/12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; text-align:center; pointer-events:none;
+  }
+  #cardBm::after{content:'B'}
+  #cardInfo::after{content:'I'}
+  .pc-key-hint{display:inline}
 }
 
 /* ===== 복습 모드 '배운 단어' 목록 추가 (2026-12-26) ===== */
