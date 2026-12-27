@@ -1229,6 +1229,12 @@ function syncInboxSelectionUI() {
     if (!visibleIds.has(id)) inboxSelected.delete(id);
   }
   const selCount = inboxSelected.size;
+  const confBtn = $("#inboxConfirmSelected");
+  if (confBtn) {
+    confBtn.hidden = inboxTab !== "candidate";
+    confBtn.disabled = selCount === 0;
+    confBtn.textContent = selCount > 0 ? `선택 담기 (${selCount})` : "선택 담기";
+  }
   const delBtn = $("#inboxDeleteSelected");
   if (delBtn) {
     delBtn.disabled = selCount === 0;
@@ -1455,6 +1461,30 @@ function closeInboxModal() {
       if (selectAll.checked) items.forEach((it) => inboxSelected.add(it.id));
       else inboxSelected.clear();
       renderInboxList();
+    });
+  }
+  const confBatchBtn = $("#inboxConfirmSelected");
+  if (confBatchBtn) {
+    confBatchBtn.addEventListener("click", async () => {
+      const ids = Array.from(inboxSelected);
+      if (!ids.length) return;
+      if (!window.confirm(`선택한 ${ids.length}개 후보를 아카이브에 확정해서 담을까요?`)) return;
+      confBatchBtn.disabled = true;
+      const msg = $("#inboxFormMsg");
+      msg.classList.remove("err");
+      msg.textContent = `${ids.length}개 항목을 아카이브에 담는 중...`;
+      try {
+        await callCurate({ action: "confirm", ids });
+        inboxSelected.clear();
+        msg.textContent = `${ids.length}개 항목을 아카이브에 담았습니다.`;
+        await refreshInbox();
+        await loadData();
+        if (!shelfEl.hidden && currentCat) buildShelf(currentCat, 0.4);
+      } catch (err) {
+        msg.textContent = `담기 실패: ${err.message}`;
+        msg.classList.add("err");
+        syncInboxSelectionUI();
+      }
     });
   }
   const delBatchBtn = $("#inboxDeleteSelected");
