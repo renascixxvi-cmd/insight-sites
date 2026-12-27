@@ -526,15 +526,20 @@ function renderBookYearShelf(books) {
     const spines = list.map(({ item, idx }) => {
       const md = item.metadata || {};
       const pages = Number(md.pages) || 0;
-      const w = pages ? Math.max(22, Math.min(44, Math.round(pages * 0.082))) : (24 + ((idx * 17) % 14));
-      const h = 168 + ((idx * 29) % 30);
+      const hMm = Number(md.height_mm) || 0;
+      const tMm = Number(md.thickness_mm) || 0;
+      const h = hMm ? Math.max(150, Math.min(228, Math.round(hMm * 0.90))) : (174 + ((idx * 29) % 26));
+      const w = (hMm && tMm)
+        ? Math.max(18, Math.min(54, Math.round(h * (tMm / hMm))))
+        : (pages ? Math.max(20, Math.min(46, Math.round(pages * 0.082))) : (24 + ((idx * 17) % 14)));
       const spineUrl = md.spine_url || item.spineUrl || "";
       const frontUrl = item.imageUrl || "";
-      const bgStyle = spineUrl
-        ? `background-image:url('${escapeHtml(spineUrl)}');--sw:${w}px;--sh:${h}px`
-        : `${frontUrl ? `--cover-img:url('${escapeHtml(frontUrl)}');` : ""}--sw:${w}px;--sh:${h}px`;
-      return `<button class="ys-spine${spineUrl ? "" : " no-spine"}" type="button" data-i="${idx}" style="${bgStyle}" aria-label="${escapeHtml(item.title)}">
-        ${spineUrl ? "" : `<span class="ys-spine-title">${escapeHtml(item.title)}</span>`}
+      const coverVar = frontUrl ? `--cover-img:url('${escapeHtml(frontUrl)}');` : "";
+      const hasMm = !!(hMm && tMm);
+      return `<button class="ys-spine${spineUrl ? "" : " no-spine"}" type="button" data-i="${idx}" data-has-mm="${hasMm ? "1" : "0"}" style="${coverVar}--sw:${w}px;--sh:${h}px" aria-label="${escapeHtml(item.title)}">
+        ${spineUrl
+          ? `<img class="ys-spine-img" src="${escapeHtml(spineUrl)}" alt="" loading="lazy" decoding="async" draggable="false">`
+          : `<span class="ys-spine-title">${escapeHtml(item.title)}</span>`}
       </button>`;
     }).join("");
     const rightMeta = [
@@ -550,6 +555,40 @@ function renderBookYearShelf(books) {
       </div>
     </div>`;
   }).join("");
+
+  // Sync real spine aspect ratio on load (when mm dimensions aren't explicit) & fallback cleanly on error
+  groupsEl.querySelectorAll(".ys-spine-img").forEach((img) => {
+    const sp = img.closest(".ys-spine");
+    if (!sp) return;
+    const applyRatio = () => {
+      if (img.naturalWidth < 12 || img.naturalHeight < 40) {
+        onFail();
+        return;
+      }
+      if (sp.dataset.hasMm !== "1") {
+        const h = parseFloat(sp.style.getPropertyValue("--sh")) || 188;
+        const w = Math.max(18, Math.min(54, Math.round(h * (img.naturalWidth / img.naturalHeight))));
+        sp.style.setProperty("--sw", `${w}px`);
+      }
+    };
+    const onFail = () => {
+      const item = shelfItems[Number(sp.dataset.i)];
+      img.remove();
+      sp.classList.add("no-spine");
+      if (item && !sp.querySelector(".ys-spine-title")) {
+        const span = document.createElement("span");
+        span.className = "ys-spine-title";
+        span.textContent = item.title;
+        sp.appendChild(span);
+      }
+    };
+    img.addEventListener("load", applyRatio, { once: true });
+    img.addEventListener("error", onFail, { once: true });
+    if (img.complete) {
+      if (img.naturalWidth > 0) applyRatio();
+      else onFail();
+    }
+  });
 }
 
 function setBookViewMode(mode) {
@@ -654,8 +693,17 @@ function buildShelf(cat, amp = 1) {
   lastCaption = -1;
   trackEl.innerHTML = shelfItems.map((item, i) => {
     const formCls = cat === "fashion" ? resolveFashionForm(item) : (item.form || "");
+    let styleVars = "--hvar:1";
+    if (cat === "book") {
+      const md = item.metadata || {};
+      const hMm = Number(md.height_mm) || 0;
+      const tMm = Number(md.thickness_mm) || 0;
+      const hvar = hMm ? Math.max(0.86, Math.min(1.12, hMm / 212)) : (0.94 + ((i * 37) % 7) / 100);
+      const tvar = tMm ? Math.max(0.65, Math.min(1.65, tMm / 24)) : (0.86 + ((i * 53) % 33) / 100);
+      styleVars = `--hvar:${hvar.toFixed(2)};--tvar:${tvar.toFixed(2)}`;
+    }
     return `
-    <div class="item ${cat}${formCls ? " " + formCls : ""}" data-i="${i}" style="--hvar:${cat === "book" ? (0.94 + ((i * 37) % 7) / 100).toFixed(2) : 1}${cat === "book" ? `;--tvar:${(0.86 + ((i * 53) % 33) / 100).toFixed(2)}` : ""}">
+    <div class="item ${cat}${formCls ? " " + formCls : ""}" data-i="${i}" style="${styleVars}">
       ${shelfItemHTML(item, i, cat)}
     </div>`;
   }).join("");
