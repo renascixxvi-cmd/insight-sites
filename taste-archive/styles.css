@@ -116,7 +116,8 @@ body.rotated .chrome{padding-right:calc(104px + var(--pad-r))} /* clear the ✕ 
   0%{opacity:.95;stroke-width:2.4;transform:scale(1)}
   100%{opacity:0;stroke-width:.6;transform:scale(1.75)}
 }
-.bay-pill-g{transform-box:fill-box;transform-origin:center;
+/* in-scene bay labels are hidden everywhere — the 5 objects stay clickable via .bay-hit */
+.bay-pill-g{display:none!important;transform-box:fill-box;transform-origin:center;
   transition:transform .42s var(--ease-out),opacity .45s var(--ease-out)}
 .bay-pill{fill:url(#pillFill);stroke:rgba(255,240,214,.30);stroke-width:1.1;
   filter:drop-shadow(0 8px 18px rgba(30,18,8,.42));
@@ -429,9 +430,9 @@ body.hint-on #shelfHint{opacity:1}
 /* ---------- responsive room dock: wide/short screens where the in-scene pills would crop ---------- */
 #room.dock-on::before{content:"";position:absolute;left:0;right:0;top:0;height:calc(88px + var(--pad-t));z-index:24;
   pointer-events:none;background:linear-gradient(180deg,rgba(20,14,8,.74) 0%,rgba(20,14,8,.5) 42%,rgba(20,14,8,0) 100%)}
-#roomDock{display:none;position:absolute;left:0;right:0;bottom:calc(10px + var(--pad-b));height:42px;z-index:26;
-  pointer-events:none;transition:opacity .3s var(--ease-out)}
-#room.dock-on #roomDock{display:block}
+/* the responsive room dock (labels) is also hidden — dock-on stays only for the top scrim */
+#roomDock{display:none!important;pointer-events:none!important;position:absolute;left:0;right:0;bottom:calc(10px + var(--pad-b));height:42px;z-index:26;
+  transition:opacity .3s var(--ease-out)}
 #room.dock-on .bay-pill-g{display:none}
 #room.elevating #roomDock,#room.zooming #roomDock{opacity:0}
 #room.elevating #roomDock .dock-pill,#room.zooming #roomDock .dock-pill{pointer-events:none}
