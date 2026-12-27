@@ -3,6 +3,14 @@
   --ease:cubic-bezier(.22,.61,.21,1);
   --ease-out:cubic-bezier(.16,.84,.24,1);
   --stage-h:100dvh; --stage-w:100dvw; --fashion-unit:min(100dvh,72dvw,760px);
+  --pad-t:env(safe-area-inset-top,0px); --pad-r:env(safe-area-inset-right,0px);
+  --pad-b:env(safe-area-inset-bottom,0px); --pad-l:env(safe-area-inset-left,0px);
+}
+/* body.rotated turns the stage 90deg clockwise: local top = screen right, local right = screen bottom,
+   local bottom = screen left, local left = screen top — remap the device insets to match. */
+body.rotated{
+  --pad-t:env(safe-area-inset-right,0px); --pad-r:env(safe-area-inset-bottom,0px);
+  --pad-b:env(safe-area-inset-left,0px); --pad-l:env(safe-area-inset-top,0px);
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;background:#070605;color:var(--ink);
@@ -19,10 +27,14 @@ section{position:absolute;inset:0}
 
 /* ---------- chrome (thin overlays, fade when idle) ---------- */
 .chrome{position:absolute;left:0;right:0;z-index:30;display:flex;align-items:center;
-  justify-content:space-between;gap:12px;padding:12px 18px;
+  justify-content:space-between;gap:12px;
+  padding:calc(12px + var(--pad-t)) calc(18px + var(--pad-r)) 12px calc(18px + var(--pad-l));
   transition:opacity .7s var(--ease);pointer-events:none}
 .chrome>*{pointer-events:auto}
 body.idle .chrome{opacity:.07}
+/* the room's top bar carries the app identity + entry point: keep it crisp on touch screens
+   (no pointermove there, so the idle fade used to leave it at 7% opacity) */
+body.idle #roomChrome{opacity:1}
 .brand{font-size:13px;font-weight:500;letter-spacing:.14em}
 .hint{font-size:11px;color:var(--muted);letter-spacing:.06em;transition:opacity .8s var(--ease)}
 .ghost{font-size:12px;color:var(--ink);padding:5px 11px;border:1px solid var(--line);
@@ -31,7 +43,7 @@ body.idle .chrome{opacity:.07}
 .ghost:hover{border-color:rgba(236,231,221,.34);background:rgba(236,231,221,.07)}
 .ghost:active{background:rgba(236,231,221,.12)}
 .ghost:focus-visible,#rotateBtn:focus-visible{outline:2px solid rgba(246,223,174,.85);outline-offset:2px}
-body.rotated .chrome{padding-right:104px} /* clear the ✕ 세로로 button */
+body.rotated .chrome{padding-right:calc(104px + var(--pad-r))} /* clear the ✕ 세로로 button */
 
 /* ---------- room ---------- */
 #room{background:#171310;perspective:1800px;overflow:hidden;--fx:50%;--fy:50%}
@@ -78,11 +90,11 @@ body.rotated .chrome{padding-right:104px} /* clear the ✕ 세로로 button */
 
 /* Stage 1: Hover Ripple Wave + Tactile Tap-Expand */
 #roomChrome{top:0}
-#roomChrome .brand{text-shadow:0 1px 12px rgba(18,12,6,.55)}
-#roomChrome .hint{color:rgba(240,234,221,.84);text-shadow:0 1px 8px rgba(18,12,6,.52)}
-#roomChrome .ghost{background:rgba(24,18,12,.42);border-color:rgba(255,240,214,.32);
+#roomChrome .brand{text-shadow:0 1px 3px rgba(18,12,6,.72),0 1px 14px rgba(18,12,6,.62)}
+#roomChrome .hint{color:rgba(246,240,228,.92);text-shadow:0 1px 3px rgba(18,12,6,.7),0 1px 10px rgba(18,12,6,.56)}
+#roomChrome .ghost{background:rgba(20,15,10,.56);border-color:rgba(255,240,214,.38);
   backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-#roomChrome .ghost:hover{border-color:rgba(255,236,200,.62);background:rgba(24,18,12,.58)}
+#roomChrome .ghost:hover{border-color:rgba(255,236,200,.62);background:rgba(24,18,12,.72)}
 .obj{cursor:pointer;outline:none;transition:opacity .45s var(--ease-out)}
 .bay-hit{fill:transparent}
 .bay-spot{opacity:.09;mix-blend-mode:normal;pointer-events:none;
@@ -93,7 +105,7 @@ body.rotated .chrome{padding-right:104px} /* clear the ✕ 세로로 button */
   transition:stroke .5s var(--ease-out),stroke-width .5s var(--ease-out),opacity .5s var(--ease-out)}
 .bay-ripple{fill:none;stroke:rgba(206,150,70,.82);stroke-width:1.4;opacity:0;pointer-events:none;
   transform-box:fill-box;transform-origin:center}
-.obj:hover .bay-ripple,.obj:focus-visible .bay-ripple{animation:floorRipple 1.85s var(--ease-out) infinite}
+.obj:hover .bay-ripple,.obj:focus-visible .bay-ripple,.obj.hot .bay-ripple{animation:floorRipple 1.85s var(--ease-out) infinite}
 @keyframes floorRipple{
   0%{opacity:.72;transform:scale(1)}
   100%{opacity:0;transform:scale(1.36)}
@@ -117,21 +129,24 @@ body.rotated .chrome{padding-right:104px} /* clear the ✕ 세로로 button */
 
 /* Gallery Focus Mode: hovering one bay softly dims the other 4 */
 #roomSvg:has(.obj:hover) .obj:not(:hover) .bay-ring,
-#roomSvg:has(.obj:focus-visible) .obj:not(:focus-visible) .bay-ring{opacity:.28}
+#roomSvg:has(.obj:focus-visible) .obj:not(:focus-visible) .bay-ring,
+#roomSvg:has(.obj.hot) .obj:not(.hot) .bay-ring{opacity:.28}
 #roomSvg:has(.obj:hover) .obj:not(:hover) .bay-pill-g,
-#roomSvg:has(.obj:focus-visible) .obj:not(:focus-visible) .bay-pill-g{opacity:.52}
+#roomSvg:has(.obj:focus-visible) .obj:not(:focus-visible) .bay-pill-g,
+#roomSvg:has(.obj.hot) .obj:not(.hot) .bay-pill-g{opacity:.52}
 #roomSvg:has(.obj:hover) .obj:not(:hover) .bay-spot,
-#roomSvg:has(.obj:focus-visible) .obj:not(:focus-visible) .bay-spot{opacity:.02}
+#roomSvg:has(.obj:focus-visible) .obj:not(:focus-visible) .bay-spot,
+#roomSvg:has(.obj.hot) .obj:not(.hot) .bay-spot{opacity:.02}
 
-.obj:hover .bay-spot,.obj:focus-visible .bay-spot{opacity:.46}
-.obj:hover .bay-pool,.obj:focus-visible .bay-pool{opacity:1}
-.obj:hover .bay-ring,.obj:focus-visible .bay-ring{stroke:rgba(196,132,46,.92);stroke-width:2}
-.obj:hover .bay-pill-g,.obj:focus-visible .bay-pill-g{transform:translateY(-4px) scale(1.03)}
-.obj:hover .bay-pill,.obj:focus-visible .bay-pill{stroke:rgba(255,224,164,.78);
+.obj:hover .bay-spot,.obj:focus-visible .bay-spot,.obj.hot .bay-spot{opacity:.46}
+.obj:hover .bay-pool,.obj:focus-visible .bay-pool,.obj.hot .bay-pool{opacity:1}
+.obj:hover .bay-ring,.obj:focus-visible .bay-ring,.obj.hot .bay-ring{stroke:rgba(196,132,46,.92);stroke-width:2}
+.obj:hover .bay-pill-g,.obj:focus-visible .bay-pill-g,.obj.hot .bay-pill-g{transform:translateY(-4px) scale(1.03)}
+.obj:hover .bay-pill,.obj:focus-visible .bay-pill,.obj.hot .bay-pill{stroke:rgba(255,224,164,.78);
   filter:drop-shadow(0 12px 24px rgba(30,18,8,.52))}
-.obj:hover .bay-pill-hi,.obj:focus-visible .bay-pill-hi{stroke:rgba(255,244,218,.66)}
-.obj:hover .obj-label,.obj:focus-visible .obj-label{fill:#fffaf0}
-.obj:hover .obj-count,.obj:focus-visible .obj-count{fill:rgba(246,223,174,.9)}
+.obj:hover .bay-pill-hi,.obj:focus-visible .bay-pill-hi,.obj.hot .bay-pill-hi{stroke:rgba(255,244,218,.66)}
+.obj:hover .obj-label,.obj:focus-visible .obj-label,.obj.hot .obj-label{fill:#fffaf0}
+.obj:hover .obj-count,.obj:focus-visible .obj-count,.obj.hot .obj-count{fill:rgba(246,223,174,.9)}
 .obj:active .bay-pill-g{transform:translateY(0) scale(.94)}
 .obj:active .bay-spot{opacity:.60}
 
@@ -148,7 +163,7 @@ body.rotated .chrome{padding-right:104px} /* clear the ✕ 세로로 button */
 
 /* quiet category-specific ambient lighting reactions on hover & dolly-in */
 .film-lens{opacity:.12;mix-blend-mode:screen;pointer-events:none;transition:opacity .55s var(--ease-out)}
-.obj[data-cat="film"]:hover .film-lens,.obj[data-cat="film"]:focus-visible .film-lens{opacity:.72}
+.obj[data-cat="film"]:hover .film-lens,.obj[data-cat="film"]:focus-visible .film-lens,.obj[data-cat="film"].hot .film-lens{opacity:.72}
 #room[data-cat="film"].elevating .film-lens,
 #room[data-cat="film"].zooming .film-lens{animation:projector 1.15s var(--ease) both}
 @keyframes projector{0%{opacity:.28}22%{opacity:.82}44%{opacity:.48}72%{opacity:.94}100%{opacity:.65}}
@@ -156,7 +171,8 @@ body.rotated .chrome{padding-right:104px} /* clear the ✕ 세로로 button */
   animation:lampBreathe 6.5s ease-in-out infinite;
   transition:opacity .55s var(--ease-out),transform .55s var(--ease-out)}
 @keyframes lampBreathe{0%,100%{opacity:.30;transform:scale(.98)}50%{opacity:.44;transform:scale(1.04)}}
-.obj[data-cat="furniture"]:hover #lampGlowCircle,.obj[data-cat="furniture"]:focus-visible #lampGlowCircle{
+.obj[data-cat="furniture"]:hover #lampGlowCircle,.obj[data-cat="furniture"]:focus-visible #lampGlowCircle,
+.obj[data-cat="furniture"].hot #lampGlowCircle{
   animation:none;opacity:.88;transform:scale(1.16)}
 #room[data-cat="furniture"].elevating #lampGlowCircle,
 #room[data-cat="furniture"].zooming #lampGlowCircle{animation:lampUp 1.15s var(--ease-out) both}
@@ -299,7 +315,7 @@ body.rotated .chrome{padding-right:104px} /* clear the ✕ 세로로 button */
 .shelf-title{font-size:12px;font-weight:500;letter-spacing:.32em;color:#d8d0bf;text-shadow:0 1px 10px rgba(0,0,0,.8)}
 .shelf-count{font-size:11px;color:var(--muted);margin-left:auto}
 .shelf-foot{bottom:0;flex-direction:column;align-items:center;gap:0;text-align:center;
-  padding:6px 18px 11px;pointer-events:none}
+  padding:6px calc(18px + var(--pad-r)) calc(11px + var(--pad-b)) calc(18px + var(--pad-l));pointer-events:none}
 .shelf-foot>*{pointer-events:none}
 #shelfHint{position:absolute;left:0;right:0;bottom:calc(100% + 2px)}
 #centerCaption{font-size:14px;font-weight:500;transition:opacity .28s var(--ease);letter-spacing:.02em;min-height:19px;text-shadow:0 2px 14px rgba(0,0,0,.85),0 1px 3px rgba(0,0,0,.9);
@@ -410,14 +426,39 @@ body.hint-on #shelfHint{opacity:1}
 .detail-source a:hover{color:var(--ink);border-color:rgba(236,231,221,.55)}
 .detail-chrome{top:0;justify-content:flex-start}
 
+/* ---------- responsive room dock: wide/short screens where the in-scene pills would crop ---------- */
+#room.dock-on::before{content:"";position:absolute;left:0;right:0;top:0;height:calc(88px + var(--pad-t));z-index:24;
+  pointer-events:none;background:linear-gradient(180deg,rgba(20,14,8,.74) 0%,rgba(20,14,8,.5) 42%,rgba(20,14,8,0) 100%)}
+#roomDock{display:none;position:absolute;left:0;right:0;bottom:calc(10px + var(--pad-b));height:42px;z-index:26;
+  pointer-events:none;transition:opacity .3s var(--ease-out)}
+#room.dock-on #roomDock{display:block}
+#room.dock-on .bay-pill-g{display:none}
+#room.elevating #roomDock,#room.zooming #roomDock{opacity:0}
+#room.elevating #roomDock .dock-pill,#room.zooming #roomDock .dock-pill{pointer-events:none}
+.dock-pill{position:absolute;bottom:0;transform:translateX(-50%);display:inline-flex;align-items:center;gap:2px;
+  height:36px;padding:0 15px;border-radius:999px;white-space:nowrap;
+  font-size:13px;font-weight:500;letter-spacing:.22em;color:#ece5d6;
+  background:linear-gradient(180deg,rgba(54,44,32,.86),rgba(24,18,12,.82));
+  border:1px solid rgba(255,240,214,.36);box-shadow:0 8px 18px rgba(30,18,8,.45);
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  pointer-events:auto;cursor:pointer;
+  transition:transform .3s var(--ease-out),border-color .3s var(--ease-out),background .3s var(--ease-out),box-shadow .3s var(--ease-out)}
+.dock-pill .dock-count{fill:currentColor;color:rgba(214,202,182,.72);font-size:11px;letter-spacing:.04em;font-weight:400}
+.dock-pill:hover,.dock-pill.hot{transform:translateX(-50%) translateY(-3px) scale(1.03);
+  border-color:rgba(255,224,164,.8);background:linear-gradient(180deg,rgba(74,60,42,.92),rgba(32,24,16,.9));
+  box-shadow:0 12px 24px rgba(30,18,8,.55);color:#fffaf0}
+.dock-pill:hover .dock-count,.dock-pill.hot .dock-count{color:rgba(246,223,174,.9)}
+.dock-pill:active{transform:translateX(-50%) translateY(0) scale(.96)}
+.dock-pill:focus-visible{outline:2px solid rgba(246,223,174,.85);outline-offset:2px}
+
 /* ---------- portrait guidance ---------- */
-#rotateGuide{position:absolute;left:50%;bottom:9dvh;transform:translateX(-50%);z-index:40;
+#rotateGuide{position:absolute;left:50%;bottom:calc(9dvh + var(--pad-b));transform:translateX(-50%);z-index:40;
   display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;
   padding:20px 26px;border:1px solid var(--line);border-radius:18px;background:rgba(8,7,6,.72)}
 #rotateGuide p{font-size:14px;color:#ddd6c8}
 #rotateBtn{font-size:14px;font-weight:600;padding:12px 26px;border-radius:999px;
   background:var(--ink);color:#141210}
-#exitRotate{position:absolute;top:12px;right:14px;z-index:50}
+#exitRotate{position:absolute;top:calc(12px + var(--pad-t));right:calc(14px + var(--pad-r));z-index:50}
 
 /* ---------- book: YES24-style true 6-face 3D hardcover/paperback on the shelf ---------- */
 .item.book{--thick:calc(var(--stage-h)*.056*var(--tvar,1))}

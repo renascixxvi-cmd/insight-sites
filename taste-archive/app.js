@@ -116,6 +116,7 @@ function updateRoomCounts() {
     const n = counts[el.dataset.count] || 0;
     el.textContent = n > 0 ? ` · ${n}` : "";
   });
+  if (typeof syncRoomLayout === "function") syncRoomLayout();
 }
 
 /* ---------------- room atmosphere: subtle 3D parallax + volumetric spotlight dust ---------------- */
@@ -755,6 +756,76 @@ function syncStageSize() {
   // cap out on desktop so the rail composition stays centered
   const unit = Math.min(st.clientHeight, st.clientWidth * 0.72, 760);
   document.documentElement.style.setProperty("--fashion-unit", unit + "px");
+}
+
+/* ---------------- responsive room layout: in-scene pills vs. bottom dock ----------------
+   #roomSvg uses viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" inside #roomStage
+   (base transform scale(1.032)). On screens wider than 16:9 the slice crops the top and bottom
+   of the scene, which used to cut the five in-scene pills off the bottom edge. Measure the
+   rendered pill boxes the same way the browser maps the SVG and, when any pill would clip or
+   get too small to read, fall back to a bottom dock whose buttons stay centred under each bay. */
+let roomSafeProbe = null;
+function readSafeInsets() {
+  if (!roomSafeProbe) {
+    roomSafeProbe = document.createElement("div");
+    roomSafeProbe.setAttribute("aria-hidden", "true");
+    roomSafeProbe.style.cssText = "position:absolute;top:0;left:0;width:0;height:0;visibility:hidden;" +
+      "pointer-events:none;padding:var(--pad-t) var(--pad-r) var(--pad-b) var(--pad-l)";
+    document.body.appendChild(roomSafeProbe);
+  }
+  const cs = getComputedStyle(roomSafeProbe);
+  return { t: parseFloat(cs.paddingTop) || 0, r: parseFloat(cs.paddingRight) || 0,
+           b: parseFloat(cs.paddingBottom) || 0, l: parseFloat(cs.paddingLeft) || 0 };
+}
+const ROOM_VIEW = { w: 1600, h: 900, k: 1.032 };
+function roomMapper(W, H) {
+  const s = Math.max(W / ROOM_VIEW.w, H / ROOM_VIEW.h); // preserveAspectRatio="xMidYMid slice"
+  const offX = (W - ROOM_VIEW.w * s) / 2, offY = (H - ROOM_VIEW.h * s) / 2;
+  return {
+    s,
+    x: (x) => W / 2 + (offX + x * s - W / 2) * ROOM_VIEW.k,
+    y: (y) => H / 2 + (offY + y * s - H / 2) * ROOM_VIEW.k
+  };
+}
+function roomPillsFit(map, W, H, pad) {
+  const m = 8, objs = $$("#roomSvg .obj");
+  for (const g of objs) {
+    const pill = g.querySelector(".bay-pill");
+    if (!pill) continue;
+    const x = parseFloat(pill.getAttribute("x")), y = parseFloat(pill.getAttribute("y"));
+    const w = parseFloat(pill.getAttribute("width")), h = parseFloat(pill.getAttribute("height"));
+    const l = map.x(x), r = map.x(x + w), t = map.y(y), b = map.y(y + h);
+    if (b - t < 26) return false; // too small to read on a phone
+    if (l < pad.l + m || r > W - pad.r - m || t < pad.t + m || b > H - pad.b - m) return false;
+  }
+  return true;
+}
+function syncRoomLayout() {
+  const st = $("#stage"), svg = $("#roomSvg"), dock = $("#roomDock");
+  if (!st || !svg || !roomEl || !dock) return;
+  const W = st.clientWidth, H = st.clientHeight;
+  if (!W || !H) return;
+  const pad = readSafeInsets();
+  const map = roomMapper(W, H);
+  const portrait = H > W;
+  const dockOn = !portrait && !roomPillsFit(map, W, H, pad);
+  roomEl.classList.toggle("dock-on", dockOn);
+  if (!dockOn) return;
+  const gap = 6;
+  let prevRight = -Infinity;
+  dock.querySelectorAll(".dock-pill").forEach((btn) => {
+    const g = svg.querySelector(`.obj[data-cat="${btn.dataset.cat}"]`);
+    const pool = g && g.querySelector(".bay-pool");
+    const bayX = pool ? parseFloat(pool.getAttribute("cx")) : ROOM_VIEW.w / 2;
+    const w = btn.offsetWidth || 78;
+    let left = map.x(bayX);
+    const min = pad.l + 10 + w / 2, max = W - pad.r - 10 - w / 2;
+    left = Math.max(min, Math.min(max, left));
+    if (left - w / 2 < prevRight + gap) left = prevRight + gap + w / 2; // no overlap after clamping
+    if (left + w / 2 > W - pad.r - 6) left = W - pad.r - 6 - w / 2;
+    prevRight = left + w / 2;
+    btn.style.left = left.toFixed(1) + "px";
+  });
 }
 
 function layoutShelf() {
@@ -1457,6 +1528,7 @@ function checkOrientation() {
   const portrait = window.innerHeight > window.innerWidth;
   $("#rotateGuide").hidden = !(portrait && !document.body.classList.contains("rotated"));
   $("#exitRotate").hidden = !document.body.classList.contains("rotated");
+  syncRoomLayout();
 }
 $("#rotateBtn").addEventListener("click", async () => {
   try { await document.documentElement.requestFullscreen(); } catch (e) { /* CSS fallback below */ }
@@ -1468,7 +1540,8 @@ $("#exitRotate").addEventListener("click", async () => {
   try { if (document.fullscreenElement) await document.exitFullscreen(); } catch (e) {}
   checkOrientation(); layoutShelf();
 });
-window.addEventListener("resize", () => { checkOrientation(); syncStageSize(); if (!shelfEl.hidden) layoutShelf(); });
+window.addEventListener("resize", () => { checkOrientation(); syncStageSize(); syncRoomLayout(); if (!shelfEl.hidden) layoutShelf(); });
+window.addEventListener("orientationchange", () => { checkOrientation(); syncStageSize(); syncRoomLayout(); if (!shelfEl.hidden) layoutShelf(); });
 
 /* ---------------- wiring ---------------- */
 document.querySelectorAll(".obj").forEach((el) => {
@@ -1476,6 +1549,17 @@ document.querySelectorAll(".obj").forEach((el) => {
   el.addEventListener("keydown", (e) => {
     if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openCategory(el.dataset.cat, el); }
   });
+});
+// bottom dock (wide/short screens): same rooms, HTML buttons — light the matching bay on hover/focus
+document.querySelectorAll("#roomDock .dock-pill").forEach((btn) => {
+  const cat = btn.dataset.cat;
+  const objEl = document.querySelector(`#roomSvg .obj[data-cat="${cat}"]`);
+  const hot = (on) => { if (objEl) objEl.classList.toggle("hot", on); };
+  btn.addEventListener("pointerenter", () => hot(true));
+  btn.addEventListener("pointerleave", () => hot(false));
+  btn.addEventListener("focus", () => hot(true));
+  btn.addEventListener("blur", () => hot(false));
+  btn.addEventListener("click", () => { hot(false); openCategory(cat, objEl); });
 });
 $("#backToRoom").addEventListener("click", backToRoom);
 $("#backToShelf").addEventListener("click", backToShelf);
@@ -1886,6 +1970,7 @@ function escapeHtml(s) {
 
 decorateRoom();
 syncStageSize();
+syncRoomLayout();
 checkOrientation();
 wakeChrome();
 loadData();

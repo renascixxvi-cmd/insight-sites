@@ -11,8 +11,8 @@
 <link rel="preconnect" href="https://image.msscdn.net">
 <link rel="preconnect" href="https://image.yes24.com">
 <link rel="preconnect" href="https://ynelintrgvgrgdisbmfe.supabase.co">
-<link rel="stylesheet" href="styles.css?v=20261227j">
-<link rel="stylesheet" href="film-enhance.css?v=20261227j">
+<link rel="stylesheet" href="styles.css?v=20261227k">
+<link rel="stylesheet" href="film-enhance.css?v=20261227k">
 </head>
 <body>
 <div id="stage">
@@ -72,9 +72,9 @@
           <ellipse class="bay-ring" cx="172" cy="766" rx="98" ry="14"/>
           <rect class="bay-hit" x="46" y="62" width="230" height="790"/>
           <g class="bay-pill-g">
-            <rect class="bay-pill" x="106" y="790" width="132" height="38" rx="19"/>
-            <line class="bay-pill-hi" x1="126" y1="791.2" x2="218" y2="791.2"/>
-            <text class="obj-label" x="172" y="815" text-anchor="middle">도서<tspan class="obj-count" data-count="book"></tspan></text>
+            <rect class="bay-pill" x="126" y="790" width="132" height="38" rx="19"/>
+            <line class="bay-pill-hi" x1="146" y1="791.2" x2="238" y2="791.2"/>
+            <text class="obj-label" x="192" y="815" text-anchor="middle">도서<tspan class="obj-count" data-count="book"></tspan></text>
           </g>
         </g>
 
@@ -130,9 +130,9 @@
           <ellipse class="bay-ring" cx="1405" cy="770" rx="111" ry="15"/>
           <rect class="bay-hit" x="1234" y="360" width="366" height="492"/>
           <g class="bay-pill-g">
-            <rect class="bay-pill" x="1339" y="790" width="132" height="38" rx="19"/>
-            <line class="bay-pill-hi" x1="1359" y1="791.2" x2="1451" y2="791.2"/>
-            <text class="obj-label" x="1405" y="815" text-anchor="middle">가구<tspan class="obj-count" data-count="furniture"></tspan></text>
+            <rect class="bay-pill" x="1320" y="790" width="132" height="38" rx="19"/>
+            <line class="bay-pill-hi" x1="1340" y1="791.2" x2="1432" y2="791.2"/>
+            <text class="obj-label" x="1386" y="815" text-anchor="middle">가구<tspan class="obj-count" data-count="furniture"></tspan></text>
           </g>
         </g>
       </svg>
@@ -158,6 +158,13 @@
       <div class="hint">오브젝트를 눌러 꺼내보기</div>
       <button class="ghost" id="openInbox" type="button">인박스</button>
     </header>
+    <nav id="roomDock" aria-label="방 선택">
+      <button class="dock-pill" type="button" data-cat="book" aria-label="도서 열기"><span class="dock-label">도서</span><span class="obj-count dock-count" data-count="book"></span></button>
+      <button class="dock-pill" type="button" data-cat="film" aria-label="영화 열기"><span class="dock-label">영화</span><span class="obj-count dock-count" data-count="film"></span></button>
+      <button class="dock-pill" type="button" data-cat="music" aria-label="음악 열기"><span class="dock-label">음악</span><span class="obj-count dock-count" data-count="music"></span></button>
+      <button class="dock-pill" type="button" data-cat="fashion" aria-label="패션 열기"><span class="dock-label">패션</span><span class="obj-count dock-count" data-count="fashion"></span></button>
+      <button class="dock-pill" type="button" data-cat="furniture" aria-label="가구 열기"><span class="dock-label">가구</span><span class="obj-count dock-count" data-count="furniture"></span></button>
+    </nav>
   </section>
 
   <!-- ===== Shelf ===== -->
@@ -331,9 +338,9 @@
   <button id="exitRotate" class="ghost" type="button" hidden>✕ 세로로</button>
 </div>
 
-<script src="data.js?v=20261227j"></script>
-<script src="fashion3d.js?v=20261227j"></script>
-<script src="app.js?v=20261227j"></script>
-<script src="film-enhance.js?v=20261227j"></script>
+<script src="data.js?v=20261227k"></script>
+<script src="fashion3d.js?v=20261227k"></script>
+<script src="app.js?v=20261227k"></script>
+<script src="film-enhance.js?v=20261227k"></script>
 </body>
 </html>
