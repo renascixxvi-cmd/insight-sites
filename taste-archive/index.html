@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://commons.wikimedia.org">
 <link rel="preconnect" href="https://image.msscdn.net">
 <link rel="preconnect" href="https://ynelintrgvgrgdisbmfe.supabase.co">
-<link rel="stylesheet" href="styles.css?v=20261227e">
+<link rel="stylesheet" href="styles.css?v=20261227f">
 </head>
 <body>
 <div id="stage">
@@ -149,9 +149,30 @@
         <p class="empty-sub">아직 비어 있어요. 링크를 던지거나 에이전트가 가져오면 여기에 꽂힙니다.</p>
       </div>
     </div>
+    <div id="bookYearShelf" hidden aria-label="연도별 책장">
+      <div class="ys-inner">
+        <div class="ys-head">
+          <div class="ys-heading">shelf of years</div>
+          <div class="ys-summary" id="ysSummary"></div>
+        </div>
+        <div id="ysGroups" class="ys-groups"></div>
+      </div>
+      <div id="spinePopover" class="spine-popover" hidden aria-hidden="true">
+        <img id="spImg" alt="">
+        <div class="sp-meta">
+          <div class="sp-title" id="spTitle"></div>
+          <div class="sp-creator" id="spCreator"></div>
+          <div class="sp-sub" id="spSub"></div>
+        </div>
+      </div>
+    </div>
     <header class="chrome shelf-chrome">
       <button class="ghost" id="backToRoom" type="button">← 방</button>
       <div class="shelf-title" id="shelfTitle"></div>
+      <div class="view-switch" id="bookViewSwitch" hidden role="tablist" aria-label="도서 보기 전환">
+        <button class="vs-btn active" type="button" data-view="3d" role="tab" aria-selected="true">3D 뷰</button>
+        <button class="vs-btn" type="button" data-view="years" role="tab" aria-selected="false">연도별 책장</button>
+      </div>
       <div class="shelf-count" id="shelfCount"></div>
     </header>
     <div id="fashionShelfCtrl" aria-label="옷 3D 회전 컨트롤">
@@ -282,8 +303,8 @@
   <button id="exitRotate" class="ghost" type="button" hidden>✕ 세로로</button>
 </div>
 
-<script src="data.js?v=20261227e"></script>
-<script src="fashion3d.js?v=20261227e"></script>
-<script src="app.js?v=20261227e"></script>
+<script src="data.js?v=20261227f"></script>
+<script src="fashion3d.js?v=20261227f"></script>
+<script src="app.js?v=20261227f"></script>
 </body>
 </html>

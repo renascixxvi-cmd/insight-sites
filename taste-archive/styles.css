@@ -574,6 +574,81 @@ body.hint-on #shelfHint{opacity:1}
 .danger-ghost{border-color:rgba(224,122,106,.34);color:#e5a094}
 .danger-ghost:hover{border-color:rgba(224,122,106,.65);background:rgba(224,122,106,.14);color:#ffd5cd}
 
+/* ---------- book: shelf of years (연도별 책장) ---------- */
+.view-switch{display:inline-flex;gap:3px;padding:3px;border-radius:999px;
+  border:1px solid var(--line);background:rgba(14,12,10,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.view-switch[hidden]{display:none}
+.vs-btn{font:inherit;font-size:11px;letter-spacing:.08em;padding:4px 11px;border-radius:999px;
+  color:var(--muted);transition:background .25s var(--ease),color .25s var(--ease)}
+.vs-btn.active{background:rgba(240,234,221,.15);color:var(--ink)}
+.vs-btn:hover:not(.active){color:var(--ink)}
+
+#shelf.year-view #shelfStage,#shelf.year-view .shelf-foot{display:none}
+#bookYearShelf{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;
+  padding:66px clamp(20px,5vw,72px) 56px;
+  background:radial-gradient(90% 75% at 50% 18%,#12100d 0%,#080706 60%,#050404 100%);
+  transition:transform .8s var(--ease-out),filter .8s var(--ease-out),opacity .6s var(--ease-out)}
+#shelf.receded #bookYearShelf{transform:scale(.94);filter:brightness(.28) blur(4px);opacity:0;pointer-events:none}
+#bookYearShelf[hidden]{display:none}
+.ys-inner{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:34px}
+.ys-head{display:flex;align-items:baseline;justify-content:space-between;gap:14px;
+  padding-bottom:14px;border-bottom:1px solid rgba(236,231,221,.12)}
+.ys-heading{font-size:clamp(20px,2.6vw,30px);font-weight:600;letter-spacing:-.01em;color:var(--ink)}
+.ys-summary{font-size:12.5px;color:var(--muted);letter-spacing:.04em}
+.ys-groups{display:flex;flex-direction:column;gap:40px}
+.ys-year-block{display:flex;flex-direction:column;gap:10px}
+.ys-year-title{font-size:clamp(16px,2vw,21px);font-weight:600;letter-spacing:.04em;color:#e6dfd1}
+.ys-row-wrap{position:relative;padding-top:16px}
+.ys-row{display:flex;align-items:flex-end;gap:3px;overflow-x:auto;padding:12px 6px 0;
+  border-bottom:1.5px solid rgba(236,231,221,.28);scrollbar-width:thin}
+.ys-spine{position:relative;flex:0 0 auto;width:var(--sw,28px);height:var(--sh,184px);
+  border-radius:3px 3px 1px 1px;overflow:hidden;cursor:pointer;
+  background-color:#26211b;background-size:100% 100%;background-position:center;
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:inset 2px 0 4px rgba(255,248,236,.16),inset -2px 0 5px rgba(0,0,0,.48),
+    inset 0 1px 0 rgba(255,248,236,.14),0 6px 14px rgba(0,0,0,.45);
+  transition:transform .38s var(--ease-out),box-shadow .38s var(--ease-out),filter .35s var(--ease-out);
+  transform-origin:50% 100%}
+.ys-spine.no-spine::before{content:"";position:absolute;inset:-4px;
+  background-image:var(--cover-img);background-size:auto 112%;background-position:left center;
+  filter:brightness(.58) saturate(.95) blur(1.2px);pointer-events:none}
+.ys-spine.no-spine::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(90deg,rgba(255,248,236,.16) 0,transparent 24%,transparent 78%,rgba(0,0,0,.32) 100%),
+    linear-gradient(180deg,rgba(255,248,236,.14) 0 4px,transparent 4px,transparent calc(100% - 4px),rgba(0,0,0,.28) calc(100% - 4px))}
+.ys-spine-title{position:relative;z-index:1;writing-mode:vertical-rl;text-orientation:mixed;
+  max-height:82%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-size:clamp(9.5px,1.15vw,12px);font-weight:500;letter-spacing:.08em;
+  color:rgba(248,243,234,.92);text-shadow:0 1px 4px rgba(0,0,0,.85);pointer-events:none}
+.ys-spine:hover,.ys-spine:focus-visible{transform:translateY(-11px);z-index:5;outline:none;
+  box-shadow:inset 2px 0 6px rgba(255,248,236,.24),inset -2px 0 6px rgba(0,0,0,.5),0 18px 28px rgba(0,0,0,.72)}
+.ys-stats{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  font-size:12px;color:var(--muted);padding:2px 2px 0}
+.ys-stats strong{color:#dfd8ca;font-weight:600;margin-right:4px}
+.ys-empty{font-size:13.5px;color:var(--muted);text-align:center;padding:56px 16px;line-height:1.8}
+
+/* floating cover preview card on hover (quiet gallery style) */
+.spine-popover{position:fixed;z-index:45;pointer-events:none;
+  width:214px;display:flex;flex-direction:column;gap:8px;padding:10px;
+  border-radius:12px;border:1px solid rgba(240,234,221,.18);
+  background:rgba(18,16,13,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  box-shadow:0 24px 56px rgba(0,0,0,.78);
+  transition:opacity .22s var(--ease-out),transform .24s var(--ease-out)}
+.spine-popover[hidden]{display:none}
+.spine-popover img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;background:#1a1713;
+  box-shadow:0 8px 22px rgba(0,0,0,.55)}
+.sp-meta{display:flex;flex-direction:column;gap:3px}
+.sp-title{font-size:13px;font-weight:600;color:var(--ink);line-height:1.35;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sp-creator{font-size:11.5px;color:#c8c0b2}
+.sp-sub{font-size:11px;color:var(--muted)}
+
+@media (max-height:460px){
+  #bookYearShelf{padding:54px 20px 32px}
+  .ys-inner{gap:22px}
+  .ys-groups{gap:26px}
+  .ys-spine{height:calc(var(--sh,184px)*.74)}
+}
+
 @media (prefers-reduced-motion:reduce){
   *{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
 }

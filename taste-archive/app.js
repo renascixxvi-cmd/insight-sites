@@ -452,6 +452,167 @@ function shelfItemHTML(item, i, cat) {
     <div class="spine l" ${item.imageUrl ? `style="background-image:url('${item.imageUrl}')"` : ""}></div><div class="spine r" ${item.imageUrl ? `style="background-image:url('${item.imageUrl}')"` : ""}></div>${face}`;
 }
 
+let bookViewMode = "3d";
+try {
+  const savedView = localStorage.getItem("taste_book_view_v1");
+  if (savedView === "years" || savedView === "3d") bookViewMode = savedView;
+} catch (e) {}
+
+function getBookShelfYear(item) {
+  const md = (item && item.metadata) || {};
+  const rawDate = md.read_year || md.read_at || md.finished_at || md.highlight_latest_at || "";
+  if (rawDate) {
+    const m = String(rawDate).match(/(19|20)\d{2}/);
+    if (m) return m[0];
+  }
+  if (item && item.year && /^\d{4}$/.test(String(item.year))) return String(item.year);
+  return "기타";
+}
+
+function renderBookYearShelf(books) {
+  const groupsEl = $("#ysGroups");
+  const summaryEl = $("#ysSummary");
+  if (!groupsEl) return;
+  const totalPages = books.reduce((acc, b) => acc + (Number(b.metadata && b.metadata.pages) || 0), 0);
+  if (summaryEl) {
+    summaryEl.textContent = books.length
+      ? `총 ${books.length}권${totalPages ? ` · ${totalPages.toLocaleString()}p` : ""}`
+      : "";
+  }
+  if (!books.length) {
+    groupsEl.innerHTML = `<div class="ys-empty">아직 꽂힌 책이 없습니다.<br>인박스에서 도서를 확정하면 연도별로 여기에 쌓입니다.</div>`;
+    return;
+  }
+
+  const byYear = new Map();
+  books.forEach((b, idx) => {
+    const yr = getBookShelfYear(b);
+    if (!byYear.has(yr)) byYear.set(yr, []);
+    byYear.get(yr).push({ item: b, idx });
+  });
+  const sortedYears = Array.from(byYear.keys()).sort((a, b) => {
+    if (a === "기타") return 1;
+    if (b === "기타") return -1;
+    return Number(b) - Number(a);
+  });
+
+  groupsEl.innerHTML = sortedYears.map((yr) => {
+    const list = byYear.get(yr);
+    const yrPages = list.reduce((s, x) => s + (Number(x.item.metadata && x.item.metadata.pages) || 0), 0);
+    const yrHighlights = list.reduce((s, x) => s + (Number(x.item.metadata && x.item.metadata.highlight_count) || 0), 0);
+    const spines = list.map(({ item, idx }) => {
+      const md = item.metadata || {};
+      const pages = Number(md.pages) || 0;
+      const w = pages ? Math.max(22, Math.min(44, Math.round(pages * 0.082))) : (24 + ((idx * 17) % 14));
+      const h = 168 + ((idx * 29) % 30);
+      const spineUrl = md.spine_url || item.spineUrl || "";
+      const frontUrl = item.imageUrl || "";
+      const bgStyle = spineUrl
+        ? `background-image:url('${escapeHtml(spineUrl)}');--sw:${w}px;--sh:${h}px`
+        : `${frontUrl ? `--cover-img:url('${escapeHtml(frontUrl)}');` : ""}--sw:${w}px;--sh:${h}px`;
+      return `<button class="ys-spine${spineUrl ? "" : " no-spine"}" type="button" data-i="${idx}" style="${bgStyle}" aria-label="${escapeHtml(item.title)}">
+        ${spineUrl ? "" : `<span class="ys-spine-title">${escapeHtml(item.title)}</span>`}
+      </button>`;
+    }).join("");
+    const rightMeta = [
+      yrPages ? `페이지 ${yrPages.toLocaleString()}p` : "",
+      yrHighlights ? `밑줄 ${yrHighlights.toLocaleString()}개` : ""
+    ].filter(Boolean).join(" · ");
+    return `<div class="ys-year-block">
+      <h2 class="ys-year-title">${escapeHtml(yr)}</h2>
+      <div class="ys-row-wrap"><div class="ys-row">${spines}</div></div>
+      <div class="ys-stats">
+        <span><strong>${list.length}권</strong></span>
+        <span>${escapeHtml(rightMeta)}</span>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+function setBookViewMode(mode) {
+  bookViewMode = mode === "years" ? "years" : "3d";
+  try { localStorage.setItem("taste_book_view_v1", bookViewMode); } catch (e) {}
+  const isYears = currentCat === "book" && bookViewMode === "years";
+  shelfEl.classList.toggle("year-view", isYears);
+  const ys = $("#bookYearShelf");
+  if (ys) ys.hidden = !isYears;
+  const pop = $("#spinePopover");
+  if (pop) pop.hidden = true;
+  $$("#bookViewSwitch .vs-btn").forEach((b) => {
+    const active = b.dataset.view === bookViewMode;
+    b.classList.toggle("active", active);
+    b.setAttribute("aria-selected", String(active));
+  });
+  if (isYears) renderBookYearShelf(shelfItems);
+  else if (currentCat === "book") { layoutShelf(); startPhysics(); }
+}
+
+(function initBookYearShelf() {
+  const sw = $("#bookViewSwitch");
+  if (sw) {
+    sw.addEventListener("click", (e) => {
+      const btn = e.target.closest(".vs-btn[data-view]");
+      if (!btn) return;
+      setBookViewMode(btn.dataset.view);
+    });
+  }
+  const ys = $("#bookYearShelf");
+  const pop = $("#spinePopover");
+  if (!ys || !pop) return;
+  let activeSpine = null;
+  function positionPopover(spEl) {
+    const r = spEl.getBoundingClientRect();
+    const pw = 214, ph = 340;
+    let left = r.right + 14;
+    if (left + pw > window.innerWidth - 16) left = r.left - pw - 14;
+    if (left < 12) left = Math.max(12, (window.innerWidth - pw) / 2);
+    let top = r.top - 24;
+    if (top + ph > window.innerHeight - 16) top = window.innerHeight - ph - 16;
+    if (top < 54) top = 54;
+    pop.style.left = `${Math.round(left)}px`;
+    pop.style.top = `${Math.round(top)}px`;
+  }
+  function showPopover(spEl) {
+    const item = shelfItems[Number(spEl.dataset.i)];
+    if (!item) return;
+    activeSpine = spEl;
+    const md = item.metadata || {};
+    const img = $("#spImg");
+    img.src = item.imageUrl || "";
+    img.hidden = !item.imageUrl;
+    $("#spTitle").textContent = item.title;
+    $("#spCreator").textContent = item.creator || "";
+    const parts = [
+      item.year ? String(item.year) : "",
+      md.pages ? `${md.pages}p` : "",
+      item.status ? (STATUS_LABEL[item.status] || item.status) : ""
+    ].filter(Boolean);
+    $("#spSub").textContent = parts.join(" · ");
+    pop.hidden = false;
+    positionPopover(spEl);
+  }
+  ys.addEventListener("pointerover", (e) => {
+    const sp = e.target.closest(".ys-spine");
+    if (sp && sp !== activeSpine) showPopover(sp);
+  });
+  ys.addEventListener("pointerout", (e) => {
+    const sp = e.target.closest(".ys-spine");
+    if (sp && (!e.relatedTarget || !sp.contains(e.relatedTarget))) {
+      activeSpine = null;
+      pop.hidden = true;
+    }
+  });
+  ys.addEventListener("scroll", () => { pop.hidden = true; activeSpine = null; }, { passive: true });
+  ys.addEventListener("click", (e) => {
+    const sp = e.target.closest(".ys-spine");
+    if (!sp) return;
+    pop.hidden = true;
+    activeSpine = null;
+    const item = shelfItems[Number(sp.dataset.i)];
+    if (item) openDetail(item);
+  });
+})();
+
 function buildShelf(cat, amp = 1) {
   destroyShelfFashionViewers();
   shelfItems = allItems.filter((i) => i.category === cat);
@@ -463,6 +624,8 @@ function buildShelf(cat, amp = 1) {
   trackEl.classList.toggle("entering", !!entry);
   $("#shelfTitle").textContent = CATEGORIES[cat].label;
   $("#shelfCount").textContent = shelfItems.length ? `${shelfItems.length}개` : "";
+  const bookSwitch = $("#bookViewSwitch");
+  if (bookSwitch) bookSwitch.hidden = cat !== "book";
   $("#emptyState").hidden = shelfItems.length > 0;
   $("#emptyTitle").textContent = CATEGORIES[cat].label;
   lastCaption = -1;
@@ -482,6 +645,11 @@ function buildShelf(cat, amp = 1) {
     const flipBtn = $("#rackFlipBtn");
     if (flipBtn) flipBtn.textContent = "뒷면 보기";
   }
+  const isYears = cat === "book" && bookViewMode === "years";
+  shelfEl.classList.toggle("year-view", isYears);
+  const ys = $("#bookYearShelf");
+  if (ys) ys.hidden = !isYears;
+  if (isYears) renderBookYearShelf(shelfItems);
   $("#shelfHint").textContent = cat === "furniture" ? "밀어서 넘기고, 가운데를 눌러 돌려보기"
     : cat === "fashion" ? "밀어서 행거 넘기고, 아래 바로 360° 돌리거나 눌러 꺼내기"
     : cat === "music" ? "밀어서 크레이트 넘기고, 가운데를 눌러 턴테이블에 올리기"
