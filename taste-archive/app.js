@@ -365,8 +365,39 @@ function destroyShelfFashionViewers() {
   shelfFashionViewers = [];
   rackSpin = [];
 }
+const KNOWN_FASHION_FORMS = new Set([
+  "outer", "top", "bottom", "bag", "cap", "shoes",
+  "knit-cream", "knit-charcoal", "jeans"
+]);
+const FASHION_WIDTH_MAP = {
+  "outer": 0.56,
+  "top": 0.54,
+  "bottom": 0.42,
+  "bag": 0.44,
+  "cap": 0.42,
+  "shoes": 0.48,
+  "knit-cream": 0.552,
+  "knit-charcoal": 0.516,
+  "jeans": 0.394
+};
+function resolveFashionForm(item) {
+  if (item && item.form && KNOWN_FASHION_FORMS.has(item.form)) return item.form;
+  const meta = (item && item.metadata) || {};
+  const text = [
+    item && item.title,
+    meta.item_type,
+    meta.musinsa_category,
+    Array.isArray(item && item.tags) ? item.tags.join(" ") : ""
+  ].filter(Boolean).join(" ");
+  if (/볼\s*캡|볼캡|모자|비니|버킷햇|headwear|\bcap\b|\bhat\b/i.test(text)) return "cap";
+  if (/신발|슬립온|더비|로퍼|부츠|스니커즈|구두|운동화|shoes|loafer|derby|sneaker|boot/i.test(text)) return "shoes";
+  if (/토트백|백팩|크로스백|숄더백|가방|\bbag\b|tote|backpack/i.test(text)) return "bag";
+  if (/팬츠|바지|데님\s*팬츠|청바지|슬랙스|트라우저|쇼츠|스커트|pants|jeans|trouser|shorts|skirt/i.test(text)) return "bottom";
+  if (/패딩|자켓|재킷|봄버|코트|점퍼|아우터|블루종|무스탕|jacket|coat|bomber|padding|outer|parka/i.test(text)) return "outer";
+  return "top";
+}
 function garmentHTML(item) {
-  const form = item.form || "knit-cream";
+  const form = resolveFashionForm(item);
   const fb = item.frontImageUrl || item.imageUrl || "";
   return `<div class="garment-wrap ${form}">
     <canvas class="garment-3d-canvas" aria-hidden="true"></canvas>
@@ -435,14 +466,17 @@ function buildShelf(cat, amp = 1) {
   $("#emptyState").hidden = shelfItems.length > 0;
   $("#emptyTitle").textContent = CATEGORIES[cat].label;
   lastCaption = -1;
-  trackEl.innerHTML = shelfItems.map((item, i) => `
-    <div class="item ${cat}${item.form ? " " + item.form : ""}" data-i="${i}" style="--hvar:${cat === "book" ? (0.94 + ((i * 37) % 7) / 100).toFixed(2) : 1}${cat === "book" ? `;--tvar:${(0.86 + ((i * 53) % 33) / 100).toFixed(2)}` : ""}">
+  trackEl.innerHTML = shelfItems.map((item, i) => {
+    const formCls = cat === "fashion" ? resolveFashionForm(item) : (item.form || "");
+    return `
+    <div class="item ${cat}${formCls ? " " + formCls : ""}" data-i="${i}" style="--hvar:${cat === "book" ? (0.94 + ((i * 37) % 7) / 100).toFixed(2) : 1}${cat === "book" ? `;--tvar:${(0.86 + ((i * 53) % 33) / 100).toFixed(2)}` : ""}">
       ${shelfItemHTML(item, i, cat)}
-    </div>`).join("");
+    </div>`;
+  }).join("");
   if (cat === "fashion" && window.Fashion3D) {
     shelfFashionViewers = shelfItems.map((item, i) => {
       const cv = trackEl.children[i] && trackEl.children[i].querySelector(".garment-3d-canvas");
-      return cv ? window.Fashion3D.createViewer(cv, item) : null;
+      return cv ? window.Fashion3D.createViewer(cv, { ...item, form: resolveFashionForm(item) }) : null;
     });
     rackSpin = shelfItems.map(() => ({ rotY: 0, velY: 0, targetRotY: null, dragging: false }));
     const flipBtn = $("#rackFlipBtn");
@@ -504,8 +538,7 @@ function layoutShelf() {
       // garments keep their own widths: rail spacing follows each piece,
       // centers accumulate by half-widths + a breathing gap
       const unit = Math.min(stageH, $("#stage").clientWidth * 0.72, 760);
-      const widths = shelfItems.map((it) => unit *
-        (it.form === "jeans" ? 0.394 : it.form === "knit-charcoal" ? 0.516 : 0.552));
+      const widths = shelfItems.map((it) => unit * (FASHION_WIDTH_MAP[resolveFashionForm(it)] || 0.52));
       const centers = [0];
       for (let j = 1; j < widths.length; j++)
         centers[j] = centers[j - 1] + (widths[j - 1] + widths[j]) / 2 + unit * 0.05;
@@ -957,7 +990,7 @@ function openDetail(item) {
   modelEl.innerHTML = item.category === "furniture" ? furnitureModelHTML(item.form || "chair")
     : item.category === "fashion" ? garmentHTML(item) : "";
   const fashionViewer = item.category === "fashion" && window.Fashion3D
-    ? window.Fashion3D.createViewer(modelEl.querySelector(".garment-3d-canvas"), item)
+    ? window.Fashion3D.createViewer(modelEl.querySelector(".garment-3d-canvas"), { ...item, form: resolveFashionForm(item) })
     : null;
   modelEl.hidden = !isObject;
   img.hidden = isObject || item.category === "music";
@@ -980,7 +1013,7 @@ function openDetail(item) {
   if (detailState.playing) detailEl.classList.add("playing");
   startDetailTick();
   detailEl.dataset.cat = item.category;
-  detailEl.dataset.form = item.form || ""; // hinge / disc / push-in choreography in CSS
+  detailEl.dataset.form = item.category === "fashion" ? resolveFashionForm(item) : (item.form || ""); // hinge / disc / push-in choreography in CSS
   const token = ++navToken;
   shelfEl.classList.add("receded"); // shelf softly recedes in depth as the item comes forward
   detailEl.hidden = false; // shelf stays beneath while detail dims over it

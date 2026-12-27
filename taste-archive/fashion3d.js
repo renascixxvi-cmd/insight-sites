@@ -11,13 +11,73 @@
 
   // Per-garment 3D physical parameters (thickness, fabric bump, line-clip points, cloth weight)
   const FORM_SPEC = {
+    "top": {
+      thickness: 0.105,
+      bump: 1.1,
+      sheen: 0.26,
+      drapeAmp: 0.010,
+      billow: 0.88,
+      clipX: 0.38,
+      garmentTop: 0.865,
+      garmentBot: -0.92,
+    },
+    "outer": {
+      thickness: 0.140,
+      bump: 1.2,
+      sheen: 0.30,
+      drapeAmp: 0.008,
+      billow: 0.62,
+      clipX: 0.44,
+      garmentTop: 0.865,
+      garmentBot: -0.92,
+    },
+    "bottom": {
+      thickness: 0.095,
+      bump: 1.15,
+      sheen: 0.24,
+      drapeAmp: 0.007,
+      billow: 0.52,
+      clipX: 0.62,
+      garmentTop: 0.87,
+      garmentBot: -0.94,
+    },
+    "bag": {
+      thickness: 0.145,
+      bump: 0.95,
+      sheen: 0.34,
+      drapeAmp: 0.004,
+      billow: 0.28,
+      clipX: 0.18,
+      garmentTop: 0.86,
+      garmentBot: -0.92,
+    },
+    "cap": {
+      thickness: 0.165,
+      bump: 1.05,
+      sheen: 0.22,
+      drapeAmp: 0.002,
+      billow: 0.12,
+      clipX: 0.16,
+      garmentTop: 0.84,
+      garmentBot: -0.88,
+    },
+    "shoes": {
+      thickness: 0.155,
+      bump: 0.95,
+      sheen: 0.36,
+      drapeAmp: 0.002,
+      billow: 0.10,
+      clipX: 0.26,
+      garmentTop: 0.84,
+      garmentBot: -0.88,
+    },
     "knit-cream": {
       thickness: 0.125,
       bump: 1.55,
       sheen: 0.24,
       drapeAmp: 0.011,
-      billow: 0.85,      // chunky heavy cable wool
-      clipX: 0.38,       // twin clips gripping outer shoulder seams
+      billow: 0.85,
+      clipX: 0.38,
       garmentTop: 0.865,
       garmentBot: -0.92,
     },
@@ -26,7 +86,7 @@
       bump: 1.0,
       sheen: 0.30,
       drapeAmp: 0.010,
-      billow: 1.0,       // softer merino wool drapes more fluidly
+      billow: 1.0,
       clipX: 0.36,
       garmentTop: 0.865,
       garmentBot: -0.92,
@@ -36,15 +96,15 @@
       bump: 1.15,
       sheen: 0.24,
       drapeAmp: 0.007,
-      billow: 0.52,      // rigid raw denim has firmer weight
-      clipX: 0.68,       // twin clips gripping waistband edges
+      billow: 0.52,
+      clipX: 0.68,
       garmentTop: 0.87,
       garmentBot: -0.94,
     },
   };
 
   function getSpec(form) {
-    return FORM_SPEC[form] || FORM_SPEC["knit-cream"];
+    return FORM_SPEC[form] || FORM_SPEC["top"];
   }
 
   function loadImage(url) {

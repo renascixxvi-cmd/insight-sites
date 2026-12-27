@@ -123,7 +123,7 @@ curl -X POST "https://ynelintrgvgrgdisbmfe.supabase.co/functions/v1/taste-import
 | `imported_by` | 권장 | 임포트한 에이전트 이름 (`pickle`, `antigravity`, `link-inbox` 등) |
 | `front_image_url` | 패션 3D | 배경 제거된 정면 투명 누끼 URL (`.webp`/`.png`) |
 | `back_image_url` | 패션 3D | 배경 제거된 후면 투명 누끼 URL (앞면과 1:1 크기 정렬) |
-| `form` | 패션/가구 | `knit-cream` · `knit-charcoal` · `jeans` · `chair` · `table` · `lamp` 등 |
+| `form` | 패션/가구 | **패션 표준**: `outer` · `top` · `bottom` · `bag` · `cap` · `shoes` (비워두면 앱이 제목·카테고리로 자동 추론) / **가구**: `chair` · `table` · `lamp` |
 | `metadata` | 선택 | 자유 JSONB (출판사, 페이지, 밑줄 문장, 러닝타임, 별점, 실측 치수, `.glb` URL 등) |
 
 ---
@@ -132,7 +132,9 @@ curl -X POST "https://ynelintrgvgrgdisbmfe.supabase.co/functions/v1/taste-import
 
 - **도서 (`source: "millie"` 또는 `"yes24"`)**: `external_id`에 밀리/YES24 도서 ID, `status`는 완독이면 `experienced` / 담기면 `wish`, `metadata`에 `publisher`, `pages`, `highlights[]`. 3D 책등/뒷표지 회전을 위해 YES24 상품 ID가 있으면 `image_url: https://image.yes24.com/goods/{id}/XL`, `metadata.spine_url: https://image.yes24.com/goods/{id}/SIDE/XL`, `metadata.back_url: https://image.yes24.com/goods/{id}/BACK/XL`를 함께 넣으면 좋습니다 (`taste-import`에 YES24 URL을 던지면 자동 추출됩니다).
 - **영화 (`source: "watcha"` 등)**: `external_id`에 왓차피디아 콘텐츠 코드, `creator`에 감독명, `metadata`에 `rating`, `runtime_min`, `memorable_scene`.
-- **패션 (`source: "musinsa"` 등)**: 3D 입체 렌더링을 위해 가능하면 단색 배경의 상품 단독 정면·후면 이미지를 확보해 `front_image_url` / `back_image_url`로 전달 (원본 상품 사진은 `image_url`).
+- **패션 (`source: "musinsa"` 등)**:
+  - `form`에 표준 실루엣 코드(`outer` 아우터/패딩/자켓/코트 · `top` 셔츠/니트/가디건/후디 · `bottom` 바지/데님/팬츠 · `bag` 가방 · `cap` 모자/볼캡 · `shoes` 신발)를 명시하면 가장 정확한 비율과 클립 위치로 걸립니다 (`null`로 넣어도 앱이 `title`/`metadata.item_type`/`metadata.musinsa_category`로 자동 추론).
+  - 3D 입체 렌더링을 위해 배경 제거된 투명 `.webp`(권장 768px)를 `front_image_url` / `back_image_url`에 넣고, **정면·후면은 동일 캔버스 크기 + 1:1 실루엣 정렬 + 상하좌우 불필요한 투명 여백 최소화(타이트 크롭)**를 권장합니다. (원본 상품 사진은 `image_url`에 유지, `back_image_url`이 없으면 `null` 가능.)
 - **가구**: 브랜드 공식 `.glb`/`.gltf` 모델 URL이 있으면 `metadata.model_url`에 기록, 사진은 45° 대각선(3/4 뷰) 단독 스튜디오 컷 권장.
 
 ---
