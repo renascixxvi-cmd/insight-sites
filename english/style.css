@@ -191,6 +191,15 @@ summary{font-weight:700; font-size:14px; cursor:pointer}
 .phfig figcaption a{font-weight:700}
 .wflbl{align-self:center; margin-right:2px; white-space:nowrap}
 .wordfc{min-height:280px}
+/* ===== Style B 미니멀 일러스트 (2026-12-28) — 복습(카드) 앞면·훑어보기(카드) 상단 =====
+   - 4:3 · 배경 #F6F2E8 · 1px #EAE7DF 테두리 · 라운드 16px · 모바일에서 과하게 길어지지 않게 높이 240px 상한 */
+.fc-illus{margin:0 auto; width:100%; max-width:320px; max-height:240px; aspect-ratio:4/3; border-radius:16px; overflow:hidden; background:#F6F2E8; border:1px solid #EAE7DF; flex:none}
+.fc-illus img{display:block; width:100%; height:100%; aspect-ratio:4/3; object-fit:cover; pointer-events:none; user-select:none; -webkit-user-drag:none}
+.fc-illus.top{margin:0 auto 14px}
+.fc-illus.bottom{margin:14px auto 2px}
+@media (prefers-color-scheme: dark){
+  .fc-illus{border-color:rgba(255,255,255,.16); box-shadow:0 0 0 1px rgba(0,0,0,.28)}
+}
 /* 전체 슬라이드 모드 */
 .sl-bar{display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-top:8px}
 .sl-jump{display:flex; align-items:center; gap:8px}

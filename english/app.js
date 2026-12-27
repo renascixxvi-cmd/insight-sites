@@ -83,6 +83,21 @@
     // 데이터에 섞인 마크다운 링크 표기([ˈrer.li](http://...))는 라벨만 남긴다
     return String(it.p).replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
   }
+  /* ---------- Style B 미니멀 일러스트 (2026-12-28) ----------
+     illus_map.js 의 window.EN_ILLUS: { 표제어 소문자: "images/illus/<word>.webp" }.
+     대소문자 무시·trim 매칭. 매핑에 없는 단어는 아무것도 그리지 않아 기존 카드와 100% 동일하다.
+     새 일러스트가 생기면 illus_map.js 한 줄만 늘리면 된다. */
+  const ILLUS = (window.EN_ILLUS && typeof window.EN_ILLUS === 'object') ? window.EN_ILLUS : {};
+  function illusOf(it) {
+    if (!it) return '';
+    const w = String(it.t || it.text || it.word || '').trim().toLowerCase();
+    return (w && Object.prototype.hasOwnProperty.call(ILLUS, w) && ILLUS[w]) ? ILLUS[w] : '';
+  }
+  function illusHTML(it, place) {
+    const src = illusOf(it);
+    if (!src) return '';
+    return `<figure class="fc-illus ${place}"><img src="${esc(src)}" alt="${esc(it.t)} 장면 일러스트" draggable="false"></figure>`;
+  }
   const IC = {
     star: (on) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 4.5l2.3 4.7 5.2.8-3.8 3.7.9 5.1L12 16.4l-4.6 2.4.9-5.1L4.5 10l5.2-.8z"/></svg>`,
     spk: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>`,
@@ -1470,6 +1485,7 @@
         ${head}
         <div class="fc-main">
           <div class="front-tag">훑어보기 · 탭하면 뒤집혀요</div>
+          ${illusHTML(it, 'top')}
           <div class="row between term-row">
             <div class="grow"><div class="term" style="--ts:${termSize}px">${esc(it.t)}</div>
               ${wf.ipa && ipa ? `<div class="ipa mt8" style="display:inline-block">${esc(ipa)}</div>` : ''}
@@ -2220,6 +2236,7 @@
               </div>
               ${wf.listen ? `<button class="iconbtn" data-speak="${esc(it.t)}" aria-label="발음 듣기">${IC.spk}</button>` : ''}
             </div>
+            ${illusHTML(it, 'bottom')}
             ${wf.meaning ? `<div class="mt12" style="font-weight:800;font-size:19px">${esc(it.m)}</div>` : ''}
             ${wf.example && it.e ? `<div class="cloze" style="font-size:16px">${esc(it.e)}</div>${it.k ? `<div class="small dim mt8">${esc(it.k)}</div>` : ''}` : ''}
             ${wf.nuance ? (it.h ? `<div class="small muted mt12">💡 ${esc(it.h)}</div>` : '') + (it.n ? `<div class="small muted mt12">${esc(it.n)}</div>` : '') : ''}
