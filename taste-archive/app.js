@@ -690,6 +690,7 @@ function buildShelf(cat, amp = 1) {
   if (bookSwitch) bookSwitch.hidden = cat !== "book";
   $("#emptyState").hidden = shelfItems.length > 0;
   $("#emptyTitle").textContent = CATEGORIES[cat].label;
+  if (cat === "film" && window.FilmEnhance) shelfItems = window.FilmEnhance.applyView(shelfItems);
   lastCaption = -1;
   trackEl.innerHTML = shelfItems.map((item, i) => {
     const formCls = cat === "fashion" ? resolveFashionForm(item) : (item.form || "");
@@ -729,6 +730,7 @@ function buildShelf(cat, amp = 1) {
   setTimeout(() => document.body.classList.remove("hint-on"), 2400);
   layoutShelf();
   if (entry || cat === "music" || cat === "furniture" || cat === "fashion") startPhysics();
+  if (window.FilmEnhance) window.FilmEnhance.onShelfBuilt(cat);
 }
 
 function shelfSpacing() {
@@ -1290,6 +1292,7 @@ function openDetail(item) {
   setTimeout(() => { if (token === navToken) shelfEl.hidden = true; }, REDUCED ? 60 : 820);
   setTimeout(() => { if (token === navToken) hapticTick(5); }, REDUCED ? 0 : 520); // object in hand
   wakeChrome();
+  if (window.FilmEnhance) window.FilmEnhance.onDetailOpen(item);
 }
 
 /* Detail object tick: furniture/fashion 3D inertia rotation, LP spin-up/down,
@@ -1412,6 +1415,7 @@ function startDetailTick() {
 
 function backToShelf() {
   const token = ++navToken;
+  if (window.FilmEnhance) window.FilmEnhance.onDetailClose();
   if (detailState && detailState.raf !== null) cancelAnimationFrame(detailState.raf);
   if (detailState && detailState.fashionViewer) { detailState.fashionViewer.destroy(); detailState.fashionViewer = null; }
   if (detailState) detailState.raf = null;
