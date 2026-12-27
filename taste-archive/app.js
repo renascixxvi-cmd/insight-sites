@@ -1295,6 +1295,10 @@ function renderInboxList() {
   }).join("");
 }
 
+function sanitizeOwnerKey(raw) {
+  return String(raw || "").replace(/[\s\u200B-\u200D\uFEFF`'"]+/g, "");
+}
+
 async function refreshInbox(keyOverride) {
   const data = await callCurate({ action: "list" }, keyOverride);
   inboxData = {
@@ -1302,7 +1306,13 @@ async function refreshInbox(keyOverride) {
     confirmed: data.confirmed || [],
     counts: data.counts || { candidate: (data.candidates || []).length, confirmed: (data.confirmed || []).length },
   };
-  renderInboxList();
+  try {
+    renderInboxList();
+  } catch (renderErr) {
+    console.error("renderInboxList error:", renderErr);
+    const listEl = $("#inboxList");
+    if (listEl) listEl.innerHTML = `<div class="inbox-empty">목록 렌더링 오류: ${escapeHtml(String(renderErr.message || renderErr))}</div>`;
+  }
   return data;
 }
 function setInboxUnlocked(unlocked) {
@@ -1317,16 +1327,21 @@ async function openInboxModal(initialTab) {
   modal.hidden = false;
   $("#inboxLockMsg").textContent = "";
   $("#inboxFormMsg").textContent = "";
-  const saved = getOwnerKey();
+  const saved = sanitizeOwnerKey(getOwnerKey());
   if (saved) {
     setInboxUnlocked(true);
     try {
       await refreshInbox(saved);
     } catch (e) {
-      setOwnerKey("");
-      setInboxUnlocked(false);
-      $("#inboxLockMsg").textContent = "저장된 키가 유효하지 않습니다. 다시 입력해 주세요.";
-      $("#inboxLockMsg").classList.add("err");
+      if (/401|Unauthorized/i.test(String(e.message))) {
+        setOwnerKey("");
+        setInboxUnlocked(false);
+        $("#inboxLockMsg").textContent = "저장된 키가 유효하지 않습니다. 다시 입력해 주세요.";
+        $("#inboxLockMsg").classList.add("err");
+      } else {
+        $("#inboxFormMsg").textContent = `불러오기 오류: ${e.message}`;
+        $("#inboxFormMsg").classList.add("err");
+      }
     }
   } else {
     setInboxUnlocked(false);
@@ -1345,6 +1360,15 @@ function closeInboxModal() {
   $("#inboxModal").addEventListener("click", (e) => {
     if (e.target.id === "inboxModal") closeInboxModal();
   });
+  const peekBtn = $("#inboxKeyPeek");
+  if (peekBtn) {
+    peekBtn.addEventListener("click", () => {
+      const inp = $("#inboxKeyInput");
+      const show = inp.type === "password";
+      inp.type = show ? "text" : "password";
+      peekBtn.textContent = show ? "숨기기" : "보기";
+    });
+  }
   $("#inboxLockBtn").addEventListener("click", () => {
     setOwnerKey("");
     inboxSelected.clear();
@@ -1354,9 +1378,10 @@ function closeInboxModal() {
   });
   $("#inboxUnlockForm").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const key = $("#inboxKeyInput").value.trim();
+    const key = sanitizeOwnerKey($("#inboxKeyInput").value);
     const msg = $("#inboxLockMsg");
     msg.classList.remove("err");
+    if (!key) { msg.textContent = "키를 입력해 주세요."; msg.classList.add("err"); return; }
     msg.textContent = "확인 중...";
     try {
       await refreshInbox(key);
@@ -1364,12 +1389,24 @@ function closeInboxModal() {
       setInboxUnlocked(true);
       msg.textContent = "";
     } catch (err) {
-      msg.textContent = /401|Unauthorized/i.test(String(err.message))
-        ? "키가 올바르지 않습니다."
-        : `오류: ${err.message}`;
+      const m = String(err && err.message || err);
+      msg.textContent = /401|Unauthorized/i.test(m)
+        ? (key.startsWith("ta_agent_")
+            ? "에이전트 키(ta_agent_...)가 아닌 오너 키(ta_owner_...)를 입력해 주세요."
+            : "키가 올바르지 않습니다. 앞뒤 공백 없이 ta_owner_... 키를 확인해 주세요.")
+        : `연결 오류: ${m}`;
       msg.classList.add("err");
     }
   });
+  // Support one-click hash unlock (#unlock=ta_owner_...), immediately stripped from URL bar
+  if (location.hash && location.hash.startsWith("#unlock=")) {
+    const hKey = sanitizeOwnerKey(decodeURIComponent(location.hash.slice("#unlock=".length)));
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+    if (hKey) {
+      setOwnerKey(hKey);
+      setTimeout(() => openInboxModal(), 120);
+    }
+  }
   $("#inboxLinkForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const url = $("#inboxUrl").value.trim();
