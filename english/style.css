@@ -443,3 +443,56 @@ body.is-study .toast{bottom:calc(146px + env(safe-area-inset-bottom))}
 .lr-lfoot{padding:10px 0 8px}
 .lr-empty{padding:28px 8px}
 .lr-list-empty .lr-empty{padding:44px 8px}
+
+/* ===== 카드 뒷면 가독성 개편 (2026-12-28) — 구슬쌤 [상황 N] · 관련 표현 · 핵심 표현 ===== */
+:root{
+  --nu-tx:#333d4b; --nu-navy:#1b2a4a; --nu-gloss:#6b7684;
+  --nu-card:#f7f8fa; --nu-card-line:#e9edf3;
+  --nu-chip-bg:#e8f1fd; --nu-chip-tx:#2f6fe0;
+  --nu-chipn-bg:#ffffff; --nu-chipn-tx:#2f6fe0;
+  --nu-hl:rgba(49,130,246,.13);
+  --nu-term-bg:#eef2ff; --nu-term-tx:#2b4bb5;
+  --nu-tip-bg:#fff8e8; --nu-tip-line:#f3e2b8;
+  --nu-key-bar:#3182f6;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --nu-tx:#d7dde6; --nu-navy:#eaf0fa; --nu-gloss:#a2acb9;
+    --nu-card:#262a32; --nu-card-line:#343b47;
+    --nu-chip-bg:#1d2b44; --nu-chip-tx:#7fb0ff;
+    --nu-chipn-bg:#1a2740; --nu-chipn-tx:#8fb7ff;
+    --nu-hl:rgba(74,148,255,.22);
+    --nu-term-bg:#222c44; --nu-term-tx:#9fc0ff;
+    --nu-tip-bg:#2c2718; --nu-tip-line:#4a3d20;
+    --nu-key-bar:#4a94ff;
+  }
+}
+.nuance-sec{margin-top:14px}
+.nuance-lbl{font-size:12px; font-weight:700; color:var(--tx3); margin-bottom:6px; line-height:1.4}
+.nuance-list{display:flex; flex-direction:column; gap:8px}
+.nuance-card{background:var(--nu-card); border:1px solid var(--nu-card-line); border-radius:14px; padding:9px 11px 10px}
+.nuance-chip{display:inline-flex; align-items:center; gap:5px; max-width:100%; padding:2px 9px 2px 4px; border-radius:999px; background:var(--nu-chip-bg); color:var(--nu-chip-tx); font-size:11.5px; font-weight:700; line-height:1.5; margin-bottom:6px}
+.nuance-chip-n{padding:1px 6px; border-radius:999px; background:var(--nu-chipn-bg); color:var(--nu-chipn-tx); font-size:10.5px; font-weight:800; letter-spacing:.01em; white-space:nowrap}
+.nuance-chip-l{font-weight:800; letter-spacing:-.01em; overflow-wrap:anywhere}
+.nuance-body{font-size:14px; line-height:1.68; color:var(--nu-tx); overflow-wrap:anywhere; word-break:keep-all}
+.nuance-plain{font-size:13.5px; line-height:1.68; color:var(--nu-tx); overflow-wrap:anywhere; word-break:keep-all}
+.fc .nuance-body, .fc .nuance-plain{font-size:14.5px}
+.nuance-text{color:var(--nu-tx)}
+.nuance-quote{font-weight:800; color:var(--nu-navy); background:linear-gradient(transparent 64%, var(--nu-hl) 64%); padding:0 1px; border-radius:2px; box-decoration-break:clone; -webkit-box-decoration-break:clone}
+.nuance-term{display:inline-block; padding:0 5px; border-radius:6px; background:var(--nu-term-bg); color:var(--nu-term-tx); font-weight:700; font-size:.94em; line-height:1.5; vertical-align:baseline; max-width:100%; overflow-wrap:anywhere}
+.nuance-gloss{color:var(--nu-gloss); font-size:13px; font-weight:500; line-height:1.5}
+.nuance-quote-block{display:flex; flex-direction:column; align-items:flex-start; gap:1px; margin:6px 0 2px; padding:7px 10px 8px; background:var(--card); border-left:3px solid var(--nu-key-bar); border-radius:0 10px 10px 0}
+.nuance-quote-block .nuance-quote{background:none; padding:0; font-size:14.5px; font-weight:800; line-height:1.45; color:var(--nu-navy)}
+.nuance-quote-block .nuance-gloss{display:block; font-size:13px; line-height:1.45; color:var(--nu-gloss)}
+.nuance-tail{color:var(--nu-gloss)}
+.tip-line{background:var(--nu-tip-bg); border:1px solid var(--nu-tip-line); border-radius:12px; padding:8px 11px; color:var(--tx2); font-size:13.5px; line-height:1.6; overflow-wrap:anywhere; word-break:keep-all}
+.fc .tip-line{font-size:14px}
+.tip-line .nuance-quote{color:var(--nu-navy)}
+.expr-sec{margin-top:10px}
+.expr-chips{display:flex; flex-wrap:wrap; gap:6px; margin-top:6px}
+.expr-chip{display:inline-flex; align-items:center; padding:4px 10px; border-radius:999px; background:var(--bg); color:var(--tx2); font-size:12.5px; font-weight:600; line-height:1.4; border:1px solid var(--line); max-width:100%; overflow-wrap:anywhere; word-break:break-word}
+.expr-chip.note{background:transparent; color:var(--tx3); border-style:dashed}
+.keyexpr-sec{margin-top:10px}
+.key-expr-list{display:flex; flex-direction:column; gap:5px; margin-top:6px}
+.key-expr-item{position:relative; padding:5px 10px 5px 11px; background:var(--nu-card); border-left:3px solid var(--nu-key-bar); border-radius:0 9px 9px 0; color:var(--nu-navy); font-size:13.5px; font-weight:700; line-height:1.5; overflow-wrap:anywhere; word-break:keep-all}
+.fc .key-expr-item{font-size:14px}

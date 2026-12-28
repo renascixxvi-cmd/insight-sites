@@ -20,6 +20,191 @@
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const nf = (n) => Number(n || 0).toLocaleString('ko-KR');
+  /* ---------- 카드 뒷면 가독성 헬퍼 (2026-12-28) ----------
+     - 구슬쌤(kuseul) 카드의 원어민 뉘앙스 [상황 N · 라벨] · 관련 표현 · 핵심 표현 · 팁 줄(💡)을
+       토스형 구조(상황 카드 · 인용/해석 분리 · 표현 칩 · 핵심 표현 리스트)로 렌더링.
+     - 다른 출처 카드도 같은 헬퍼를 쓰되 패턴이 맞을 때만 보수적으로 적용하고, 원문 텍스트는 100% 보존한다. */
+  const NU_OPEN = '([{（「『';
+  const NU_CLOSE = ')]}）」』';
+  const NU_ALNUM_RE = /[A-Za-z0-9]/;
+  function nuSplitTop(str, sep) {
+    const s = String(str == null ? '' : str);
+    const out = []; let cur = ''; let depth = 0;
+    for (let k = 0; k < s.length; k++) {
+      if (depth === 0 && s.startsWith(sep, k)) { out.push(cur); cur = ''; k += sep.length - 1; continue; }
+      const ch = s[k];
+      if (NU_OPEN.includes(ch)) depth++;
+      else if (NU_CLOSE.includes(ch)) depth = Math.max(0, depth - 1);
+      cur += ch;
+    }
+    out.push(cur);
+    return out;
+  }
+  // 따옴표('...' / "...") 안 영어 표현과 바로 뒤 (한글 해석)을 토큰으로 분리.
+  // wouldn't / I'm 같은 내부 아포스트로피(앞뒤 모두 영숫자)는 구분자로 보지 않는다.
+  function nuQuoteTokens(text) {
+    const s = String(text == null ? '' : text);
+    const toks = []; let buf = ''; let i = 0;
+    const flush = () => { if (buf) { toks.push({ t: 'text', v: buf }); buf = ''; } };
+    while (i < s.length) {
+      const ch = s[i];
+      if (ch === "'" || ch === '"') {
+        const prev = i > 0 ? s[i - 1] : '';
+        const next = i + 1 < s.length ? s[i + 1] : '';
+        if (ch === "'" && NU_ALNUM_RE.test(prev) && NU_ALNUM_RE.test(next)) { buf += ch; i++; continue; }
+        if (!prev || !NU_ALNUM_RE.test(prev)) {
+          let close = -1;
+          for (let j = i + 1; j < s.length; j++) {
+            if (s[j] !== ch) continue;
+            const pj = s[j - 1] || '', nj = s[j + 1] || '';
+            if (ch === "'" && NU_ALNUM_RE.test(pj) && NU_ALNUM_RE.test(nj)) continue;
+            close = j; break;
+          }
+          if (close > i + 1) {
+            const raw = s.slice(i, close + 1);
+            const inner = s.slice(i + 1, close);
+            let end = close;
+            let glossRaw = '';
+            let sp = close + 1;
+            while (sp < s.length && s[sp] === ' ') sp++;
+            if (s[sp] === '(') {
+              let depth = 0, pEnd = -1;
+              for (let k = sp; k < s.length; k++) {
+                if (s[k] === '(') depth++;
+                else if (s[k] === ')') { depth--; if (depth === 0) { pEnd = k; break; } }
+              }
+              if (pEnd > sp) {
+                const cand = s.slice(sp, pEnd + 1);
+                if (/[\uac00-\ud7a3]/.test(cand)) { glossRaw = cand; end = pEnd; }
+              }
+            }
+            flush();
+            toks.push({ t: 'q', raw, inner, glossRaw });
+            i = end + 1;
+            continue;
+          }
+        }
+      }
+      buf += ch; i++;
+    }
+    flush();
+    return toks;
+  }
+  function nuIsSentenceQuote(inner) {
+    const noParen = String(inner || '').replace(/\([^)]*\)/g, ' ');
+    if (/[.?!]/.test(noParen)) return true;
+    const words = noParen.match(/[A-Za-z][A-Za-z'’\-]*/g) || [];
+    return words.length >= 2;
+  }
+  function nuInlineHTML(text) {
+    const toks = nuQuoteTokens(text);
+    let html = '';
+    for (const tk of toks) {
+      if (tk.t === 'text') { html += `<span class="nuance-text">${esc(tk.v)}</span>`; continue; }
+      const qCls = nuIsSentenceQuote(tk.inner) ? 'nuance-quote' : 'nuance-term';
+      html += `<span class="${qCls}">${esc(tk.raw)}</span>`;
+      if (tk.glossRaw) html += `<span class="nuance-gloss">${esc(tk.glossRaw)}</span>`;
+    }
+    return html;
+  }
+  function nuBodyHTML(text) {
+    const toks = nuQuoteTokens(text);
+    let html = '';
+    for (let idx = 0; idx < toks.length; idx++) {
+      const tk = toks[idx];
+      if (tk.t === 'text') { html += `<span class="nuance-text">${esc(tk.v)}</span>`; continue; }
+      const sent = nuIsSentenceQuote(tk.inner);
+      const qCls = sent ? 'nuance-quote' : 'nuance-term';
+      if (sent && tk.glossRaw) {
+        const prev = toks[idx - 1];
+        const before = prev && prev.t === 'text' ? prev.v.replace(/\s+$/, '') : '';
+        const atBoundary = !before || /[.!?…—:;)\]"'’”]$/.test(before);
+        const nextTk = toks[idx + 1];
+        const afterRaw = nextTk && nextTk.t === 'text' ? nextTk.v : '';
+        const after = afterRaw.replace(/^\s+/, '');
+        const endsHere = !after || /^[.!?,;:)\]》」』]/.test(after) || /^[—–]/.test(after);
+        if (atBoundary && endsHere) {
+          let tail = '';
+          if (after && /^[.!?,;:]/.test(after)) {
+            tail = after[0];
+            const lead = afterRaw.length - after.length;
+            nextTk.v = afterRaw.slice(lead + 1);
+          }
+          html += `<div class="nuance-quote-block"><span class="nuance-quote">${esc(tk.raw)}</span><span class="nuance-gloss">${esc(tk.glossRaw)}${tail ? `<span class="nuance-tail">${esc(tail)}</span>` : ''}</span></div>`;
+          continue;
+        }
+      }
+      html += `<span class="${qCls}">${esc(tk.raw)}</span>`;
+      if (tk.glossRaw) html += `<span class="nuance-gloss">${esc(tk.glossRaw)}</span>`;
+    }
+    return html;
+  }
+  function nuanceSectionHTML(it) {
+    if (!it || !it.n) return '';
+    const n = String(it.n);
+    const re = /\[상황\s*(\d+)\s*(?:·\s*([^\]]+?))?\]/g;
+    const hs = [];
+    let m;
+    while ((m = re.exec(n))) hs.push({ start: m.index, end: re.lastIndex, num: m[1], label: (m[2] || '').trim() });
+    if (hs.length) {
+      let inner = '';
+      const lead = n.slice(0, hs[0].start).trim();
+      if (lead) inner += `<div class="nuance-plain">${nuBodyHTML(lead)}</div>`;
+      inner += '<div class="nuance-list">';
+      for (let k = 0; k < hs.length; k++) {
+        const h = hs[k];
+        const body = n.slice(h.end, k + 1 < hs.length ? hs[k + 1].start : n.length).trim();
+        inner += `<div class="nuance-card"><div class="nuance-chip"><span class="nuance-chip-n">상황 ${esc(h.num)}</span>${h.label ? `<span class="nuance-chip-l">${esc(h.label)}</span>` : ''}</div><div class="nuance-body">${nuBodyHTML(body)}</div></div>`;
+      }
+      inner += '</div>';
+      return `<div class="nuance-sec mt12"><div class="nuance-lbl">원어민 뉘앙스</div>${inner}</div>`;
+    }
+    return `<div class="nuance-sec mt12"><div class="nuance-lbl">원어민 뉘앙스</div><div class="nuance-plain">${nuBodyHTML(n)}</div></div>`;
+  }
+  function nuanceLabelOfR(it) {
+    return it.s === 'sentence' ? '핵심 표현' : it.o === '문장 틀' ? '관련 틀' : '관련 표현';
+  }
+  function exprSectionHTML(it) {
+    if (!it || !it.r) return '';
+    const raw = String(it.r);
+    const label = nuanceLabelOfR(it);
+    const isKu = it.s === 'kuseul';
+    const segs = nuSplitTop(raw, ';').map(x => x.trim()).filter(Boolean);
+    const parts = [];
+    segs.forEach((seg, si) => {
+      nuSplitTop(seg, ',').forEach(p => {
+        nuSplitTop(p, ' / ').forEach(q => {
+          const v = q.trim();
+          if (v) parts.push({ v, note: isKu && si > 0 });
+        });
+      });
+    });
+    const maxLen = parts.reduce((mx, p) => Math.max(mx, p.v.length), 0);
+    const useChips = isKu ? parts.length > 0 : (segs.length === 1 && parts.length >= 2 && maxLen <= 48 && !/\n/.test(raw));
+    if (!useChips) return `<div class="small mt8"><b class="dim">${label}</b><br>${esc(raw)}</div>`;
+    const chips = parts.map(p => `<span class="expr-chip${p.note ? ' note' : ''}">${esc(p.v)}</span>`).join('');
+    return `<div class="small mt8 expr-sec"><b class="dim">${label}</b><div class="expr-chips">${chips}</div></div>`;
+  }
+  function nuanceLabelOfX(it) {
+    return it.s === 'bw' ? '원본 하이라이트' : it.s === 'phrase' ? '구문 구조' : it.s === 'sentence' ? '문장 구조·문법' : '핵심 표현';
+  }
+  function keyExprSectionHTML(it) {
+    if (!it || !it.x) return '';
+    const raw = String(it.x);
+    const label = nuanceLabelOfX(it);
+    if (it.s === 'kuseul') {
+      const items = nuSplitTop(raw, ' / ').map(s => s.trim()).filter(Boolean);
+      if (items.length) {
+        return `<div class="small mt8 keyexpr-sec"><b class="dim">${label}</b><div class="key-expr-list">${items.map(v => `<div class="key-expr-item">${esc(v)}</div>`).join('')}</div></div>`;
+      }
+    }
+    return `<div class="small mt8"><b class="dim">${label}</b><br>${esc(raw)}</div>`;
+  }
+  function tipSectionHTML(it) {
+    if (!it || !it.h) return '';
+    if (it.s === 'kuseul') return `<div class="tip-line small mt8">💡 <span class="tip-txt">${nuInlineHTML(it.h)}</span></div>`;
+    return `<div class="small muted mt8">💡 ${esc(it.h)}</div>`;
+  }
   // 표제어 길이에 맞춘 큰 글자 크기(중앙 카드 확대 v3). 짧은 단어일수록 크게.
   function termPx(t, base) {
     const n = String(t == null ? '' : t).length;
@@ -1445,11 +1630,11 @@
             <button class="iconbtn" data-speak="${esc(it.t)}" aria-label="발음 듣기">${IC.spk}</button>
           </div>
           <div class="fc-meaning">${esc(it.m)}</div>
-          ${it.h ? `<div class="small muted mt8">💡 ${esc(it.h)}</div>` : ''}
+          ${tipSectionHTML(it)}
           ${it.e ? `<div class="wave" style="background:var(--card2)"><div class="row between"><b class="small">예문</b><button class="btn sm" data-speak="${esc(it.e)}" data-speak-kind="ex">듣기</button></div><div class="mt8">${esc(it.e)}</div>${it.k ? `<div class="small muted mt8">${esc(it.k)}</div>` : ''}</div>` : ''}
-          ${it.n ? `<div class="small mt12"><b class="dim">원어민 뉘앙스</b><br>${esc(it.n)}</div>` : ''}
-          ${it.r ? `<div class="small mt8"><b class="dim">${it.s === 'sentence' ? '핵심 표현' : it.o === '문장 틀' ? '관련 틀' : '관련 표현'}</b><br>${esc(it.r)}</div>` : ''}
-          ${it.x ? `<div class="small mt8"><b class="dim">${it.s === 'bw' ? '원본 하이라이트' : it.s === 'phrase' ? '구문 구조' : it.s === 'sentence' ? '문장 구조·문법' : '핵심 표현'}</b><br>${esc(it.x)}</div>` : ''}
+          ${nuanceSectionHTML(it)}
+          ${exprSectionHTML(it)}
+          ${keyExprSectionHTML(it)}
           <div class="row wrap mt12" style="gap:10px"><a href="${esc(ppUrl(it.t))}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="small" style="font-weight:700">PlayPhrase에서 실제 쓰임 보기 ↗</a></div>
         </div>
         <div class="tap">탭하면 앞면으로</div>
@@ -1515,11 +1700,11 @@
             <button class="iconbtn" data-speak="${esc(it.t)}" aria-label="발음 듣기">${IC.spk}</button>
           </div>
           <div class="fc-meaning">${esc(it.m)}</div>
-          ${it.h ? `<div class="small muted mt8">💡 ${esc(it.h)}</div>` : ''}
+          ${tipSectionHTML(it)}
           ${it.e ? `<div class="wave" style="background:var(--card2)"><div class="row between"><b class="small">예문</b><button class="btn sm" data-speak="${esc(it.e)}" data-speak-kind="ex">듣기</button></div><div class="mt8">${esc(it.e)}</div>${it.k ? `<div class="small muted mt8">${esc(it.k)}</div>` : ''}</div>` : ''}
-          ${it.n ? `<div class="small mt12"><b class="dim">원어민 뉘앙스</b><br>${esc(it.n)}</div>` : ''}
-          ${it.r ? `<div class="small mt8"><b class="dim">${it.s === 'sentence' ? '핵심 표현' : it.o === '문장 틀' ? '관련 틀' : '관련 표현'}</b><br>${esc(it.r)}</div>` : ''}
-          ${it.x ? `<div class="small mt8"><b class="dim">${it.s === 'bw' ? '원본 하이라이트' : it.s === 'phrase' ? '구문 구조' : it.s === 'sentence' ? '문장 구조·문법' : '핵심 표현'}</b><br>${esc(it.x)}</div>` : ''}
+          ${nuanceSectionHTML(it)}
+          ${exprSectionHTML(it)}
+          ${keyExprSectionHTML(it)}
           <div class="row wrap mt12" style="gap:10px"><a href="${esc(ppUrl(it.t))}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="small" style="font-weight:700">PlayPhrase에서 실제 쓰임 보기 ↗</a></div>
         </div>
         <div class="tap">탭하면 앞면으로</div>
@@ -1556,11 +1741,11 @@
     return `
       <div class="vc-dmean">${esc(it.m)}</div>
       ${ipa || it.o ? `<div class="mt8">${ipa ? `<span class="ipa">${esc(ipa)}</span>` : ''}${it.o ? ` <span class="badge">${esc(it.o)}</span>` : ''}</div>` : ''}
-      ${it.h ? `<div class="small muted mt8">💡 ${esc(it.h)}</div>` : ''}
+      ${tipSectionHTML(it)}
       ${it.e ? `<div class="vc-ex"><div class="row between"><b class="small">예문</b><button class="btn sm vc-mini" data-speak="${esc(it.e)}" data-speak-kind="ex">듣기</button></div><div class="mt8">${esc(it.e)}</div>${it.k ? `<div class="small muted mt8">${esc(it.k)}</div>` : ''}</div>` : ''}
-      ${it.n ? `<div class="small mt8"><b class="dim">원어민 뉘앙스</b><br>${esc(it.n)}</div>` : ''}
-      ${it.r ? `<div class="small mt8"><b class="dim">${it.s === 'sentence' ? '핵심 표현' : it.o === '문장 틀' ? '관련 틀' : '관련 표현'}</b><br>${esc(it.r)}</div>` : ''}
-      ${it.x ? `<div class="small mt8"><b class="dim">${it.s === 'bw' ? '원본 하이라이트' : it.s === 'phrase' ? '구문 구조' : it.s === 'sentence' ? '문장 구조·문법' : '핵심 표현'}</b><br>${esc(it.x)}</div>` : ''}
+      ${nuanceSectionHTML(it)}
+      ${exprSectionHTML(it)}
+      ${keyExprSectionHTML(it)}
       <div class="row wrap mt8" style="gap:10px"><a href="${esc(ppUrl(it.t))}" target="_blank" rel="noopener" class="small" style="font-weight:700" onclick="event.stopPropagation()">PlayPhrase에서 실제 쓰임 보기 ↗</a></div>`;
   }
   function vocatListRowHTML(it) {
@@ -1770,11 +1955,11 @@
     const ipa = ipaOf(it);
     return `
       ${ipa || it.o ? `<div class="lr-drow">${ipa ? `<span class="ipa">${esc(ipa)}</span>` : ''}${it.o ? ` <span class="badge">${esc(it.o)}</span>` : ''}</div>` : ''}
-      ${it.h ? `<div class="small muted mt8">💡 ${esc(it.h)}</div>` : ''}
+      ${tipSectionHTML(it)}
       ${it.e ? `<div class="lr-ex"><div class="row between"><b class="small">예문</b><button class="btn sm vc-mini" data-speak="${esc(it.e)}" data-speak-kind="ex">듣기</button></div><div class="mt8">${esc(it.e)}</div>${it.k ? `<div class="small muted mt8">${esc(it.k)}</div>` : ''}</div>` : ''}
-      ${it.n ? `<div class="small mt8"><b class="dim">원어민 뉘앙스</b><br>${esc(it.n)}</div>` : ''}
-      ${it.r ? `<div class="small mt8"><b class="dim">${it.s === 'sentence' ? '핵심 표현' : it.o === '문장 틀' ? '관련 틀' : '관련 표현'}</b><br>${esc(it.r)}</div>` : ''}
-      ${it.x ? `<div class="small mt8"><b class="dim">${it.s === 'bw' ? '원본 하이라이트' : it.s === 'phrase' ? '구문 구조' : it.s === 'sentence' ? '문장 구조·문법' : '핵심 표현'}</b><br>${esc(it.x)}</div>` : ''}
+      ${nuanceSectionHTML(it)}
+      ${exprSectionHTML(it)}
+      ${keyExprSectionHTML(it)}
       <div class="small mt8"><b class="dim">복습 기록</b><br>${esc(learnedMetaText(s))}</div>
       <div class="row wrap mt8" style="gap:10px">
         <button class="btn sm primary lr-open" data-lropen="${esc(it.i)}">복습 카드 열기</button>
@@ -2190,11 +2375,11 @@
         <button class="iconbtn" data-speak="${esc(it.t)}" aria-label="발음 듣기">${IC.spk}</button>
       </div>
       <div class="mt12" style="font-weight:700;font-size:17px">${esc(it.m)}</div>
-      ${it.h ? `<div class="small muted mt8">💡 ${esc(it.h)}</div>` : ''}
+      ${tipSectionHTML(it)}
       ${it.e ? `<div class="wave" style="background:var(--card2)"><div class="row between"><b class="small">예문</b><button class="btn sm" data-speak="${esc(it.e)}" data-speak-kind="ex">듣기</button></div><div class="mt8">${esc(it.e)}</div>${it.k ? `<div class="small muted mt8">${esc(it.k)}</div>` : ''}</div>` : ''}
-      ${it.n ? `<div class="small mt12"><b class="dim">원어민 뉘앙스</b><br>${esc(it.n)}</div>` : ''}
-      ${it.r ? `<div class="small mt8"><b class="dim">${it.s === 'sentence' ? '핵심 표현' : it.o === '문장 틀' ? '관련 틀' : '관련 표현'}</b><br>${esc(it.r)}</div>` : ''}
-      ${it.x && it.s === 'bw' ? `<div class="tiny dim mt8">원본 하이라이트: ${esc(it.x)}</div>` : it.x ? `<div class="small mt8"><b class="dim">${it.s === 'phrase' ? '구문 구조' : it.s === 'sentence' ? '문장 구조·문법' : '핵심 표현'}</b><br>${esc(it.x)}</div>` : ''}
+      ${nuanceSectionHTML(it)}
+      ${exprSectionHTML(it)}
+      ${it.x && it.s === 'bw' ? `<div class="tiny dim mt8">원본 하이라이트: ${esc(it.x)}</div>` : keyExprSectionHTML(it)}
       <div class="row wrap mt12" style="gap:10px;align-items:center">
         <a href="${esc(ppUrl(it.t))}" target="_blank" rel="noopener" class="small" style="font-weight:700">PlayPhrase에서 실제 쓰임 보기 ↗</a>
         <button class="btn sm weak" id="sheetPpCopy" style="padding:4px 9px;font-size:12px">링크 복사</button>
@@ -2264,11 +2449,11 @@
               <button class="iconbtn" data-speak="${esc(it.t)}" aria-label="발음 듣기">${IC.spk}</button>
             </div>
             <div class="fc-meaning">${esc(it.m)}</div>
-            ${it.h ? `<div class="small muted mt8">💡 ${esc(it.h)}</div>` : ''}
+            ${tipSectionHTML(it)}
             ${it.e ? `<div class="wave" style="background:var(--card2)"><div class="row between"><b class="small">예문</b><button class="btn sm" data-speak="${esc(it.e)}" data-speak-kind="ex">듣기</button></div><div class="mt8">${esc(it.e)}</div>${it.k ? `<div class="small muted mt8">${esc(it.k)}</div>` : ''}</div>` : ''}
-            ${it.n ? `<div class="small mt12"><b class="dim">원어민 뉘앙스</b><br>${esc(it.n)}</div>` : ''}
-            ${it.r ? `<div class="small mt8"><b class="dim">${it.s === 'sentence' ? '핵심 표현' : it.o === '문장 틀' ? '관련 틀' : '관련 표현'}</b><br>${esc(it.r)}</div>` : ''}
-            ${it.x ? `<div class="small mt8"><b class="dim">${it.s === 'bw' ? '원본 하이라이트' : it.s === 'phrase' ? '구문 구조' : it.s === 'sentence' ? '문장 구조·문법' : '핵심 표현'}</b><br>${esc(it.x)}</div>` : ''}
+            ${nuanceSectionHTML(it)}
+            ${exprSectionHTML(it)}
+            ${keyExprSectionHTML(it)}
             <div class="row wrap mt12" style="gap:10px"><a href="${esc(ppUrl(it.t))}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="small" style="font-weight:700">PlayPhrase ↗</a></div>
           </div>
         </div>`;
@@ -2297,7 +2482,7 @@
             <div class="row between term-row"><div class="grow"><div class="term" style="--ts:${termPx(it.t, 34)}px">${esc(it.t)}</div>${ipaOf(it) ? `<div class="ipa mt8" style="display:inline-block">${esc(ipaOf(it))}</div>` : ''}</div><button class="iconbtn" id="btnSpeakTerm" aria-label="발음 듣기">${IC.spk}</button></div>
             <div class="fc-meaning">${esc(it.m)}</div>
             ${it.e ? `<div class="cloze" style="font-size:16px">${esc(it.e)}</div>${it.k ? `<div class="small dim mt8">${esc(it.k)}</div>` : ''}` : ''}
-            ${it.n ? `<div class="small muted mt12">${esc(it.n)}</div>` : ''}
+            ${nuanceSectionHTML(it)}
             <div class="row wrap mt12" style="gap:10px"><a href="${esc(ppUrl(it.t))}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="small" style="font-weight:700">PlayPhrase ↗</a></div>
           </div>
         </div>`;
@@ -2628,5 +2813,5 @@
   }
 
   // expose small debug hook for QA
-  window.__EN_APP__ = { ITEMS, prefs, switchTab, todayPlan, buildBrief, srsGet, srsNext, isBm: (id) => isBm(id), getStudyState: () => ({ mode: studyState.mode, flipped: studyState.flipped, idx: studyState.idx, answered: studyState.answered, quizOptions: quizOptions ? quizOptions.slice() : null, queueLen: studyState.queue.length }), speak, playDictAudio, ppUrl, ppQuery, COACH_PROMPT, COACH_DB_URL, copyCoachPrompt, legacyCopy, fitTerms, normalizeSpeechText, pickBestEnVoice, pickEnVoice, speechRateFor, guessSpeechKind, stopAllSpeech, getLastAutoKey: () => lastAutoKey, pod: () => {}, playNeuralAudio, neuralUrlFor, audioRateFor, preloadNearbyCards, getNeuralCacheUrls: () => Array.from(neuralCache.keys()), getStudyNextTerms: () => { const q = studyState.queue; return [q[studyState.idx], q[studyState.idx + 1], q[studyState.idx + 2]].map(x => x ? x.t : null); }, getStudyMode: () => studyState.mode, getVocatCurrent: () => { const it = vocatState.list[vocatState.idx]; return it ? { i: it.i, t: it.t, e: it.e || '' } : null; }, getStudyCurrent: () => { const it = currentStudyItem(); return it ? { i: it.i, t: it.t, e: it.e || '' } : null; }, hasNeural: (t) => !!neuralUrlFor(normalizeSpeechText(t)) };
+  window.__EN_APP__ = { ITEMS, prefs, switchTab, todayPlan, buildBrief, nuanceSectionHTML, exprSectionHTML, keyExprSectionHTML, tipSectionHTML, srsGet, srsNext, isBm: (id) => isBm(id), getStudyState: () => ({ mode: studyState.mode, flipped: studyState.flipped, idx: studyState.idx, answered: studyState.answered, quizOptions: quizOptions ? quizOptions.slice() : null, queueLen: studyState.queue.length }), speak, playDictAudio, ppUrl, ppQuery, COACH_PROMPT, COACH_DB_URL, copyCoachPrompt, legacyCopy, fitTerms, normalizeSpeechText, pickBestEnVoice, pickEnVoice, speechRateFor, guessSpeechKind, stopAllSpeech, getLastAutoKey: () => lastAutoKey, pod: () => {}, playNeuralAudio, neuralUrlFor, audioRateFor, preloadNearbyCards, getNeuralCacheUrls: () => Array.from(neuralCache.keys()), getStudyNextTerms: () => { const q = studyState.queue; return [q[studyState.idx], q[studyState.idx + 1], q[studyState.idx + 2]].map(x => x ? x.t : null); }, getStudyMode: () => studyState.mode, getVocatCurrent: () => { const it = vocatState.list[vocatState.idx]; return it ? { i: it.i, t: it.t, e: it.e || '' } : null; }, getStudyCurrent: () => { const it = currentStudyItem(); return it ? { i: it.i, t: it.t, e: it.e || '' } : null; }, hasNeural: (t) => !!neuralUrlFor(normalizeSpeechText(t)) };
 })();
