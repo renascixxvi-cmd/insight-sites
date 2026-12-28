@@ -98,6 +98,12 @@
     if (!src) return '';
     return `<figure class="fc-illus ${place}"><img src="${esc(src)}" alt="${esc(it.t)} 장면 일러스트" draggable="false"></figure>`;
   }
+  /* 단어장(검색 목록) 행 썸네일 — 2026-12-28. illusOf(it) 없는 항목은 빈 문자열을 돌려 행 마크업이 그대로다. */
+  function illusThumbHTML(it) {
+    const src = illusOf(it);
+    if (!src) return '';
+    return `<span class="item-illus"><img src="${esc(src)}" alt="" loading="lazy" decoding="async" draggable="false"></span>`;
+  }
   const IC = {
     star: (on) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 4.5l2.3 4.7 5.2.8-3.8 3.7.9 5.1L12 16.4l-4.6 2.4.9-5.1L4.5 10l5.2-.8z"/></svg>`,
     spk: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>`,
@@ -2178,6 +2184,7 @@
     const s = srsGet(it.i);
     return `
       <div class="row wrap" style="gap:6px"><span class="badge blue">${SRC_LABEL[it.s] || it.s}</span>${it.b ? `<span class="badge">${esc(it.b)}${it.pg ? ' · ' + esc(it.pg) : ''}</span>` : ''}${(it.fl || []).includes('조각') ? '<span class="badge orange">원문 조각</span>' : ''}${(it.fl || []).includes('표기교정') ? '<span class="badge green">표기 교정</span>' : ''}${it.g ? `<span class="badge">${esc(it.g)}</span>` : ''}</div>
+      ${illusHTML(it, 'top')}
       <div class="row between mt8">
         <div class="grow"><div class="term" style="font-size:24px">${esc(it.t)}</div>${ipaOf(it) ? `<div class="ipa mt8" style="display:inline-block">${esc(ipaOf(it))}</div>` : ''}${it.o ? ` <span class="badge mt8">${esc(it.o)}</span>` : ''}</div>
         <button class="iconbtn" data-speak="${esc(it.t)}" aria-label="발음 듣기">${IC.spk}</button>
@@ -2382,7 +2389,7 @@
       <div class="chips"><button class="chip ${browseState.src === 'all' ? 'on' : ''}" data-bsrc="all">전체</button>${SRC_ORDER.filter(s => s !== 'speaking').map(s => `<button class="chip ${browseState.src === s ? 'on' : ''}" data-bsrc="${s}">${SRC_LABEL[s]}</button>`).join('')}<button class="chip soft ${browseState.bmOnly ? 'on' : ''}" id="bmOnly"><span class="ic">${IC.star(true)}</span> 저장만</button></div>
       <div class="row between mt12 mb8"><span class="small muted">${nf(total)}개${total > shown.length ? ` 중 ${nf(shown.length)}개 표시` : ''}</span><span class="small dim">탭하면 상세·Anki·PlayPhrase</span></div>
       <div class="card" style="padding:4px 16px"><div class="list" id="blist">
-        ${shown.map(it => `<div class="item" data-id="${it.i}" role="button" tabindex="0">
+        ${shown.map(it => `<div class="item" data-id="${it.i}" role="button" tabindex="0">${illusThumbHTML(it)}
           <div class="grow"><div class="t">${esc(it.t)} ${ipaOf(it) ? `<span class="ipa">${esc(ipaOf(it))}</span>` : ''} ${(it.fl || []).includes('조각') ? '<span class="badge orange">조각</span>' : ''} ${(it.fl || []).includes('표기교정') ? '<span class="badge green">교정</span>' : ''}</div>
           <div class="m">${esc(it.m)}</div><div class="tiny dim mt8">${SRC_LABEL[it.s]}${it.b ? ' · ' + esc(it.b) : ''}</div></div>
           <button class="iconbtn ${isBm(it.i) ? 'on' : ''}" data-bmid="${it.i}" aria-label="저장">${IC.star(isBm(it.i))}</button>
