@@ -995,7 +995,7 @@ go('today');
 </script>
 <script>
 /* Sight 허브·서브앱 안드로이드 뒤로가기 내비게이션 — build.py 가 pwa:body 블록에 함께 주입합니다.
-   - 서브앱(sound·nyc·gaenyum·outstanding)에서 오버레이/상세 시트가 열리면 history.pushState 로
+   - 서브앱(sound·nyc·gaenyum·outstanding·kim-popper)에서 오버레이/상세 시트가 열리면 history.pushState 로
      레이어를 하나씩 쌓고, 뒤로가기(popstate)에서 가장 위 레이어만 앱의 닫기 동작으로 닫는다.
    - 화면의 닫기 버튼(X)으로 직접 닫힌 경우엔 쌓아 둔 히스토리 엔트리를 history.go 로 걷어내
      유령 엔트리가 다음 뒤로가기를 먹지 않게 한다(무한 루프·깜빡임 없음).
@@ -1014,7 +1014,7 @@ go('today');
   /* 로컬 QA(/sound/)·GitHub Pages(/insight-sites/sound/) 처럼 사이트 폴더 아래에 있으면
      한 단계 위(../)가 허브다. Vercel 서브도메인(/ )에서는 허브 URL 로 이동한다. */
   var pathNoIndex = location.pathname.replace(/index\.html?$/i, "");
-  var inSiteDir = /\/(sound|nyc|gaenyum|outstanding)\/$/.test(pathNoIndex);
+  var inSiteDir = /\/(sound|nyc|gaenyum|outstanding|kim-popper)\/$/.test(pathNoIndex);
   var hubHref = inSiteDir ? new URL("../", location.origin + pathNoIndex).href : HUB_URL;
 
   var IS_SUBAPP = SITE !== "root";
@@ -1070,6 +1070,21 @@ go('today');
         isOpen: function (e) { return !e.hidden; },
         trigger: "#lbClose",
         fallback: function (e) { e.hidden = true; } }
+    ];
+  } else if (SITE === "kim-popper") {
+    DEFS = [
+      { name: "cardDetail", id: "card-detail", attrs: ["class"],
+        isOpen: function (e) { return e.classList.contains("open"); },
+        trigger: "#card-detail .back-btn",
+        fallback: function (e) { e.classList.remove("open"); } },
+      { name: "glossaryDetail", id: "glossary-detail", attrs: ["class"],
+        isOpen: function (e) { return e.classList.contains("open"); },
+        trigger: "#glossary-detail .back-btn",
+        fallback: function (e) { e.classList.remove("open"); } },
+      { name: "videoDetail", id: "video-detail", attrs: ["class"],
+        isOpen: function (e) { return e.classList.contains("open"); },
+        trigger: "#video-detail .back-btn",
+        fallback: function (e) { e.classList.remove("open"); } }
     ];
   }
   if (!DEFS.length) return;
