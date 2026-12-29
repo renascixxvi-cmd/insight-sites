@@ -454,6 +454,7 @@ body.is-study .toast{bottom:calc(146px + env(safe-area-inset-bottom))}
   --nu-term-bg:#eef2ff; --nu-term-tx:#2b4bb5;
   --nu-tip-bg:#fff8e8; --nu-tip-line:#f3e2b8;
   --nu-key-bar:#3182f6;
+  --expr-link-line:#b9d3fb;
 }
 @media (prefers-color-scheme: dark){
   :root{
@@ -465,6 +466,7 @@ body.is-study .toast{bottom:calc(146px + env(safe-area-inset-bottom))}
     --nu-term-bg:#222c44; --nu-term-tx:#9fc0ff;
     --nu-tip-bg:#2c2718; --nu-tip-line:#4a3d20;
     --nu-key-bar:#4a94ff;
+    --expr-link-line:#33538a;
   }
 }
 .nuance-sec{margin-top:14px}
@@ -496,3 +498,12 @@ body.is-study .toast{bottom:calc(146px + env(safe-area-inset-bottom))}
 .key-expr-list{display:flex; flex-direction:column; gap:5px; margin-top:6px}
 .key-expr-item{position:relative; padding:5px 10px 5px 11px; background:var(--nu-card); border-left:3px solid var(--nu-key-bar); border-radius:0 9px 9px 0; color:var(--nu-navy); font-size:13.5px; font-weight:700; line-height:1.5; overflow-wrap:anywhere; word-break:keep-all}
 .fc .key-expr-item{font-size:14px}
+
+/* ===== 관련 표현 칩 사전 연결 (2026-12-29) — 매칭 칩은 블루 틴트 + ↗ 표시, 미매칭은 기존 회색 pill ===== */
+.expr-gloss{margin-left:3px; color:var(--tx3); font-weight:500; font-size:.94em}
+.expr-gloss.sp{margin-left:0}
+.expr-chip.link{align-items:center; background:var(--blue-weak); border-color:var(--expr-link-line); color:var(--blue); font-weight:700; cursor:pointer; text-align:left; -webkit-tap-highlight-color:transparent}
+.expr-chip.link::after{content:'↗'; margin-left:4px; font-size:10.5px; font-weight:800; line-height:1; opacity:.8}
+.expr-chip.link .expr-gloss{color:inherit; opacity:.72; font-weight:500}
+.expr-chip.link.note{border-style:dashed; background:transparent}
+.expr-chip.link:active{filter:brightness(.95)}

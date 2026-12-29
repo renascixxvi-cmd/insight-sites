@@ -164,6 +164,87 @@
   function nuanceLabelOfR(it) {
     return it.s === 'sentence' ? '핵심 표현' : it.o === '문장 틀' ? '관련 틀' : '관련 표현';
   }
+  /* ---------- 관련 표현 칩 ↔ EN_DATA 사전 연결 (2026-12-29) ----------
+     - 모든 출처의 r(관련 표현)을 kuseul과 같은 pill 칩(.expr-chip)으로 렌더.
+     - 표제어 소문자 인덱스(t.trim().toLowerCase() → i)를 한 번만 만들어, 칩의 영어 후보가
+       기존 카드와 같으면 버튼(.expr-chip.link, data-expr-open)으로 만들어 그 카드 상세 시트를 연다.
+       (현재 보고 있는 카드 자신과 같으면 링크하지 않고, 매칭이 없으면 회색 칩으로 둔다.) */
+  let _exprLookup = null;
+  function exprLookup() {
+    if (_exprLookup) return _exprLookup;
+    const byTitle = new Map();
+    const byId = new Map();
+    for (let k = 0; k < ITEMS.length; k++) {
+      const row = ITEMS[k];
+      if (!row || row.t == null) continue;
+      byId.set(row.i, row);
+      const key = String(row.t).trim().toLowerCase();
+      if (key && !byTitle.has(key)) byTitle.set(key, row.i);
+    }
+    _exprLookup = { byTitle, byId };
+    return _exprLookup;
+  }
+  function exprNormKey(s) {
+    return String(s == null ? '' : s)
+      .replace(/[’‘`]/g, "'").replace(/[“”]/g, '"')
+      .replace(/\s+/g, ' ').trim().toLowerCase()
+      .replace(/^["'“”‘’]+|["'“”‘’]+$/g, '')
+      .replace(/[.?!]+$/, '').trim();
+  }
+  // 칩 텍스트에서 표제어 후보 키를 뽑는다: 전체 → 한글 라벨(유의어:) 제거 → 괄호 주석 제거 → 둘 다.
+  // 예) 'subliminally(부사: 잠재의식적으로)' → subliminally / 'overlook (a fee)' → 전체 → overlook
+  function exprTargetFor(text, selfId) {
+    const byTitle = exprLookup().byTitle;
+    const raw = String(text == null ? '' : text);
+    const noLabel = raw.replace(/^[가-힣A-Za-z]{1,8}\s*[:：]\s*/, '');
+    const stripParen = (x) => {
+      let s = x;
+      for (let k = 0; k < 3; k++) {
+        const y = s.replace(/\s*[([（【][^()\[\]（）【】]*[)\]）】]\s*$/, '');
+        if (y === s) break;
+        s = y;
+      }
+      return s.trim();
+    };
+    const cands = [];
+    const add = (x) => { const n = exprNormKey(x); if (n && cands.indexOf(n) < 0) cands.push(n); };
+    add(raw); add(noLabel); add(stripParen(raw)); add(stripParen(noLabel));
+    for (let k = 0; k < cands.length; k++) {
+      const id = byTitle.get(cands[k]);
+      if (!id) continue;
+      if (selfId && id === selfId) return ''; // 현재 표시 중인 카드 자신은 링크하지 않는다
+      return id;
+    }
+    return '';
+  }
+  // 비-kuseul 출처의 쉼표 분리: 쉼표 목록은 나누되, 문장 속 쉼표(예: 'Excuse me, coming through.')는 합쳐 둔다.
+  function exprCommaSplit(seg) {
+    const s = String(seg == null ? '' : seg).trim();
+    const ps = nuSplitTop(s, ',').map(x => x.trim()).filter(Boolean);
+    if (ps.length < 2) return s ? [s] : [];
+    const sentEnd = (p) => /[.!?…]$/.test(p) && !/\.\.\.$/.test(p);
+    const altLike = (p) => sentEnd(p) || p.indexOf('...') >= 0 || p.indexOf('…') >= 0;
+    if (ps.every(altLike)) return ps;   // 'A?, B?, C?' 처럼 모두 대안 문장이면 나눈다
+    if (ps.some(sentEnd)) return [s];   // 문장 속 쉼표는 나누지 않는다
+    return ps;
+  }
+  function exprChipTextHTML(v) {
+    const m = /^(.*?)(\s*\([^()]*[가-힣][^()]*\))$/.exec(v);
+    if (m && m[1].trim()) {
+      const gap = /^\s/.test(m[2]) ? ' sp' : '';
+      return `${esc(m[1])}<span class="expr-gloss${gap}">${esc(m[2])}</span>`;
+    }
+    return esc(v);
+  }
+  function exprChipHTML(p, it) {
+    const targetId = exprTargetFor(p.v, it && it.i);
+    const inner = exprChipTextHTML(p.v);
+    const cls = 'expr-chip' + (p.note ? ' note' : '');
+    if (targetId) {
+      return `<button type="button" class="${cls} link" data-expr-open="${esc(targetId)}" aria-label="${esc(p.v)} — 관련 카드 열기">${inner}</button>`;
+    }
+    return `<span class="${cls}">${inner}</span>`;
+  }
   function exprSectionHTML(it) {
     if (!it || !it.r) return '';
     const raw = String(it.r);
@@ -172,17 +253,17 @@
     const segs = nuSplitTop(raw, ';').map(x => x.trim()).filter(Boolean);
     const parts = [];
     segs.forEach((seg, si) => {
-      nuSplitTop(seg, ',').forEach(p => {
+      const chunks = isKu ? nuSplitTop(seg, ',') : exprCommaSplit(seg);
+      chunks.forEach(p => {
         nuSplitTop(p, ' / ').forEach(q => {
           const v = q.trim();
           if (v) parts.push({ v, note: isKu && si > 0 });
         });
       });
     });
-    const maxLen = parts.reduce((mx, p) => Math.max(mx, p.v.length), 0);
-    const useChips = isKu ? parts.length > 0 : (segs.length === 1 && parts.length >= 2 && maxLen <= 48 && !/\n/.test(raw));
+    const useChips = parts.length > 0 && !/\n/.test(raw);
     if (!useChips) return `<div class="small mt8"><b class="dim">${label}</b><br>${esc(raw)}</div>`;
-    const chips = parts.map(p => `<span class="expr-chip${p.note ? ' note' : ''}">${esc(p.v)}</span>`).join('');
+    const chips = parts.map(p => exprChipHTML(p, it)).join('');
     return `<div class="small mt8 expr-sec"><b class="dim">${label}</b><div class="expr-chips">${chips}</div></div>`;
   }
   function nuanceLabelOfX(it) {
@@ -202,8 +283,8 @@
   }
   function tipSectionHTML(it) {
     if (!it || !it.h) return '';
-    if (it.s === 'kuseul') return `<div class="tip-line small mt8">💡 <span class="tip-txt">${nuInlineHTML(it.h)}</span></div>`;
-    return `<div class="small muted mt8">💡 ${esc(it.h)}</div>`;
+    // 2026-12-29: 모든 출처를 kuseul과 같은 노란 💡 팁 박스(.tip-line)로 통일
+    return `<div class="tip-line small mt8">💡 <span class="tip-txt">${nuInlineHTML(it.h)}</span></div>`;
   }
   // 표제어 길이에 맞춘 큰 글자 크기(중앙 카드 확대 v3). 짧은 단어일수록 크게.
   function termPx(t, base) {
@@ -2405,6 +2486,18 @@
     $('#sheetClose').onclick = closeSheet; bindDetail(it);
     fitTerms($('#sheetWrap')); scheduleTermFit();
   }
+  /* 관련 표현 칩(버튼) 탭 → 그 카드의 상세 시트를 연다 (2026-12-29)
+     - 캡처 단계에서 가로채 e.stopPropagation()으로 학습 카드의 뒤집힘(onclick)을 막는다.
+     - 복습(카드·빈칸·뜻→영어)·훑어보기(카드·리스트)·배운 단어 목록·단어장 상세 시트 어디서든 같은 위임 처리. */
+  document.addEventListener('click', (e) => {
+    const tgt = e.target;
+    const btn = tgt && tgt.closest ? tgt.closest('[data-expr-open]') : null;
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const row = exprLookup().byId.get(btn.getAttribute('data-expr-open'));
+    if (row) openItemSheet(row);
+  }, true);
 
   function renderStudyCard(it) {
     if (studyState.mode === 'slide') { renderSlideCard(it); return; }
