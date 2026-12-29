@@ -273,7 +273,7 @@
     if (!it || !it.x) return '';
     const raw = String(it.x);
     const label = nuanceLabelOfX(it);
-    if (it.s === 'kuseul') {
+    if (it.s === 'kuseul' || it.s === 'word') {
       const items = nuSplitTop(raw, ' / ').map(s => s.trim()).filter(Boolean);
       if (items.length) {
         return `<div class="small mt8 keyexpr-sec"><b class="dim">${label}</b><div class="key-expr-list">${items.map(v => `<div class="key-expr-item">${esc(v)}</div>`).join('')}</div></div>`;
