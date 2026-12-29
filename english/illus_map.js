@@ -1,4 +1,4 @@
-/* Loom Style B 미니멀 일러스트 매핑 (2026-12-29 · bulk 2093 + 초기 10 = 2103단어; wave5 536)
+/* Loom Style B 미니멀 일러스트 매핑 (2026-12-29 · bulk 2093 + 초기 10 = 2103단어; wave5 536; 문법 3키(gerund·conjugation·to-infinitive) 제거 = 2100)
    - 키: 표제어 소문자(trim) · 값: index.html 기준 상대 경로(피클 미니앱 오프라인 번들·GitHub Pages 공통)
    - 새 일러스트가 생기면 images/illus/ 에 {word}.webp 로 넣고 여기 한 줄만 추가하면 카드에 자동 표시된다.
    - app.js 의 illusOf(it) 가 (it.t || it.text || it.word).trim().toLowerCase() 로 찾는다. */
@@ -420,7 +420,6 @@ window.EN_ILLUS = {
   "confusing": "images/illus/confusing.webp",
   "conglomerate": "images/illus/conglomerate.webp",
   "conjecture": "images/illus/conjecture.webp",
-  "conjugation": "images/illus/conjugation.webp",
   "conjure": "images/illus/conjure.webp",
   "connects": "images/illus/connects.webp",
   "connotation": "images/illus/connotation.webp",
@@ -866,7 +865,6 @@ window.EN_ILLUS = {
   "generous": "images/illus/generous.webp",
   "gentrification": "images/illus/gentrification.webp",
   "geometric": "images/illus/geometric.webp",
-  "gerund": "images/illus/gerund.webp",
   "getaway": "images/illus/getaway.webp",
   "ghost": "images/illus/ghost.webp",
   "gift-wrap": "images/illus/gift-wrap.webp",
@@ -1928,7 +1926,6 @@ window.EN_ILLUS = {
   "tiptoe": "images/illus/tiptoe.webp",
   "tirelessly": "images/illus/tirelessly.webp",
   "tires": "images/illus/tires.webp",
-  "to-infinitive": "images/illus/to-infinitive.webp",
   "token": "images/illus/token.webp",
   "tolerance": "images/illus/tolerance.webp",
   "toll": "images/illus/toll.webp",
