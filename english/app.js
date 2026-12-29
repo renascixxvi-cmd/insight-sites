@@ -267,13 +267,14 @@
     return `<div class="small mt8 expr-sec"><b class="dim">${label}</b><div class="expr-chips">${chips}</div></div>`;
   }
   function nuanceLabelOfX(it) {
-    return it.s === 'bw' ? '원본 하이라이트' : it.s === 'phrase' ? '구문 구조' : it.s === 'sentence' ? '문장 구조·문법' : '핵심 표현';
+    const hasBars = String(it.x || '').includes(' / ');
+    return it.s === 'bw' && !hasBars ? '원본 하이라이트' : it.s === 'phrase' ? '구문 구조' : it.s === 'sentence' ? '문장 구조·문법' : '핵심 표현';
   }
   function keyExprSectionHTML(it) {
     if (!it || !it.x) return '';
     const raw = String(it.x);
     const label = nuanceLabelOfX(it);
-    if (it.s === 'kuseul' || it.s === 'word') {
+    if (it.s === 'kuseul' || it.s === 'word' || raw.includes(' / ')) {
       const items = nuSplitTop(raw, ' / ').map(s => s.trim()).filter(Boolean);
       if (items.length) {
         return `<div class="small mt8 keyexpr-sec"><b class="dim">${label}</b><div class="key-expr-list">${items.map(v => `<div class="key-expr-item">${esc(v)}</div>`).join('')}</div></div>`;
@@ -2460,7 +2461,7 @@
       ${it.e ? `<div class="wave" style="background:var(--card2)"><div class="row between"><b class="small">예문</b><button class="btn sm" data-speak="${esc(it.e)}" data-speak-kind="ex">듣기</button></div><div class="mt8">${esc(it.e)}</div>${it.k ? `<div class="small muted mt8">${esc(it.k)}</div>` : ''}</div>` : ''}
       ${nuanceSectionHTML(it)}
       ${exprSectionHTML(it)}
-      ${it.x && it.s === 'bw' ? `<div class="tiny dim mt8">원본 하이라이트: ${esc(it.x)}</div>` : keyExprSectionHTML(it)}
+      ${it.x && it.s === 'bw' && !String(it.x).includes(' / ') ? `<div class="tiny dim mt8">원본 하이라이트: ${esc(it.x)}</div>` : keyExprSectionHTML(it)}
       <div class="row wrap mt12" style="gap:10px;align-items:center">
         <a href="${esc(ppUrl(it.t))}" target="_blank" rel="noopener" class="small" style="font-weight:700">PlayPhrase에서 실제 쓰임 보기 ↗</a>
         <button class="btn sm weak" id="sheetPpCopy" style="padding:4px 9px;font-size:12px">링크 복사</button>
