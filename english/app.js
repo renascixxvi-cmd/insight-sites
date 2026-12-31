@@ -236,17 +236,56 @@
     }
     return esc(v);
   }
-  function exprChipHTML(p, it) {
+  function exprChipHTML(p, it, extra) {
     const targetId = exprTargetFor(p.v, it && it.i);
     const inner = exprChipTextHTML(p.v);
-    const cls = 'expr-chip' + (p.note ? ' note' : '');
+    const cls = 'expr-chip' + (extra ? ' ' + extra : '') + (p.note ? ' note' : '');
     if (targetId) {
       return `<button type="button" class="${cls} link" data-expr-open="${esc(targetId)}" aria-label="${esc(p.v)} — 관련 카드 열기">${inner}</button>`;
     }
     return `<span class="${cls}">${inner}</span>`;
   }
+  /* ---------- 반의어 칩 (2026-12-31) ----------
+     - it.ant: 'ignore (무시하다); overlook (간과하다)' 또는 문자열 배열.
+     - 관련 표현과 같은 pill 칩을 로즈 틴트(.ant-chip)로 표시하고, EN_DATA에 있는 단어면 눌러서 카드를 연다.
+     - ant가 없으면 아예 렌더하지 않는다(빈 줄 금지). */
+  function antListOf(it) {
+    if (!it || !it.ant) return [];
+    const raw = Array.isArray(it.ant) ? it.ant.join('; ') : String(it.ant);
+    return nuSplitTop(raw, ';').map(x => x.trim()).filter(Boolean);
+  }
+  function antSectionHTML(it) {
+    const list = antListOf(it);
+    if (!list.length) return '';
+    const chips = list.map(v => exprChipHTML({ v, note: false }, it, 'ant-chip')).join('');
+    return `<div class="ant-sec"><div class="ant-lbl">반의어 <span class="ant-arrow" aria-hidden="true">↔</span></div><div class="expr-chips ant-chips">${chips}</div></div>`;
+  }
+  // 칩 표제어의 기본형 키: 앞의 '유의어:' 같은 라벨과 괄호 뜻을 떼고 소문자 비교.
+  // 예) 'recognition (명사: 인식·인정)'과 'recognition' → 둘 다 'recognition'
+  function exprHeadKey(v) {
+    let s = String(v == null ? '' : v).trim();
+    s = s.replace(/^[가-힣A-Za-z]{1,8}\s*[:：]\s*/, '');
+    const m = /[([（【]/.exec(s);
+    if (m && m.index > 0) s = s.slice(0, m.index);
+    return exprNormKey(s);
+  }
+  // 같은 기본형 표제어가 중복되면 처음 것(뜻 설명이 더 자세한 앞의 칩)만 남긴다. 원문 r 데이터는 그대로 둔다.
+  function dedupeRelatedParts(parts) {
+    const seen = new Set();
+    const out = [];
+    for (let k = 0; k < parts.length; k++) {
+      const key = exprHeadKey(parts[k].v);
+      if (key) {
+        if (seen.has(key)) continue;
+        seen.add(key);
+      }
+      out.push(parts[k]);
+    }
+    return out;
+  }
   function exprSectionHTML(it) {
-    if (!it || !it.r) return '';
+    const antHTML = antSectionHTML(it);
+    if (!it || !it.r) return antHTML ? `<div class="small mt8 expr-sec">${antHTML}</div>` : '';
     const raw = String(it.r);
     const label = nuanceLabelOfR(it);
     const isKu = it.s === 'kuseul';
@@ -262,9 +301,9 @@
       });
     });
     const useChips = parts.length > 0 && !/\n/.test(raw);
-    if (!useChips) return `<div class="small mt8"><b class="dim">${label}</b><br>${esc(raw)}</div>`;
-    const chips = parts.map(p => exprChipHTML(p, it)).join('');
-    return `<div class="small mt8 expr-sec"><b class="dim">${label}</b><div class="expr-chips">${chips}</div></div>`;
+    if (!useChips) return `<div class="small mt8 expr-sec"><b class="dim">${label}</b><br>${esc(raw)}${antHTML}</div>`;
+    const chips = dedupeRelatedParts(parts).map(p => exprChipHTML(p, it)).join('');
+    return `<div class="small mt8 expr-sec"><b class="dim">${label}</b><div class="expr-chips">${chips}</div>${antHTML}</div>`;
   }
   function nuanceLabelOfX(it) {
     const hasBars = String(it.x || '').includes(' / ');

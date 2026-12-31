@@ -501,9 +501,25 @@ body.is-study .toast{bottom:calc(146px + env(safe-area-inset-bottom))}
 
 /* ===== 관련 표현 칩 사전 연결 (2026-12-29) — 매칭 칩은 블루 틴트 + ↗ 표시, 미매칭은 기존 회색 pill ===== */
 .expr-gloss{margin-left:3px; color:var(--tx3); font-weight:500; font-size:.94em}
-.expr-gloss.sp{margin-left:0}
+.expr-gloss.sp{margin-left:3px}
 .expr-chip.link{align-items:center; background:var(--blue-weak); border-color:var(--expr-link-line); color:var(--blue); font-weight:700; cursor:pointer; text-align:left; -webkit-tap-highlight-color:transparent}
 .expr-chip.link::after{content:'↗'; margin-left:4px; font-size:10.5px; font-weight:800; line-height:1; opacity:.8}
 .expr-chip.link .expr-gloss{color:inherit; opacity:.72; font-weight:500}
 .expr-chip.link.note{border-style:dashed; background:transparent}
 .expr-chip.link:active{filter:brightness(.95)}
+
+/* ===== 반의어 칩 (2026-12-31) — 관련 표현 아래 로즈 틴트 그룹, EN_DATA 매칭 칩은 ↗ 클릭 ===== */
+:root{ --ant-bg:#fdf2f2; --ant-line:#f3d4d4; --ant-tx:#b91c1c; --ant-gloss:#a15555; }
+@media (prefers-color-scheme: dark){
+  :root{ --ant-bg:#33201f; --ant-line:#5a3030; --ant-tx:#ff8a8a; --ant-gloss:#d9a3a3; }
+}
+.ant-sec{margin-top:9px}
+.ant-lbl{font-size:11.5px; font-weight:700; color:var(--tx3); line-height:1.4}
+.ant-lbl .ant-arrow{font-weight:700; opacity:.75}
+.ant-chips{margin-top:5px}
+.expr-chip.ant-chip{background:var(--ant-bg); border-color:var(--ant-line); color:var(--ant-tx); font-weight:600}
+.expr-chip.ant-chip .expr-gloss{color:var(--ant-gloss); opacity:1; font-weight:500}
+.expr-chip.ant-chip.link{background:var(--ant-bg); border-color:var(--ant-line); color:var(--ant-tx); font-weight:700}
+.expr-chip.ant-chip.link .expr-gloss{color:var(--ant-gloss); opacity:1}
+.expr-chip.ant-chip.link::after{content:'↗'; margin-left:4px; font-size:10.5px; font-weight:800; line-height:1; opacity:.75}
+.expr-chip.ant-chip.link:active{filter:brightness(.96)}
