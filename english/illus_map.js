@@ -1,4 +1,4 @@
-/* Loom Style B 미니멀 일러스트 매핑 (2026-12-31 · 2951단어; wave7 668 + wave8 51; 문법 3키 제외)
+/* Loom Style B 미니멀 일러스트 매핑 (2026-12-31 · 2954단어; wave7 668 + wave8 51; 문법 3키 포함)
    - 키: 표제어 소문자(trim) · 값: index.html 기준 상대 경로(피클 미니앱 오프라인 번들·GitHub Pages 공통)
    - 새 일러스트가 생기면 images/illus/ 에 {word}.webp 로 넣고 여기 한 줄만 추가하면 카드에 자동 표시된다.
    - app.js 의 illusOf(it) 가 (it.t || it.text || it.word).trim().toLowerCase() 로 찾는다. */
@@ -573,6 +573,7 @@ window.EN_ILLUS = {
   "conglomerate": "images/illus/conglomerate.webp",
   "congratulations are in order": "images/illus/congratulations-are-in-order.webp",
   "conjecture": "images/illus/conjecture.webp",
+  "conjugation": "images/illus/conjugation.webp",
   "conjure": "images/illus/conjure.webp",
   "connects": "images/illus/connects.webp",
   "connotation": "images/illus/connotation.webp",
@@ -1098,6 +1099,7 @@ window.EN_ILLUS = {
   "generous": "images/illus/generous.webp",
   "gentrification": "images/illus/gentrification.webp",
   "geometric": "images/illus/geometric.webp",
+  "gerund": "images/illus/gerund.webp",
   "get (받다)": "images/illus/get-e97c.webp",
   "get (선물·얻다)": "images/illus/get-7d9e.webp",
   "get (설득하다)": "images/illus/get-11b1.webp",
@@ -2700,6 +2702,7 @@ window.EN_ILLUS = {
   "to the best of my knowledge": "images/illus/to-the-best-of-my-knowledge.webp",
   "to this day": "images/illus/to-this-day.webp",
   "to-go box": "images/illus/to-go-box.webp",
+  "to-infinitive": "images/illus/to-infinitive.webp",
   "token": "images/illus/token.webp",
   "tolerance": "images/illus/tolerance.webp",
   "toll": "images/illus/toll.webp",
