@@ -1,4 +1,4 @@
-/* Loom Style B 미니멀 일러스트 매핑 (2027-01-01 · 3614단어; wave7 668 + wave8 51 + wave9 663; 문법 3키 제외)
+/* Loom Style B 미니멀 일러스트 매핑 (2027-01-01 · 3615단어; wave7 668 + wave8 51 + wave9 664; 문법 3키 제외)
    - 키: 표제어 소문자(trim) · 값: index.html 기준 상대 경로(피클 미니앱 오프라인 번들·GitHub Pages 공통)
    - 새 일러스트가 생기면 images/illus/ 에 {word}.webp 로 넣고 여기 한 줄만 추가하면 카드에 자동 표시된다.
    - app.js 의 illusOf(it) 가 (it.t || it.text || it.word).trim().toLowerCase() 로 찾는다. */
@@ -915,6 +915,7 @@ window.EN_ILLUS = {
   "don't pull any punches.": "images/illus/don-t-pull-any-punches.webp",
   "don't push it.": "images/illus/don-t-push-it.webp",
   "don't put too much pressure on yourself.": "images/illus/don-t-put-too-much-pressure-on-yourself.webp",
+  "don't quote me on that.": "images/illus/don-t-quote-me-on-that.webp",
   "don't sell yourself short.": "images/illus/don-t-sell-yourself-short.webp",
   "don't stay too late / don't work too hard": "images/illus/don-t-stay-too-late-don-t-work-too-hard.webp",
   "don't sweat it": "images/illus/don-t-sweat-it.webp",
