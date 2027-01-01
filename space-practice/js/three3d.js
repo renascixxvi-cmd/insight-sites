@@ -290,12 +290,20 @@ window.SP = window.SP || {};
 
   function show(container, opt) {
     if (!R || R.container !== container || !container.querySelector('canvas')) container.innerHTML = '<p class="v3dmsg">3D 방을 준비하고 있어요…</p>';
+    const fail = (msg, e) => {
+      const p = document.createElement('p'); p.className = 'v3dmsg'; p.textContent = msg;
+      if (e && e.message) { const s = document.createElement('small'); s.textContent = ' (' + e.message + ')'; p.appendChild(s); }
+      container.innerHTML = ''; container.appendChild(p);
+    };
     return load().then(() => {
-      if (!R || R.container !== container || !container.querySelector('canvas')) { hide(); R = create(container); }
-      apply(R, opt);
-    }).catch(() => {
-      container.innerHTML = '<p class="v3dmsg">3D 도구를 불러오지 못했어요. 인터넷에 연결된 상태에서 다시 눌러 주세요.</p>';
-    });
+      try {
+        if (!R || R.container !== container || !container.querySelector('canvas')) { hide(); R = create(container); }
+        apply(R, opt);
+      } catch (e) {
+        R = null;
+        fail('이 브라우저에서 3D를 그리지 못했어요. 다른 브라우저나 기기에서 열어 보세요.', e);
+      }
+    }, e => fail('3D 도구를 불러오지 못했어요. 인터넷에 연결된 상태에서 다시 눌러 주세요.', e));
   }
 
   function hide() {
