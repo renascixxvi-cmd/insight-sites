@@ -17,6 +17,7 @@
 :root[data-theme=light] { color-scheme: light }
 :root[data-theme=dark] { color-scheme: dark }
 * { box-sizing: border-box; min-width: 0 }
+[hidden] { display: none !important }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 'Hanken Grotesk', 'IBM Plex Sans KR', system-ui, sans-serif; overflow-x: clip }
 button, select, input { font: inherit; color: inherit }
 button { cursor: pointer; min-height: 44px; padding: 8px 14px; border: 1px solid var(--line); background: var(--bg); border-radius: 10px }
