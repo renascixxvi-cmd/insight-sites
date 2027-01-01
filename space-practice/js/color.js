@@ -232,7 +232,7 @@ window.SP = window.SP || {};
     document.getElementById('cMeter').style.width = a.score + '%';
     document.getElementById('bar').innerHTML = a.groups.map((g, i) => {
       const L = lab(g.c).L;
-      return `<div style="width:${g.w}%;background:${g.c};color:${L > 60 ? '#141414' : '#fff'}" title="${g.names.join(', ')}"><b>${g.w}%</b><span>${i === 0 ? '주조' : i === 1 ? '보조' : g.w <= 12 ? '포인트' : ''}</span></div>`;
+      return `<div style="width:${g.w}%;background:${g.c};color:${L > 60 ? '#141414' : '#fff'}" title="${g.names.join(', ')}"><b>${g.w}%</b><span>${i === 0 ? '주조' : i === 1 ? '보조' : (g.w <= 12 && (lab(g.c).C >= 25 || Math.abs(lab(g.c).L - lab(a.groups[0].c).L) >= 30)) ? '포인트' : ''}</span></div>`;
     }).join('');
     document.getElementById('barNames').innerHTML = a.groups.map(g => `<li><i style="background:${g.c}"></i>${g.names.join('·')} <b>${g.w}%</b></li>`).join('');
     document.getElementById('cFeed').innerHTML = a.warn.map(t => `<li class="warn">${t}</li>`).join('') + a.info.map(t => `<li class="info">${t}</li>`).join('') + a.good.map(t => `<li class="good">${t}</li>`).join('');
