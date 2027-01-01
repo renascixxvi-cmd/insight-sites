@@ -48,62 +48,47 @@ window.SP = window.SP || {};
     };
     const ceil = C.ceiling === 'same' ? C.wall : C.ceiling;
 
-    // 바닥
-    const fl = box(g, W, 0.02, H, 0, -0.01, 0, C.floor);
-    fl.castShadow = false;
-    // 벽 (문·창 구멍 뚫기)
-    const wain = C.pattern === 'wainscot';
-    const sides = { t: { L: sc.W, n: [0, 0, -1] }, b: { L: sc.W, n: [0, 0, 1] }, l: { L: sc.H, n: [-1, 0, 0] }, r: { L: sc.H, n: [1, 0, 0] } };
-    Object.keys(sides).forEach(k => {
-      const side = sides[k], wg = new THREE.Group();
-      wg.userData.n = side.n; walls.push(wg); g.add(wg);
-      const color = k === 'l' && C.accentOn ? C.accentWall : C.wall;
-      const ops = sc.doors.filter(d => d.wall === k).map(d => ({ s: d.at - d.w / 2, e: d.at + d.w / 2, t: 'door' }))
-        .concat(sc.wins.filter(w => w.wall === k).map(w => ({ s: w.at - w.w / 2, e: w.at + w.w / 2, t: 'win' })))
-        .sort((a, b) => a.s - b.s);
-      // 벽 한 조각: a~b(cm), y0~y1(m)
-      const piece = (a, b, y0, y1, c, o) => {
-        if (b - a < 1 || y1 - y0 < 0.005) return;
-        const len = (b - a) / 100, mid = (a + b) / 200, h = y1 - y0, y = (y0 + y1) / 2;
-        // 모서리를 덮도록 양 끝 벽은 두께만큼 늘려요
-        const ext = (a <= 0 ? T : 0) + (b >= side.L ? T : 0), shift = ((b >= side.L ? T : 0) - (a <= 0 ? T : 0)) / 2;
-        if (k === 't') box(wg, len + ext, h, T, X(0) + mid + shift, y, Z(0) - T / 2, c, o);
-        else if (k === 'b') box(wg, len + ext, h, T, X(0) + mid + shift, y, Z(sc.H) + T / 2, c, o);
-        else if (k === 'l') box(wg, T, h, len + ext, X(0) - T / 2, y, Z(0) + mid + shift, c, o);
-        else box(wg, T, h, len + ext, X(sc.W) + T / 2, y, Z(0) + mid + shift, c, o);
+    // 바닥: 공간 외곽선 모양 그대로
+    const shp = new THREE.Shape();
+    SP.shape.outline(sc).forEach((p, i) => shp[i ? 'lineTo' : 'moveTo'](X(p[0]), -Z(p[1])));
+    const fl = new THREE.Mesh(new THREE.ShapeGeometry(shp), mat(C.floor, { side: THREE.DoubleSide }));
+    fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; g.add(fl);
+    // 벽: 외곽선 조각마다 세워요 (문·창은 비워요)
+    const wain = C.pattern === 'wainscot', groups = {};
+    SP.shape.segments(sc).forEach(s => {
+      // 같은 방향 벽은 묶어서, 카메라 쪽이면 함께 숨겨요
+      const nk = Math.round(Math.atan2(s.n[1], s.n[0]) / (Math.PI / 8));
+      let wg = groups[nk];
+      if (!wg) { wg = groups[nk] = new THREE.Group(); wg.userData.n = [s.n[0], 0, s.n[1]]; walls.push(wg); g.add(wg); }
+      const ax = X(s.a[0]) + s.n[0] * T / 2, az = Z(s.a[1]) + s.n[1] * T / 2, bx = X(s.b[0]) + s.n[0] * T / 2, bz = Z(s.b[1]) + s.n[1] * T / 2;
+      const len = Math.hypot(bx - ax, bz - az);
+      if (len < 0.005) return;
+      const accent = s.side === 'l' && C.accentOn, color = accent ? C.accentWall : C.wall;
+      const piece = (y0, y1, c, o) => {
+        const m = box(wg, len + (o ? 0 : T * 0.6), y1 - y0, T, (ax + bx) / 2, (y0 + y1) / 2, (az + bz) / 2, c, o);
+        m.rotation.y = -Math.atan2(bz - az, bx - ax);
       };
-      const solid = (a, b, y0, y1) => {
-        if (wain && !(k === 'l' && C.accentOn)) {
-          piece(a, b, y0, Math.min(y1, 0.9), C.accentWall);
-          if (y1 > 0.9) piece(a, b, Math.max(y0, 0.9), y1, color);
-        } else piece(a, b, y0, y1, color);
+      const solid = (y0, y1) => {
+        if (wain && !accent) { if (y0 < 0.9) piece(y0, Math.min(y1, 0.9), C.accentWall); if (y1 > 0.9) piece(Math.max(y0, 0.9), y1, color); }
+        else piece(y0, y1, color);
       };
-      let cur = 0;
-      ops.forEach(o => {
-        const s = Math.max(cur, o.s), e = Math.min(side.L, o.e);
-        if (s > cur) solid(cur, s, 0, WH);
-        if (e > s) {
-          if (o.t === 'door') solid(s, e, 2.1, WH);
-          else { solid(s, e, 0, 0.9); solid(s, e, 2.1, WH); piece(s, e, 0.9, 2.1, '#cfe3f2', { transparent: true, opacity: 0.28, roughness: 0.1 }); }
-        }
-        cur = Math.max(cur, e);
-      });
-      if (cur < side.L) solid(cur, side.L, 0, WH);
+      if (s.op === 'door') solid(2.1, WH);
+      else if (s.op === 'win') { solid(0, 0.9); solid(2.1, WH); piece(0.9, 2.1, '#cfe3f2', { transparent: true, opacity: 0.28, roughness: 0.1 }); }
+      else solid(0, WH);
     });
-    // 꺾인 모양(ㄱ자)으로 막힌 부분
-    if (sc.notch) {
-      const nr = SP.layout.notchRect(sc);
-      box(g, (nr.x1 - nr.x0) / 100, WH, (nr.y1 - nr.y0) / 100, X((nr.x0 + nr.x1) / 2), WH / 2, Z((nr.y0 + nr.y1) / 2), C.wall);
-    }
 
     // 가구
     const wood = C.wood, dark = shade(C.wood, -0.35), soft = C.sofa, acc = C.accent;
     const all = sc.fixed.map(f => Object.assign({ fixed: 1 }, f)).concat(opt.items);
-    all.forEach(it => {
-      const d = SP.DEF[it.k]; if (!d) return;
+    all.forEach((it, n) => {
+      if (!SP.DEF[it.k]) return;
+      const d = Object.assign({}, SP.DEF[it.k], it.w ? { w: it.w } : {}, it.d ? { d: it.d } : {});
       const w = d.w / 100, dp = d.d / 100, ig = new THREE.Group();
       ig.position.set(X(it.x), 0, Z(it.y)); ig.rotation.y = -it.rot * Math.PI / 180;
       g.add(ig);
+      ig.userData.key = it.fixed ? 'f' + n : String(n - sc.fixed.length);
+      ig.userData.at = [it.x, it.y];
+      if (it.h) ig.scale.y = it.h / SP.defH(it.k);
       const chair = (x, z, face) => { // face: 의자가 바라보는 방향(라디안)
         const cg = new THREE.Group(); cg.position.set(x, 0, z); cg.rotation.y = face; ig.add(cg);
         box(cg, 0.42, 0.05, 0.42, 0, 0.45, 0, wood);
@@ -189,11 +174,22 @@ window.SP = window.SP || {};
           if (it.k === 'show') { box(ig, w, 0.6, dp, 0, 0.3, 0, dark); box(ig, w, 0.4, dp, 0, 0.8, 0, '#dfeef5', { transparent: true, opacity: 0.35, roughness: 0.1 }); }
           else { box(ig, w, 1.0, dp, 0, 0.5, 0, dark); box(ig, w + 0.04, 0.05, dp + 0.04, 0, 1.03, 0, '#f2f2f0'); cyl(ig, 0.05, 0.05, 0.12, w / 4, 1.11, 0, acc); }
           break;
+        case 'art':
+          box(ig, w, 2.3, dp, 0, 1.15, 0, '#f7f5f0');
+          [-1, 1].forEach(z => { box(ig, w * 0.6, 0.95, 0.02, 0, 1.45, z * (dp / 2 + 0.011), soft); box(ig, w * 0.25, 0.5, 0.02, -w * 0.08, 1.5, z * (dp / 2 + 0.022), acc); });
+          break;
+        case 'pedestal':
+          box(ig, w, 1, dp, 0, 0.5, 0, '#f4f2ec');
+          { const k = new THREE.Mesh(new THREE.TorusKnotGeometry(0.11, 0.04, 80, 12), mat(acc)); k.position.y = 1.2; k.castShadow = true; ig.add(k); }
+          break;
+        case 'bench':
+          box(ig, w, 0.08, dp, 0, 0.41, 0, wood); legs(0.37, 0.08);
+          break;
         default:
           box(ig, w, 0.5, dp, 0, 0.25, 0, wood);
       }
     });
-    return { g, walls, W, H, ceil };
+    return { g, walls, W, H, ceil, poly: SP.shape.outline(sc).map(p => [X(p[0]), Z(p[1])]) };
   }
 
   function shade(h, k) {
@@ -220,7 +216,11 @@ window.SP = window.SP || {};
     container.appendChild(renderer.domElement);
     const ui = document.createElement('div');
     ui.className = 'v3dui';
-    ui.innerHTML = '<button type="button" data-v="tilt">비스듬히</button><button type="button" data-v="top">위에서</button><button type="button" data-v="eye">눈높이</button>';
+    ui.innerHTML = '<button type="button" data-v="tilt">비스듬히</button><button type="button" data-v="top">위에서</button><button type="button" data-v="walk">걷기</button><select aria-label="눈높이"><option value="1.55">선 눈 1.55m</option><option value="1.15">앉은 눈 1.15m</option><option value="1">어린이 1.0m</option></select><button type="button" data-n="1" aria-pressed="false">밤 조명</button>';
+    const pad = document.createElement('div');
+    pad.className = 'v3dpad'; pad.hidden = true;
+    pad.innerHTML = '<span></span><button type="button" data-k="w">▲</button><span></span><button type="button" data-k="a">◀</button><button type="button" data-k="s">▼</button><button type="button" data-k="d">▶</button>';
+    container.appendChild(pad);
     container.appendChild(ui);
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 200);
@@ -229,19 +229,108 @@ window.SP = window.SP || {};
     controls.dampingFactor = 0.08;
     controls.maxPolarAngle = Math.PI / 2 - 0.04;
     controls.minDistance = 1;
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xb9b2a4, 0.62));
+    const hemi = new THREE.HemisphereLight(0xffffff, 0xb9b2a4, 0.62);
+    const lamp = new THREE.PointLight(0xffb86b, 0, 14);
+    lamp.position.set(0, 2.2, 0);
+    scene.add(hemi, lamp);
     const sun = new THREE.DirectionalLight(0xfff6e8, 0.5);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.bias = -0.0005;
     scene.add(sun, sun.target);
-    const r = { container, renderer, scene, camera, controls, sun, room: null, raf: 0, key: '' };
-    ui.addEventListener('click', e => { const b = e.target.closest('button'); if (b) view(r, b.dataset.v); });
+    const r = { container, renderer, scene, camera, controls, sun, room: null, raf: 0, key: '', opt: null, hemi, lamp, walk: null, night: false, eye: 1.55, keys: {}, pad };
+    // 가구를 잡으면 바닥을 따라 옮기고, 빈 곳을 잡으면 시점을 돌려요
+    const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
+    let grab = null;
+    const aim = e => {
+      const b = renderer.domElement.getBoundingClientRect();
+      ptr.set((e.clientX - b.left) / b.width * 2 - 1, -(e.clientY - b.top) / b.height * 2 + 1);
+      ray.setFromCamera(ptr, camera);
+    };
+    const pick = () => {
+      if (!r.room) return null;
+      const list = ray.intersectObjects(r.room.g.children, true);
+      for (const h of list) {
+        let o = h.object, shown = true;
+        for (let p = o; p; p = p.parent) if (!p.visible) shown = false;
+        if (!shown) continue;
+        while (o && o.userData.key === undefined) o = o.parent;
+        if (o) return o;
+        if (h.object.geometry.parameters && h.object.geometry.parameters.height > 0.05) return null;
+      }
+      return null;
+    };
+    renderer.domElement.addEventListener('pointerdown', e => {
+      if (r.walk) { r.look = [e.clientX, e.clientY]; renderer.domElement.setPointerCapture(e.pointerId); return; }
+      if (!r.opt || !r.opt.drag || !e.isPrimary || e.button > 0) return;
+      aim(e);
+      let o = pick();
+      if (!o) return;
+      e.stopImmediatePropagation(); e.preventDefault();
+      if (r.opt.example) { SP.layout.adoptExample(); r.opt.example = false; }
+      if (!ray.ray.intersectPlane(floor, hit)) return;
+      grab = { o, dx: o.position.x - hit.x, dz: o.position.z - hit.z, moved: false, d: r.opt.drag.start(o.userData.key), at: null };
+      controls.enabled = false;
+      renderer.domElement.setPointerCapture(e.pointerId);
+    }, true);
+    renderer.domElement.addEventListener('pointermove', e => {
+      if (r.walk && r.look) {
+        r.walk.yaw += (e.clientX - r.look[0]) * 0.005;
+        r.walk.pitch = Math.max(-1, Math.min(1, r.walk.pitch + (e.clientY - r.look[1]) * 0.004));
+        r.look = [e.clientX, e.clientY];
+        return;
+      }
+      if (!grab) return;
+      aim(e);
+      if (!ray.ray.intersectPlane(floor, hit)) return;
+      const W = r.room.W, H = r.room.H;
+      const x = Math.max(-W / 2, Math.min(W / 2, hit.x + grab.dx)), z = Math.max(-H / 2, Math.min(H / 2, hit.z + grab.dz));
+      grab.o.position.x = x; grab.o.position.z = z; grab.moved = true;
+      grab.at = [(x + W / 2) * 100, (z + H / 2) * 100];
+    });
+    const drop = () => {
+      r.look = null;
+      if (!grab) return;
+      const g = grab; grab = null; controls.enabled = true;
+      if (g.at) r.opt.drag.move(g.d, g.at[0], g.at[1]);
+      r.opt.drag.end(g.d, g.moved);
+    };
+    renderer.domElement.addEventListener('pointerup', drop);
+    renderer.domElement.addEventListener('pointercancel', drop);
+    ui.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.n) { r.night = !r.night; b.setAttribute('aria-pressed', r.night); light(r); }
+      else view(r, b.dataset.v);
+    });
+    ui.querySelector('select').onchange = e => { r.eye = +e.target.value; };
+    const K = { KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', ArrowUp: 'w', ArrowLeft: 'a', ArrowDown: 's', ArrowRight: 'd' };
+    r.down = e => { if (!r.walk || !K[e.code] || !container.offsetParent || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; r.keys[K[e.code]] = 1; e.preventDefault(); };
+    r.up = e => { delete r.keys[K[e.code]]; };
+    r.blur = () => { r.keys = {}; };
+    addEventListener('keydown', r.down); addEventListener('keyup', r.up); addEventListener('blur', r.blur);
+    pad.querySelectorAll('[data-k]').forEach(b => {
+      b.onpointerdown = () => { r.keys[b.dataset.k] = 1; };
+      b.onpointerup = b.onpointerleave = b.onpointercancel = () => { delete r.keys[b.dataset.k]; };
+    });
+    let last = 0;
     r.ro = new ResizeObserver(() => size(r));
     r.ro.observe(container);
-    const tick = () => {
+    const tick = t => {
       r.raf = requestAnimationFrame(tick);
+      const dt = Math.min(0.05, ((t || 0) - last) / 1000 || 0); last = t || 0;
       if (!container.offsetParent) return; // 숨겨져 있으면 그리지 않아요
+      if (r.walk && r.room) {
+        const p = r.walk, k = r.keys, f = (k.w ? 1 : 0) - (k.s ? 1 : 0), s = (k.d ? 1 : 0) - (k.a ? 1 : 0), v = 1.6 * dt;
+        const sn = Math.sin(p.yaw), cs = Math.cos(p.yaw), hw = r.room.W / 2 - 0.2, hh = r.room.H / 2 - 0.2;
+        const nx = Math.max(-hw, Math.min(hw, p.x + (-sn * f + cs * s) * v)), nz = Math.max(-hh, Math.min(hh, p.z + (-cs * f - sn * s) * v));
+        const P = r.room.poly, free = (x, z) => SP.shape.inside(P, x, z);
+        if (free(nx, nz)) { p.x = nx; p.z = nz; } else if (free(nx, p.z)) p.x = nx; else if (free(p.x, nz)) p.z = nz;
+        camera.position.set(p.x, r.eye, p.z);
+        camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ');
+        r.room.walls.forEach(w => { w.visible = true; });
+        renderer.render(scene, camera);
+        return;
+      }
       controls.update();
       // 카메라 쪽 벽은 숨겨서 방 안이 보이게
       if (r.room) {
@@ -263,8 +352,22 @@ window.SP = window.SP || {};
     r.camera.aspect = w / h; r.camera.updateProjectionMatrix();
   }
 
+  function light(r) {
+    r.hemi.intensity = r.night ? 0.2 : 0.62;
+    r.sun.intensity = r.night ? 0 : 0.5;
+    r.lamp.intensity = r.night ? 0.9 : 0;
+    if (r.bg) r.scene.background = r.night ? new THREE.Color('#14161d').convertSRGBToLinear() : r.bg;
+  }
+
   function view(r, kind) {
     const m = Math.max(r.room.W, r.room.H), c = r.controls;
+    const walking = kind === 'walk';
+    let sz = r.room.H / 2 - 0.4;
+    while (sz > -r.room.H / 2 && !SP.shape.inside(r.room.poly, 0, sz)) sz -= 0.1;
+    r.walk = walking ? { x: 0, z: sz, yaw: 0, pitch: -0.1 } : null;
+    r.keys = {}; r.pad.hidden = !walking; c.enabled = !walking;
+    r.camera.fov = walking ? 72 : 45; r.camera.updateProjectionMatrix();
+    if (walking) return;
     c.target.set(0, kind === 'eye' ? 1.2 : 0.6, 0);
     if (kind === 'top') r.camera.position.set(0.001, m * 1.55 + 2, 0.35);
     else if (kind === 'eye') r.camera.position.set(0, 1.55, r.room.H / 2 - 0.3);
@@ -275,10 +378,12 @@ window.SP = window.SP || {};
 
   function apply(r, opt) {
     const first = !r.room, prevKey = r.key;
+    r.opt = opt;
     if (r.room) { r.scene.remove(r.room.g); disposeGroup(r.room.g); }
     r.room = buildRoom(opt);
     r.scene.add(r.room.g);
     r.scene.background = new THREE.Color(/^(#|rgb)/.test(opt.bg || '') ? opt.bg.replace(/rgba\((\d+), (\d+), (\d+), [^)]+\)/, 'rgb($1, $2, $3)') : '#e8e8e4').convertSRGBToLinear();
+    r.bg = r.scene.background; light(r);
     const m = Math.max(r.room.W, r.room.H);
     Object.assign(r.sun.shadow.camera, { left: -m, right: m, top: m, bottom: -m, near: 0.5, far: m * 4 + 20 });
     r.sun.shadow.camera.updateProjectionMatrix();
@@ -309,6 +414,7 @@ window.SP = window.SP || {};
   function hide() {
     if (!R) return;
     cancelAnimationFrame(R.raf);
+    removeEventListener('keydown', R.down); removeEventListener('keyup', R.up); removeEventListener('blur', R.blur);
     R.ro.disconnect();
     if (R.room) disposeGroup(R.room.g);
     R.controls.dispose();
@@ -317,5 +423,24 @@ window.SP = window.SP || {};
     R = null;
   }
 
-  SP.three = { show, hide, buildRoom };
+  // 보드에 넣을 3D 그림 한 장
+  function shot(opt) {
+    return load().then(() => {
+      const ren = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+      ren.setSize(900, 700); ren.outputEncoding = THREE.sRGBEncoding;
+      const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(45, 900 / 700, 0.05, 200), room = buildRoom(opt);
+      const sun = new THREE.DirectionalLight(0xfff6e8, 0.5), m = Math.max(room.W, room.H);
+      sun.position.set(m, m + 4, m / 2);
+      scene.add(room.g, sun, new THREE.HemisphereLight(0xffffff, 0xb9b2a4, 0.62));
+      scene.background = new THREE.Color('#e8e8e4').convertSRGBToLinear();
+      cam.position.set(m * 0.75 + 0.8, m * 0.85 + 1.4, m * 0.95 + 1.2); cam.lookAt(0, 0.4, 0);
+      room.walls.forEach(w => { const n = w.userData.n; w.visible = n[0] * cam.position.x + n[2] * cam.position.z < 0.5; });
+      ren.render(scene, cam);
+      const url = ren.domElement.toDataURL('image/jpeg', 0.9);
+      disposeGroup(room.g); ren.dispose(); ren.forceContextLoss();
+      return url;
+    }).catch(() => null);
+  }
+
+  SP.three = { show, hide, buildRoom, shot };
 })();

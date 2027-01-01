@@ -24,7 +24,8 @@ window.SP = window.SP || {};
     else if (def.chairs === 'round') { t -= 45; b += 45; l -= 45; r += 45; }
     return { l, t, r, b };
   }
-  const def = it => SP.DEF[it.k];
+  // 치수를 바꾼 가구는 그 값을 써요
+  const def = it => it.w || it.d ? Object.assign({}, SP.DEF[it.k], { w: it.w || SP.DEF[it.k].w, d: it.d || SP.DEF[it.k].d }) : SP.DEF[it.k];
   function hard(it) { const e = ext(def(it)); return wrect(it, e.l, e.t, e.r, e.b); }
   function body(it) { const d = def(it); return wrect(it, -d.w / 2, -d.d / 2, d.w / 2, d.d / 2); }
   const overlap = (a, b) => a.x0 < b.x1 - 1 && a.x1 > b.x0 + 1 && a.y0 < b.y1 - 1 && a.y1 > b.y0 + 1;
@@ -66,25 +67,28 @@ window.SP = window.SP || {};
     wallSegs(sc, 'r', -th, H + th).forEach(([p, q]) => R.push({ x0: W, y0: p, x1: W + th, y1: q }));
     return R;
   }
+  // 문·창이 놓이는 벽 좌표(문 폭 중 방 안쪽 값)
+  function wallPos(sc, o) {
+    const E = SP.shape.edgeAt, v = [E(sc, o.wall, o.at - o.w / 2 + 2), E(sc, o.wall, o.at + o.w / 2 - 2)];
+    return o.wall === 't' || o.wall === 'l' ? Math.max(...v) : Math.min(...v);
+  }
   function doorSwing(sc, d) {
-    const s = d.at - d.w / 2, e = d.at + d.w / 2;
-    if (d.wall === 'b') return { x0: s, y0: sc.H - d.w, x1: e, y1: sc.H };
-    if (d.wall === 't') return { x0: s, y0: 0, x1: e, y1: d.w };
-    if (d.wall === 'l') return { x0: 0, y0: s, x1: d.w, y1: e };
-    return { x0: sc.W - d.w, y0: s, x1: sc.W, y1: e };
+    const s = d.at - d.w / 2, e = d.at + d.w / 2, c = wallPos(sc, d);
+    if (d.wall === 'b') return { x0: s, y0: c - d.w, x1: e, y1: c };
+    if (d.wall === 't') return { x0: s, y0: c, x1: e, y1: c + d.w };
+    if (d.wall === 'l') return { x0: c, y0: s, x1: c + d.w, y1: e };
+    return { x0: c - d.w, y0: s, x1: c, y1: e };
   }
   function doorIn(sc, d) {
-    if (d.wall === 'b') return [d.at, sc.H];
-    if (d.wall === 't') return [d.at, 0];
-    if (d.wall === 'l') return [0, d.at];
-    return [sc.W, d.at];
+    const c = SP.shape.edgeAt(sc, d.wall, d.at);
+    return d.wall === 'b' || d.wall === 't' ? [d.at, c] : [c, d.at];
   }
   function winZone(sc, w) {
-    const s = w.at - w.w / 2, e = w.at + w.w / 2, z = 40;
-    if (w.wall === 't') return { x0: s, y0: 0, x1: e, y1: z };
-    if (w.wall === 'b') return { x0: s, y0: sc.H - z, x1: e, y1: sc.H };
-    if (w.wall === 'l') return { x0: 0, y0: s, x1: z, y1: e };
-    return { x0: sc.W - z, y0: s, x1: sc.W, y1: e };
+    const s = w.at - w.w / 2, e = w.at + w.w / 2, z = 40, c = wallPos(sc, w);
+    if (w.wall === 't') return { x0: s, y0: c, x1: e, y1: c + z };
+    if (w.wall === 'b') return { x0: s, y0: c - z, x1: e, y1: c };
+    if (w.wall === 'l') return { x0: c, y0: s, x1: c + z, y1: e };
+    return { x0: c - z, y0: s, x1: c, y1: e };
   }
 
   /* ㄱ자 모양: 한 모서리를 막은 부분 */
@@ -97,7 +101,7 @@ window.SP = window.SP || {};
 
   /* 가구 한쪽 면 앞에 비어 있는 깊이(cm) */
   function freeDepth(sc, all, it, side, ignore) {
-    const nr = notchRect(sc), d = def(it), hw = d.w / 2, hd = d.d / 2, others = all.filter(o => o !== it && !def(o).floor && !(ignore || []).includes(def(o).kind));
+    const d = def(it), hw = d.w / 2, hd = d.d / 2, others = all.filter(o => o !== it && !def(o).floor && !(ignore || []).includes(def(o).kind));
     const max = 200;
     for (let k = 5; k <= max; k += 5) {
       let r;
@@ -105,8 +109,7 @@ window.SP = window.SP || {};
       else if (side === 'back') r = wrect(it, -hw, -hd - k, hw, -hd);
       else if (side === 'left') r = wrect(it, -hw - k, -hd + 50, -hw, hd);
       else r = wrect(it, hw, -hd + 50, hw + k, hd);
-      if (r.x0 < -0.5 || r.y0 < -0.5 || r.x1 > sc.W + 0.5 || r.y1 > sc.H + 0.5) return k - 5;
-      if (nr && overlap(r, nr)) return k - 5;
+      if (!SP.shape.fits(sc, r)) return k - 5;
       for (const o of others) if (overlap(r, hard(o))) return k - 5;
     }
     return max;
@@ -116,13 +119,24 @@ window.SP = window.SP || {};
   function widestPaths(sc, all) {
     const W = sc.W, H = sc.H;
     const nx = Math.ceil((W + 2 * M) / G), ny = Math.ceil((H + 2 * M) / G), n = nx * ny;
-    const obs = wallRects(sc, M).concat(all.filter(o => !def(o).floor).map(hard));
-    if (notchRect(sc)) obs.push(notchRect(sc));
+    const obs = all.filter(o => !def(o).floor).map(hard);
+    const poly = SP.shape.outline(sc), walls = SP.shape.segments(sc).filter(g => g.op !== 'door');
+    // 문 바깥으로 이어지는 통로
+    const outs = sc.doors.map(d => {
+      const s = d.at - d.w / 2, e = d.at + d.w / 2, c = wallPos(sc, d);
+      if (d.wall === 'b') return { x0: s, y0: c - 5, x1: e, y1: H + M };
+      if (d.wall === 't') return { x0: s, y0: -M, x1: e, y1: c + 5 };
+      if (d.wall === 'l') return { x0: -M, y0: s, x1: c + 5, y1: e };
+      return { x0: c - 5, y0: s, x1: W + M, y1: e };
+    });
     const cx = i => -M + G / 2 + (i % nx) * G, cy = i => -M + G / 2 + Math.floor(i / nx) * G;
     const cap = new Float32Array(n);
     for (let i = 0; i < n; i++) {
       const x = cx(i), y = cy(i);
       let m = 250;
+      const within = SP.shape.inside(poly, x, y);
+      if (!within && !outs.some(r => rdist(x, y, r) === 0)) { cap[i] = 0; continue; }
+      for (const g of walls) { const v = segDist(x, y, g.a[0], g.a[1], g.b[0], g.b[1]); if (v < m) m = v; }
       for (const r of obs) { const v = rdist(x, y, r); if (v < m) { m = v; if (!m) break; } }
       cap[i] = m;
     }
@@ -261,10 +275,8 @@ window.SP = window.SP || {};
     });
     // 방 밖, 겹침, 문
     const solid = all.filter(it => !def(it).floor);
-    const nr = notchRect(sc);
     solid.forEach(it => {
-      const r = hard(it);
-      if (r.x0 < -1 || r.y0 < -1 || r.x1 > sc.W + 1 || r.y1 > sc.H + 1 || (nr && overlap(r, nr))) E(`${nm(it)}이(가) 벽 밖으로 나가 있어요.`, it);
+      if (!SP.shape.fits(sc, hard(it))) E(`${nm(it)}이(가) 벽 밖으로 나가 있어요.`, it);
     });
     for (let i = 0; i < solid.length; i++) for (let j = i + 1; j < solid.length; j++) {
       if (overlap(hard(solid[i]), hard(solid[j]))) { E(`${nm(solid[i])}와(과) ${nm(solid[j])}이(가) 겹쳐요.`, solid[i]); out.bad.add(solid[j]); }
@@ -297,7 +309,9 @@ window.SP = window.SP || {};
     if (sc.rules.includes('bed')) all.filter(it => def(it).kind === 'bed').forEach(it => {
       const d = def(it);
       const dir = rotPt(0, -1, it.rot), hp = wpt(it, 0, -d.d / 2);
-      const wd = dir[1] < 0 ? hp[1] : dir[1] > 0 ? sc.H - hp[1] : dir[0] < 0 ? hp[0] : sc.W - hp[0];
+      const side = dir[1] < 0 ? 't' : dir[1] > 0 ? 'b' : dir[0] < 0 ? 'l' : 'r';
+      const horiz = side === 't' || side === 'b';
+      const wd = Math.abs((horiz ? hp[1] : hp[0]) - SP.shape.edgeAt(sc, side, horiz ? hp[0] : hp[1]));
       if (wd > 15) Wn('침대 머리가 벽에 붙어 있지 않아요. 머리 쪽을 벽에 대면 안정감이 생기고 협탁도 두기 좋아요.', it);
       else Gd('침대 머리가 벽에 붙어 있어요.', it);
       const L = freeDepth(sc, all, it, 'left', ['side']), R = freeDepth(sc, all, it, 'right', ['side']);
@@ -367,7 +381,7 @@ window.SP = window.SP || {};
   }
 
   /* ---------- 그리기 ---------- */
-  const FILL = { bed: 'f-bed', side: 'f-wood', storage: 'f-wood', desk: 'f-wood', sofa: 'f-soft', chair: 'f-soft', ctable: 'f-wood', tv: 'f-dark', rug: 'f-rug', plant: 'f-plant', lamp: 'f-lamp', kitchen: 'f-fix', table: 'f-wood', counter: 'f-dark' };
+  const FILL = { bed: 'f-bed', side: 'f-wood', storage: 'f-wood', desk: 'f-wood', sofa: 'f-soft', chair: 'f-soft', ctable: 'f-wood', tv: 'f-dark', rug: 'f-rug', plant: 'f-plant', lamp: 'f-lamp', art: 'f-dark', pedestal: 'f-bed', bench: 'f-wood', kitchen: 'f-fix', table: 'f-wood', counter: 'f-dark' };
 
   function itemSVG(it, sel, bad, idx) {
     const d = def(it), w = d.w, h = d.d, x = -w / 2, y = -h / 2;
@@ -414,9 +428,12 @@ window.SP = window.SP || {};
     const W = sc.W, H = sc.H, th = 14;
     const vb = `${-M} ${-M} ${W + 2 * M} ${H + 2 * M}`;
     const fs = opt.fs || 14;
-    let s = `<rect class="floor" x="0" y="0" width="${W}" height="${H}"/>`;
+    const poly = SP.shape.outline(sc), path = 'M' + poly.map(p => p.join(' ')).join('L') + 'Z';
+    const clip = 'clip' + (opt.handles ? 'e' : 'v') + (opt.id || '');
+    let s = `<clipPath id="${clip}"><path d="${path}"/></clipPath><path class="floor" d="${path}"/><g clip-path="url(#${clip})">`;
     for (let x = 50; x < W; x += 50) s += `<line class="${x % 100 ? 'g1' : 'g2'}" x1="${x}" y1="0" x2="${x}" y2="${H}"/>`;
     for (let y = 50; y < H; y += 50) s += `<line class="${y % 100 ? 'g1' : 'g2'}" x1="0" y1="${y}" x2="${W}" y2="${y}"/>`;
+    s += '</g>';
     // 선택한 가구의 앞 여유 표시
     if (opt.sel) {
       const d = def(opt.sel);
@@ -429,10 +446,11 @@ window.SP = window.SP || {};
     sc.doors.forEach(d => {
       const z = doorSwing(sc, d), a = d.at - d.w / 2, b = d.at + d.w / 2;
       let p;
-      if (d.wall === 'b') p = `M${a} ${H} L${a} ${H - d.w} A${d.w} ${d.w} 0 0 1 ${b} ${H}`;
-      else if (d.wall === 't') p = `M${a} 0 L${a} ${d.w} A${d.w} ${d.w} 0 0 0 ${b} 0`;
-      else if (d.wall === 'l') p = `M0 ${a} L${d.w} ${a} A${d.w} ${d.w} 0 0 1 0 ${b}`;
-      else p = `M${W} ${a} L${W - d.w} ${a} A${d.w} ${d.w} 0 0 0 ${W} ${b}`;
+      const c = wallPos(sc, d);
+      if (d.wall === 'b') p = `M${a} ${c} L${a} ${c - d.w} A${d.w} ${d.w} 0 0 1 ${b} ${c}`;
+      else if (d.wall === 't') p = `M${a} ${c} L${a} ${c + d.w} A${d.w} ${d.w} 0 0 0 ${b} ${c}`;
+      else if (d.wall === 'l') p = `M${c} ${a} L${c + d.w} ${a} A${d.w} ${d.w} 0 0 1 ${c} ${b}`;
+      else p = `M${c} ${a} L${c - d.w} ${a} A${d.w} ${d.w} 0 0 0 ${c} ${b}`;
       s += `<rect class="swing" x="${z.x0}" y="${z.y0}" width="${z.x1 - z.x0}" height="${z.y1 - z.y0}"/><path class="door" d="${p}"/>`;
       const [tx, ty] = doorIn(sc, d);
       const off = d.wall === 'b' ? [0, 38] : d.wall === 't' ? [0, -26] : d.wall === 'l' ? [-34, 5] : [34, 5];
@@ -450,18 +468,14 @@ window.SP = window.SP || {};
       const e = p.pts[0];
       s += `<circle class="pdot p-${p.st}" cx="${e[0]}" cy="${e[1]}" r="${fs * 0.45}"/>`;
     });
-    // 벽·창
-    wallRects(sc, th).forEach(r => s += `<rect class="wall" x="${r.x0}" y="${r.y0}" width="${r.x1 - r.x0}" height="${r.y1 - r.y0}"/>`);
-    const nr = notchRect(sc);
-    if (nr) s += `<rect class="notch" x="${nr.x0}" y="${nr.y0}" width="${nr.x1 - nr.x0}" height="${nr.y1 - nr.y0}"/>`;
-    sc.wins.forEach(w => {
-      const a = w.at - w.w / 2;
-      let r;
-      if (w.wall === 't') r = [a, -th, w.w, th]; else if (w.wall === 'b') r = [a, H, w.w, th];
-      else if (w.wall === 'l') r = [-th, a, th, w.w]; else r = [W, a, th, w.w];
-      s += `<rect class="win" x="${r[0]}" y="${r[1]}" width="${r[2]}" height="${r[3]}"/>`;
-      if (r[2] > r[3]) s += `<line class="winl" x1="${r[0]}" y1="${r[1] + th / 2}" x2="${r[0] + r[2]}" y2="${r[1] + th / 2}"/>`;
-      else s += `<line class="winl" x1="${r[0] + th / 2}" y1="${r[1]}" x2="${r[0] + th / 2}" y2="${r[1] + r[3]}"/>`;
+    // 벽·창: 외곽선을 따라 바깥으로 두께를 줘요
+    const segs = SP.shape.segments(sc), N = segs.length;
+    const off = (p, n1, n2) => { const k = th / Math.max(0.35, 1 + n1[0] * n2[0] + n1[1] * n2[1]); return [p[0] + (n1[0] + n2[0]) * k, p[1] + (n1[1] + n2[1]) * k]; };
+    segs.forEach((g, i) => {
+      if (g.op === 'door') return;
+      const q = [g.a, g.b, off(g.b, g.n, segs[(i + 1) % N].n), off(g.a, segs[(i + N - 1) % N].n, g.n)];
+      s += `<polygon class="${g.op === 'win' ? 'win' : 'wall'}" points="${q.map(p => p.join(',')).join(' ')}"/>`;
+      if (g.op === 'win') s += `<line class="winl" x1="${g.a[0] + g.n[0] * th / 2}" y1="${g.a[1] + g.n[1] * th / 2}" x2="${g.b[0] + g.n[0] * th / 2}" y2="${g.b[1] + g.n[1] * th / 2}"/>`;
     });
     // 이름표 (회전하지 않게 따로)
     fixed.concat(items).forEach(it => {
@@ -474,11 +488,61 @@ window.SP = window.SP || {};
     });
     s += `<text class="lab mute" x="${W / 2}" y="${-th - 14}" font-size="${fs}" text-anchor="middle">${(W / 100).toFixed(1)} m</text>`;
     s += `<text class="lab mute" x="${-th - 14}" y="${H / 2}" font-size="${fs}" text-anchor="middle" transform="rotate(-90 ${-th - 14} ${H / 2})">${(H / 100).toFixed(1)} m</text>`;
+    // 고른 가구에서 네 벽까지 거리
+    if (opt.sel) {
+      const b = body(opt.sel), mx = (b.x0 + b.x1) / 2, my = (b.y0 + b.y1) / 2;
+      const E = SP.shape.edgeAt;
+      [[E(sc, 'l', my), my, b.x0, my], [b.x1, my, E(sc, 'r', my), my], [mx, E(sc, 't', mx), mx, b.y0], [mx, b.y1, mx, E(sc, 'b', mx)]].forEach(([x0, y0, x1, y1]) => {
+        const len = Math.round(Math.abs(x1 - x0) + Math.abs(y1 - y0));
+        if (len < 5) return;
+        s += `<line class="dimline" x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}"/><text class="lab dimtx" x="${(x0 + x1) / 2}" y="${(y0 + y1) / 2 - 4}" font-size="${fs}" text-anchor="middle">${len}cm</text>`;
+      });
+    }
+    // 끌어서 바꾸는 손잡이
+    if (opt.handles) {
+      const u = fs / 12; // 화면의 1px
+      const bar = (h, x, y, vert) => {
+        const w = (vert ? 10 : 46) * u, hh = (vert ? 46 : 10) * u;
+        s += `<g class="hd ${vert ? 'ew' : 'ns'}" data-h="${h}"><rect class="hit" x="${x - (vert ? 15 : 30) * u}" y="${y - (vert ? 30 : 15) * u}" width="${(vert ? 30 : 60) * u}" height="${(vert ? 60 : 30) * u}"/><rect class="grip" x="${x - w / 2}" y="${y - hh / 2}" width="${w}" height="${hh}" rx="${5 * u}"/></g>`;
+      };
+      // 문·창과 겹치지 않는 자리를 골라요
+      const free = (wall, len) => {
+        const ops = sc.doors.concat(sc.wins).filter(o => o.wall === wall);
+        return [0.5, 0.18, 0.82, 0.32, 0.68, 0.08, 0.92].map(t => t * len).find(p => ops.every(o => Math.abs(p - o.at) > o.w / 2 + 28 * u)) || len * 0.08;
+      };
+      if (!sc.v) {
+        bar('wl', 0, free('l', H), true); bar('wr', W, free('r', H), true);
+        bar('wt', free('t', W), 0, false); bar('wb', free('b', W), H, false);
+      }
+      const op = (o, h) => {
+        const p = doorIn(sc, { wall: o.wall, at: o.at });
+        s += `<g class="hd mv" data-h="${h}"><circle class="hit" cx="${p[0]}" cy="${p[1]}" r="${18 * u}"/><circle class="knob" cx="${p[0]}" cy="${p[1]}" r="${8 * u}"/></g>`;
+      };
+      sc.doors.forEach((o, i) => op(o, 'd' + i));
+      sc.wins.forEach((o, i) => op(o, 'w' + i));
+      const nr = notchRect(sc);
+      const corner = (h, x, y) => { s += `<g class="hd mv" data-h="${h}"><circle class="hit" cx="${x}" cy="${y}" r="${20 * u}"/><rect class="grip" x="${x - 8 * u}" y="${y - 8 * u}" width="${16 * u}" height="${16 * u}" rx="${3 * u}"/></g>`; };
+      if (sc.v) {
+        const v = sc.v, n = v.length;
+        v.forEach((p, i) => {
+          const q = v[(i + 1) % n], L = Math.hypot(q.x - p.x, q.y - p.y) || 1, nx = (q.y - p.y) / L, ny = -(q.x - p.x) / L, b = p.b || 0;
+          const at = t => [p.x + (q.x - p.x) * t + nx * 4 * t * (1 - t) * b, p.y + (q.y - p.y) * t + ny * 4 * t * (1 - t) * b];
+          const m = at(0.5);
+          s += `<g class="hd mv curve" data-h="e${i}"><circle class="hit" cx="${m[0]}" cy="${m[1]}" r="${14 * u}"/><circle class="bend" cx="${m[0]}" cy="${m[1]}" r="${7 * u}"/></g>`;
+          if (L > 100) { const a = at(0.25); s += `<g class="hd add" data-h="a${i}"><circle class="hit" cx="${a[0]}" cy="${a[1]}" r="${12 * u}"/><circle class="plus" cx="${a[0]}" cy="${a[1]}" r="${8 * u}"/><path class="plusl" d="M${a[0] - 5 * u} ${a[1]}h${10 * u}M${a[0]} ${a[1] - 5 * u}v${10 * u}"/></g>`; }
+        });
+        v.forEach((p, i) => { corner('v' + i, p.x, p.y); });
+      }
+      else [['tl', 0, 0], ['tr', W, 0], ['bl', 0, H], ['br', W, H]].forEach(([c, x, y]) => {
+        if (nr && sc.notch.c === c) corner('c' + c, c[1] === 'l' ? nr.x1 : nr.x0, c[0] === 't' ? nr.y1 : nr.y0);
+        else corner('c' + c, x, y);
+      });
+    }
     return { vb, body: s };
   }
 
   /* ---------- 화면 ---------- */
-  const st = { scen: 0, layouts: {}, rooms: {}, sel: -1, showPaths: true, example: false, view3d: false, undo: {}, last: null };
+  const st = { scen: 0, layouts: {}, rooms: {}, sel: -1, showPaths: true, example: false, view3d: false, undo: {}, last: null, plan: {}, alts: {}, notes: {} };
   let svg, drag = null;
 
   // 사용자가 바꾼 크기·구조를 덮어쓴 공간
@@ -486,15 +550,55 @@ window.SP = window.SP || {};
     const b = SP.SCEN[i], r = st.rooms[b.id];
     if (useBase || !r) return b;
     const s = Object.assign({}, b, r);
-    s.fixed = b.fixed.map(f => Object.assign({}, f, f.ax === 'r' ? { x: s.W - (b.W - f.x) } : {}));
+    if (r.v) delete s.notch;
+    s.fixed = b.fixed.map((f, n) => {
+      const o = Object.assign({}, f, f.ax === 'r' ? { x: s.W - (b.W - f.x) } : {}, r.fx && r.fx[n] ? r.fx[n] : {});
+      const q = hard(o);
+      if (q.x1 > s.W) o.x -= q.x1 - s.W; if (q.y1 > s.H) o.y -= q.y1 - s.H;
+      pushIn(s, o);
+      return o;
+    });
     return s;
+  }
+  // 방 밖으로 나간 가구는 가운데 쪽으로 조금씩 데려와요
+  function pushIn(s, it) {
+    if (def(it).floor) return;
+    const p = SP.shape.outline(s), cx = p.reduce((a, q) => a + q[0], 0) / p.length, cy = p.reduce((a, q) => a + q[1], 0) / p.length;
+    for (let i = 0; i < 150 && !SP.shape.fits(s, hard(it), 0.5); i++) {
+      const dx = cx - it.x, dy = cy - it.y, L = Math.hypot(dx, dy);
+      if (L < 5) break;
+      it.x = Math.round((it.x + dx / L * 5) * 10) / 10; it.y = Math.round((it.y + dy / L * 5) * 10) / 10;
+    }
   }
   const sc = () => scenFor(st.scen, st.example);
   const items = () => st.example ? SP.SCEN[st.scen].example : (st.layouts[sc().id] || (st.layouts[sc().id] = []));
   const clone = a => a.map(o => Object.assign({}, o));
-  function pushUndo() {
+  const snap = () => ({ l: clone(items()), r: st.rooms[sc().id] ? JSON.parse(JSON.stringify(st.rooms[sc().id])) : null });
+  function pushUndo(v) {
     const k = sc().id, u = st.undo[k] || (st.undo[k] = []);
-    u.push(clone(items())); if (u.length > 40) u.shift();
+    u.push(v || snap()); if (u.length > 40) u.shift();
+  }
+  function undo() {
+    const k = sc().id, u = st.undo[k];
+    if (!u || !u.length) return;
+    const v = u.pop();
+    st.layouts[k] = v.l;
+    if (v.r) st.rooms[k] = v.r; else delete st.rooms[k];
+    st.sel = -1; reKey = ''; render(true);
+  }
+  // 지금 공간을 바꿀 수 있는 사본으로 만들어요
+  function ensureRoom() {
+    const s = sc();
+    return st.rooms[s.id] || (st.rooms[s.id] = JSON.parse(JSON.stringify(Object.assign({ W: s.W, H: s.H, doors: s.doors, wins: s.wins }, s.notch ? { notch: s.notch } : {}, s.v ? { v: s.v } : {}))));
+  }
+  // 예시를 보다가 끌면 내 배치로 가져와서 이어서 고쳐요
+  function adoptExample() {
+    const b = SP.SCEN[st.scen];
+    st.example = false;
+    pushUndo();
+    st.layouts[b.id] = clone(b.example);
+    delete st.rooms[b.id];
+    reKey = '';
   }
 
   function fontSize() {
@@ -509,12 +613,16 @@ window.SP = window.SP || {};
     const ev = st.last;
     const v3 = document.getElementById('v3d');
     svg.toggleAttribute('hidden', !!st.view3d); v3.hidden = !st.view3d;
-    if (st.view3d) { if (!drag && SP.three && document.body.dataset.tab === 'layout') SP.three.show(v3, { sc: s, items: list, colors: SP.color.st.s, bg: getComputedStyle(v3).backgroundColor }); }
+    if (st.view3d) { if (!drag && SP.three && document.body.dataset.tab === 'layout') SP.three.show(v3, { sc: s, items: list, colors: SP.color.st.s, bg: getComputedStyle(v3).backgroundColor, drag: drag3d, example: st.example }); }
     else {
-      const r = planSVG(s, list, { sel: selIt, bad: ev.bad, paths: st.showPaths && !drag ? ev.paths : null, fs: fontSize() });
-      svg.setAttribute('viewBox', r.vb);
+      const r = planSVG(s, list, { sel: selIt, bad: ev.bad, paths: st.showPaths && !drag ? ev.paths : null, fs: drag && drag.fs ? drag.fs : fontSize(), handles: !st.example });
+      // 벽을 끄는 동안에는 화면 배율을 고정해서 손을 그대로 따라오게 해요
+      svg.setAttribute('viewBox', drag && drag.vb ? `${drag.vb[0] + (drag.side.includes('l') ? s.W - drag.W : 0)} ${drag.vb[1] + (drag.side.includes('t') ? s.H - drag.H : 0)} ${drag.vb[2]} ${drag.vb[3]}` : r.vb);
       svg.innerHTML = r.body;
     }
+    const m2 = SP.shape.area(s) / 10000;
+    renderShape(s);
+    document.getElementById('areaInfo').textContent = `${(s.W / 100).toFixed(1)} × ${(s.H / 100).toFixed(1)}m · 면적 ${m2.toFixed(1)}㎡ (약 ${(m2 / 3.3058).toFixed(1)}평)`;
     if (!drag) { renderSide(ev); SP.save && SP.save(); }
   }
 
@@ -528,8 +636,9 @@ window.SP = window.SP || {};
       return `<button type="button" class="libbtn" data-k="${k}" ${st.example ? 'disabled' : ''}><b>${d.n}</b><span>${d.w}×${d.d}</span></button>`;
     }).join('');
     const scEl = document.getElementById('score');
-    scEl.textContent = ev.score;
-    document.getElementById('verdict').textContent = st.example ? '예시 배치예요' : ev.score >= 90 ? '아주 좋아요' : ev.score >= 75 ? '좋아요. 조금만 다듬어 봐요' : ev.score >= 50 ? '고칠 곳이 몇 군데 있어요' : '다시 배치해 봐요';
+    const blank = !s.req.length && !items().length;
+    scEl.textContent = blank ? '–' : ev.score;
+    document.getElementById('verdict').textContent = st.example ? '예시 배치예요' : blank ? '가구를 놓아 보세요' : ev.score >= 90 ? '아주 좋아요' : ev.score >= 75 ? '좋아요. 조금만 다듬어 봐요' : ev.score >= 50 ? '고칠 곳이 몇 군데 있어요' : '다시 배치해 봐요';
     document.getElementById('meter').style.width = ev.score + '%';
     const li = (arr, cls) => arr.map(m => `<li class="${cls}" ${m.it && !m.it.fixed && !st.example ? `data-sel="${items().indexOf(m.it)}"` : ''}>${m.t}</li>`).join('');
     document.getElementById('fix').innerHTML = li(ev.err, 'err') + li(ev.warn, 'warn') || '<li class="none">고칠 점이 없어요.</li>';
@@ -547,12 +656,17 @@ window.SP = window.SP || {};
     document.getElementById('v3dBtn').textContent = st.view3d ? '평면으로' : '3D로 보기';
     document.getElementById('hint2d').hidden = st.view3d;
     document.getElementById('hint3d').hidden = !st.view3d;
+    const cur = st.plan[s.id] || 'A';
+    document.querySelectorAll('[data-plan]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.plan === cur); b.disabled = st.example; });
+    const note = st.notes[s.id] || {};
+    ['c', 'w', 's'].forEach(k => { const e = document.getElementById('note-' + k); if (document.activeElement !== e) e.value = note[k] || ''; });
     const selIt = st.example ? null : items()[st.sel];
     const sp = document.getElementById('selPanel');
-    if (selIt && !st.view3d) {
+    if (selIt) {
       const d = def(selIt);
       sp.hidden = false;
-      document.getElementById('selName').textContent = `${d.n} ${d.w}×${d.d}cm`;
+      document.getElementById('selName').textContent = d.n;
+      [['iw', d.w], ['id', d.d], ['ih', selIt.h || SP.defH(selIt.k)]].forEach(([id, v]) => { const e = document.getElementById(id); if (document.activeElement !== e) e.value = v; });
     } else sp.hidden = true;
     document.querySelectorAll('.scen').forEach((b, i) => b.setAttribute('aria-pressed', i === st.scen));
     ['undoBtn', 'resetBtn'].forEach(id => document.getElementById(id).disabled = st.example);
@@ -573,6 +687,7 @@ window.SP = window.SP || {};
     r = hard(it);
     if (r.x0 < 12) it.x -= r.x0; else if (s.W - r.x1 < 12) it.x += s.W - r.x1;
     if (r.y0 < 12) it.y -= r.y0; else if (s.H - r.y1 < 12) it.y += s.H - r.y1;
+    pushIn(s, it);
   }
 
   function addItem(k) {
@@ -580,12 +695,11 @@ window.SP = window.SP || {};
     pushUndo();
     const s = sc(), list = items(), it = { k, x: s.W / 2, y: s.H / 2, rot: 0 };
     const all = s.fixed.map(f => Object.assign({ fixed: 1 }, f)).concat(list).filter(o => !def(o).floor);
-    const nr = notchRect(s);
     if (!def(it).floor) {
       outer: for (let y = 40; y < s.H; y += 20) for (let x = 40; x < s.W; x += 20) {
         it.x = x; it.y = y; const r = hard(it);
-        if (r.x0 < 0 || r.y0 < 0 || r.x1 > s.W || r.y1 > s.H) continue;
-        if (!all.some(o => overlap(r, hard(o))) && !(nr && overlap(r, nr))) break outer;
+        if (!SP.shape.fits(s, r)) continue;
+        if (!all.some(o => overlap(r, hard(o)))) break outer;
         it.x = s.W / 2; it.y = s.H / 2;
       }
     }
@@ -594,7 +708,7 @@ window.SP = window.SP || {};
   }
   function rotateSel() { const it = items()[st.sel]; if (!it || st.example) return; pushUndo(); it.rot = (it.rot + 90) % 360; clampSnap(it); render(true); }
   function delSel() { if (st.example || !items()[st.sel]) return; pushUndo(); items().splice(st.sel, 1); st.sel = -1; render(true); }
-  function dupSel() { const it = items()[st.sel]; if (!it || st.example) return; addItem(it.k); const n = items()[st.sel]; n.rot = it.rot; clampSnap(n); render(true); }
+  function dupSel() { const it = items()[st.sel]; if (!it || st.example) return; addItem(it.k); const n = items()[st.sel]; n.rot = it.rot; ['w', 'd', 'h'].forEach(k => { if (it[k]) n[k] = it[k]; }); clampSnap(n); render(true); }
 
   /* ---------- 공간 크기·구조 바꾸기 ---------- */
   const WALLN = [['t', '위'], ['b', '아래'], ['l', '왼쪽'], ['r', '오른쪽']];
@@ -610,7 +724,7 @@ window.SP = window.SP || {};
     reKey = key;
     const d = s.doors[0], w = s.wins[0], n = s.notch || { c: '', w: 200, h: 200 };
     const rng = (id, min, max, step, v, unit) => `<input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${v}"><output id="${id}o">${v}${unit}</output>`;
-    box.innerHTML = `<fieldset ${st.example ? 'disabled' : ''}>
+    box.innerHTML = `<fieldset class="${s.v ? 'free' : ''}" ${st.example ? 'disabled' : ''}>
       ${st.example ? '<p class="note">예시는 원래 크기로 보여요. 내 배치로 돌아가면 바꿀 수 있어요.</p>' : ''}
       <label>가로 ${rng('reW', 200, 1200, 10, s.W, 'cm')}</label>
       <label>세로 ${rng('reH', 200, 1200, 10, s.H, 'cm')}</label>
@@ -625,6 +739,86 @@ window.SP = window.SP || {};
       <button type="button" id="reReset" class="ghost">원래 크기·구조로</button>
     </fieldset>`;
   }
+  /* ---------- 자유 모양 ---------- */
+  let vsel = -1;
+  // 점들이 (0,0)에서 시작하게 맞추고, 문·창·가구도 같이 옮겨요
+  function normalize(r, list, fx) {
+    let o = SP.shape.outline(r);
+    const x0 = Math.min(...o.map(p => p[0]), ...r.v.map(p => p.x)), y0 = Math.min(...o.map(p => p[1]), ...r.v.map(p => p.y));
+    r.v.forEach(p => { p.x = Math.round(p.x - x0); p.y = Math.round(p.y - y0); });
+    o = SP.shape.outline(r);
+    r.W = Math.round(Math.max(...o.map(p => p[0]))); r.H = Math.round(Math.max(...o.map(p => p[1])));
+    r.doors.concat(r.wins).forEach(q => { q.at -= (q.wall === 't' || q.wall === 'b') ? x0 : y0; });
+    list.forEach(it => { it.x -= x0; it.y -= y0; });
+    (fx || []).forEach(f => { f.x -= x0; f.y -= y0; });
+    fitOpenings(r);
+  }
+  const okShape = r => r.W >= 200 && r.W <= 1200 && r.H >= 200 && r.H <= 1200 && !SP.shape.crosses(r) && SP.shape.area(r) >= 30000;
+  // 지금 모양을 바꾸고 한 번에 되돌릴 수 있게 저장해요
+  function editShape(change) {
+    if (st.example) return;
+    const before = snap(), s = sc(), r = JSON.parse(JSON.stringify(ensureRoom()));
+    if (!r.v) r.v = SP.shape.base(s).map(p => Object.assign({}, p));
+    delete r.notch;
+    const list = clone(items()), fx = s.fixed.map(f => ({ x: f.x, y: f.y, rot: f.rot }));
+    change(r);
+    normalize(r, list, fx);
+    if (!okShape(r)) { if (before.r) st.rooms[s.id] = before.r; else delete st.rooms[s.id]; flash('벽이 꼬이거나 너무 작아져서 바꾸지 않았어요.'); reKey = ''; render(false); return; }
+    if (fx.length) r.fx = fx;
+    st.rooms[s.id] = r; st.layouts[s.id] = list;
+    items().forEach(clampSnap);
+    pushUndo(before); reKey = ''; render(true);
+  }
+  function flash(t) { const e = document.getElementById('shapeMsg'); e.textContent = t; setTimeout(() => { if (e.textContent === t) e.textContent = ''; }, 3000); }
+  function renderShape(s) {
+    const box = document.getElementById('shapeBox');
+    box.hidden = st.example || st.view3d;
+    const free = !!s.v;
+    document.getElementById('freeBtn').setAttribute('aria-pressed', free);
+    if (vsel >= (s.v || []).length) vsel = -1;
+    const rad = document.getElementById('radAll');
+    if (document.activeElement !== rad) rad.value = Math.max(0, ...(s.v || []).map(p => Math.min(p.r || 0, 200)));
+    document.getElementById('radAllO').textContent = rad.value + 'cm';
+    const one = document.getElementById('vtx');
+    one.hidden = !free || vsel < 0;
+    if (!one.hidden) {
+      const e = document.getElementById('radOne');
+      if (document.activeElement !== e) e.value = Math.min(s.v[vsel].r || 0, 300);
+      document.getElementById('radOneO').textContent = e.value + 'cm';
+      document.getElementById('vDel').disabled = s.v.length <= 3;
+    }
+  }
+  // 슬라이더를 끄는 동안은 한 번의 되돌리기로 묶어요
+  let radBefore = null;
+  function setRadius(value, idx) {
+    if (st.example) return;
+    const s = sc();
+    if (!radBefore) radBefore = snap();
+    const r = ensureRoom();
+    if (!r.v) r.v = SP.shape.base(s).map(p => Object.assign({}, p));
+    delete r.notch;
+    r.v.forEach((p, i) => { if (idx < 0 || i === idx) { p.r = +value; if (+value) { delete p.b; delete r.v[(i + r.v.length - 1) % r.v.length].b; } } });
+    reKey = ''; render(true);
+  }
+  function endRadius() {
+    if (!radBefore) return;
+    items().forEach(clampSnap);
+    pushUndo(radBefore); radBefore = null; render(true);
+  }
+  function initShape() {
+    document.getElementById('freeBtn').onclick = () => {
+      if (sc().v) { vsel = -1; editShape(r => { r.v = SP.shape.PRESETS[0][2](r.W, r.H); }); }
+      else editShape(() => {});
+    };
+    const pre = document.getElementById('presetsShape');
+    pre.innerHTML = SP.shape.PRESETS.map(p => `<button type="button" data-shape="${p[0]}">${p[1]}</button>`).join('');
+    pre.onclick = e => { const b = e.target.closest('[data-shape]'); if (!b) return; vsel = -1; const p = SP.shape.PRESETS.find(x => x[0] === b.dataset.shape); editShape(r => { r.v = p[2](r.W, r.H); }); };
+    const all = document.getElementById('radAll'), one = document.getElementById('radOne');
+    all.oninput = () => setRadius(all.value, -1); all.onchange = endRadius;
+    one.oninput = () => setRadius(one.value, vsel); one.onchange = endRadius;
+    document.getElementById('vDel').onclick = () => { const i = vsel; vsel = -1; editShape(r => { if (r.v.length > 3) { r.v.splice(i, 1); delete r.v[(i + r.v.length - 1) % r.v.length].b; } }); };
+  }
+
   function readRoom() {
     const base = SP.SCEN[st.scen], v = id => document.getElementById(id);
     const W = +v('reW').value, H = +v('reH').value;
@@ -632,9 +826,14 @@ window.SP = window.SP || {};
     const door = place(v('reDW').value, +v('reD').value, base.doors[0].w);
     const wins = [];
     if (v('reWW').value) wins.push(place(v('reWW').value, +v('reWp').value, +v('reWs').value));
-    base.wins.slice(1).forEach(o => { const L = (o.wall === 't' || o.wall === 'b') ? W : H; if (L > o.w + 20) wins.push(Object.assign({}, o, { at: Math.min(Math.max(o.at, o.w / 2), L - o.w / 2) })); });
+    sc().wins.slice(1).forEach(o => { const L = (o.wall === 't' || o.wall === 'b') ? W : H; if (L > o.w + 20) wins.push(Object.assign({}, o, { at: Math.min(Math.max(o.at, o.w / 2), L - o.w / 2) })); });
     const room = { W, H, doors: [door], wins };
-    if (v('reN').value) room.notch = { c: v('reN').value, w: +v('reNW').value, h: +v('reNH').value };
+    const cur = sc();
+    if (cur.v) {
+      const kx = W / cur.W, ky = H / cur.H;
+      room.v = cur.v.map(p => Object.assign({}, p, { x: Math.round(p.x * kx), y: Math.round(p.y * ky) }));
+    } else if (v('reN').value) room.notch = { c: v('reN').value, w: +v('reNW').value, h: +v('reNH').value };
+    if (st.rooms[base.id] && st.rooms[base.id].fx) room.fx = st.rooms[base.id].fx;
     st.rooms[base.id] = room;
   }
   let reTimer = 0;
@@ -649,7 +848,147 @@ window.SP = window.SP || {};
     reTimer = setTimeout(() => { reKey = sc().id + st.example + JSON.stringify(st.rooms[sc().id] || 0); render(true); }, st.view3d ? 120 : 30);
   }
 
+  const cl = (v, a, b) => Math.max(a, Math.min(b, v));
+  const step = v => Math.round(v / 10) * 10;
+  function fitOpenings(r) {
+    r.doors.concat(r.wins).forEach(o => {
+      const L = (o.wall === 't' || o.wall === 'b') ? r.W : r.H;
+      o.w = Math.min(o.w, L - 20);
+      o.at = cl(o.at, o.w / 2, L - o.w / 2);
+    });
+  }
+  function startRoomDrag(e, h) {
+    const p = svgPt(e), s = sc(), vb = svg.getAttribute('viewBox').split(' ').map(Number);
+    const side = h[0] === 'w' && isNaN(h[1]) ? h[1] : h[0] === 'c' ? h.slice(1) : '';
+    if (h[0] === 'v') vsel = +h.slice(1);
+    const before = snap();
+    ensureRoom();
+    drag = { h, p, m: svg.getScreenCTM().inverse(), fs: fontSize(), W: s.W, H: s.H, side, before, moved: false,
+      room: JSON.parse(JSON.stringify(st.rooms[s.id])), items: clone(items()), fx: s.fixed.map(f => ({ x: f.x, y: f.y, rot: f.rot })) };
+    // 벽·모서리를 끌 때만 배율을 고정해요
+    if (/^(w[lrtb]|c|v|e)/.test(h)) drag.vb = vb;
+  }
+  function moveRoom(e) {
+    const q = svg.createSVGPoint(); q.x = e.clientX; q.y = e.clientY;
+    const p = q.matrixTransform(drag.m), dx = p.x - drag.p[0], dy = p.y - drag.p[1];
+    const b = SP.SCEN[st.scen], r = JSON.parse(JSON.stringify(drag.room)), h = drag.h;
+    const list = items();
+    const resize = side => {
+      let sx = 0, sy = 0;
+      if (side === 'r') r.W = cl(step(drag.W + dx), 200, 1200);
+      if (side === 'b') r.H = cl(step(drag.H + dy), 200, 1200);
+      if (side === 'l') { r.W = cl(step(drag.W - dx), 200, 1200); sx = r.W - drag.W; }
+      if (side === 't') { r.H = cl(step(drag.H - dy), 200, 1200); sy = r.H - drag.H; }
+      return [sx, sy];
+    };
+    if (h[0] === 'v' || h[0] === 'e') {
+      const i = +h.slice(1);
+      if (h[0] === 'v') {
+        r.v[i].x = cl(step(drag.room.v[i].x + dx), -600, 1800); r.v[i].y = cl(step(drag.room.v[i].y + dy), -600, 1800);
+      } else {
+        const a = r.v[i], c = r.v[(i + 1) % r.v.length], L = Math.hypot(c.x - a.x, c.y - a.y) || 1;
+        const off = ((p.x - (a.x + c.x) / 2) * (c.y - a.y) - (p.y - (a.y + c.y) / 2) * (c.x - a.x)) / L;
+        a.b = Math.abs(off) < 12 ? 0 : cl(step(off), -400, 400);
+        if (a.b) { delete a.r; delete c.r; } else delete a.b;
+      }
+      // 끄는 동안에는 좌표를 그대로 두고, 손을 떼면 (0,0)에 맞춰요
+      const o = SP.shape.outline(r);
+      r.W = Math.max(...o.map(q => q[0])); r.H = Math.max(...o.map(q => q[1]));
+      if (SP.shape.crosses(r)) return;
+    } else if (h[0] === 'c') {
+      // 모서리를 안쪽으로 끌면 그만큼 꺾여요 (ㄱ자)
+      const c = h.slice(1), W = drag.W, H = drag.H;
+      const n0 = drag.room.notch && drag.room.notch.c === c ? drag.room.notch : null;
+      const w = step((n0 ? n0.w : 0) + (c[1] === 'l' ? dx : -dx)), hh = step((n0 ? n0.h : 0) + (c[0] === 't' ? dy : -dy));
+      if (w >= 50 && hh >= 50) r.notch = { c, w: Math.min(w, W - 100), h: Math.min(hh, H - 100) };
+      else if (n0 || !r.notch) delete r.notch;
+    } else if (h[0] === 'w' && isNaN(h[1])) {
+      const [sx, sy] = resize(h[1]);
+      // 왼쪽·위쪽 벽을 밀면 안의 것들은 제자리에 있게 같이 옮겨요
+      r.doors.concat(r.wins).forEach(o => { o.at += (o.wall === 't' || o.wall === 'b') ? sx : sy; });
+      list.forEach((it, i) => { it.x = drag.items[i].x + sx; it.y = drag.items[i].y + sy; });
+      if (b.fixed.length) r.fx = drag.fx.map(f => ({ x: f.x + sx, y: f.y + sy, rot: f.rot }));
+      fitOpenings(r);
+    } else {
+      // 문·창: 가장 가까운 벽을 따라 움직여요
+      const o = (h[0] === 'd' ? r.doors : r.wins)[+h.slice(1)];
+      const near = [['t', Math.abs(p.y)], ['b', Math.abs(p.y - r.H)], ['l', Math.abs(p.x)], ['r', Math.abs(p.x - r.W)]].sort((a, z) => a[1] - z[1])[0][0];
+      o.wall = near;
+      o.at = step((near === 't' || near === 'b') ? p.x : p.y);
+      fitOpenings(r);
+    }
+    st.rooms[b.id] = r;
+    drag.moved = true;
+    render(true);
+  }
+  function endRoomDrag() {
+    const moved = drag.moved, before = drag.before;
+    drag = null;
+    if (!moved) { const k = sc().id; if (before.r) st.rooms[k] = before.r; else delete st.rooms[k]; render(false); return; }
+    const id = SP.SCEN[st.scen].id, r = st.rooms[id];
+    if (r.v) {
+      const fx = r.fx || sc().fixed.map(f => ({ x: f.x, y: f.y, rot: f.rot }));
+      normalize(r, items(), fx);
+      if (fx.length) r.fx = fx;
+      if (!okShape(r)) {
+        if (before.r) st.rooms[id] = before.r; else delete st.rooms[id];
+        st.layouts[id] = before.l; flash('너무 크거나 작아져서 바꾸지 않았어요.'); reKey = ''; render(true); return;
+      }
+    }
+    // 줄어든 공간 밖으로 나간 가구는 안으로 데려와요
+    items().forEach(clampSnap);
+    pushUndo(before);
+    reKey = '';
+    render(true);
+  }
+  function moveFixed(n, x, y) {
+    const r = ensureRoom(), s = sc();
+    if (!r.fx) r.fx = s.fixed.map(f => ({ x: f.x, y: f.y, rot: f.rot }));
+    const o = { k: s.fixed[n].k, x, y, rot: r.fx[n].rot };
+    clampSnap(o);
+    r.fx[n] = { x: o.x, y: o.y, rot: o.rot };
+  }
+
+  function switchPlan(p) {
+    const id = SP.SCEN[st.scen].id, cur = st.plan[id] || 'A';
+    if (st.example || p === cur) return;
+    const alts = st.alts[id] || (st.alts[id] = {});
+    alts[cur] = snap();
+    // 처음 여는 안은 지금 배치를 복사해서 시작해요
+    const next = JSON.parse(JSON.stringify(alts[p] || alts[cur]));
+    st.layouts[id] = next.l;
+    if (next.r) st.rooms[id] = next.r; else delete st.rooms[id];
+    st.plan[id] = p; st.undo[id] = []; st.sel = -1; reKey = ''; render(true);
+  }
+  function resizeSel(key, input) {
+    const it = items()[st.sel]; if (!it || st.example) return;
+    const v = Math.round(Math.max(+input.min, Math.min(+input.max, +input.value || 0)));
+    pushUndo(); it[key] = v; input.value = v; clampSnap(it); render(true);
+  }
+  function makeBoard() {
+    const s = sc(), list = items(), ev = evaluate(s, list), note = st.notes[s.id] || {};
+    const r = planSVG(s, list, { id: 'b', fs: Math.max(14, Math.max(s.W, s.H) / 40) });
+    const count = {};
+    list.forEach(it => { const n = def(it).n; count[n] = (count[n] || 0) + 1; });
+    const b = document.getElementById('board');
+    b.innerHTML = `<div class="in"><button type="button" id="boardX">닫기</button><h2></h2><p class="meta"></p><div class="two"><svg class="planimg" viewBox="${r.vb}" role="img" aria-label="평면">${r.body}</svg><img id="boardImg" alt="3D 보기" hidden></div><dl></dl></div>`;
+    b.querySelector('h2').textContent = `${s.n} · ${st.example ? '예시' : (st.plan[s.id] || 'A') + '안'}`;
+    b.querySelector('.meta').textContent = document.getElementById('areaInfo').textContent + ` · 점수 ${!s.req.length && !list.length ? '–' : ev.score}`;
+    const dl = b.querySelector('dl');
+    [['콘셉트', note.c], ['사용자', note.w], ['핵심 장면', note.s], ['가구', Object.entries(count).map(([k, v]) => k + ' ' + v).join(', ')]].forEach(([k, v]) => {
+      const dt = document.createElement('dt'), dd = document.createElement('dd');
+      dt.textContent = k; dd.textContent = v || '(아직 없음)'; dl.append(dt, dd);
+    });
+    b.hidden = false;
+    document.getElementById('boardX').onclick = () => { b.hidden = true; };
+    SP.three.shot({ sc: s, items: list, colors: SP.color.st.s }).then(url => { const img = document.getElementById('boardImg'); if (img && url) { img.src = url; img.hidden = false; } });
+  }
+
   function init() {
+    document.querySelectorAll('[data-plan]').forEach(b => { b.onclick = () => switchPlan(b.dataset.plan); });
+    ['iw', 'id', 'ih'].forEach(id => { const e = document.getElementById(id); e.onchange = () => resizeSel(id[1], e); });
+    ['c', 'w', 's'].forEach(k => { document.getElementById('note-' + k).oninput = e => { const id = SP.SCEN[st.scen].id; (st.notes[id] || (st.notes[id] = {}))[k] = e.target.value; SP.save && SP.save(); }; });
+    document.getElementById('boardBtn').onclick = makeBoard;
     svg = document.getElementById('plan');
     const re = document.getElementById('roomEdit');
     re.addEventListener('input', onRoomInput);
@@ -659,13 +998,13 @@ window.SP = window.SP || {};
     document.getElementById('scens').innerHTML = SP.SCEN.map((s, i) => `<button type="button" class="scen" data-s="${i}">${s.n}</button>`).join('');
     document.getElementById('scens').addEventListener('click', e => {
       const b = e.target.closest('.scen'); if (!b) return;
-      st.scen = +b.dataset.s; st.sel = -1; st.example = false; render(true);
+      st.scen = +b.dataset.s; vsel = -1; st.sel = -1; st.example = false; render(true);
     });
     document.getElementById('lib').addEventListener('click', e => { const b = e.target.closest('.libbtn'); if (b) addItem(b.dataset.k); });
     document.getElementById('rotBtn').onclick = rotateSel;
     document.getElementById('delBtn').onclick = delSel;
     document.getElementById('dupBtn').onclick = dupSel;
-    document.getElementById('undoBtn').onclick = () => { const u = st.undo[sc().id]; if (u && u.length) { st.layouts[sc().id] = u.pop(); st.sel = -1; render(true); } };
+    document.getElementById('undoBtn').onclick = undo;
     document.getElementById('resetBtn').onclick = () => { pushUndo(); st.layouts[sc().id] = []; st.sel = -1; render(true); };
     document.getElementById('pathBtn').onclick = () => { st.showPaths = !st.showPaths; render(false); };
     document.getElementById('exBtn').onclick = () => { st.example = !st.example; st.sel = -1; render(true); };
@@ -675,41 +1014,65 @@ window.SP = window.SP || {};
       const i = +l.dataset.sel; if (i >= 0) { st.sel = i; render(false); }
     });
     svg.addEventListener('pointerdown', e => {
-      if (st.example) return;
-      const g = e.target.closest('.item');
-      if (!g || g.classList.contains('fixed')) { st.sel = -1; render(false); return; }
-      const i = +g.dataset.i, it = items()[i];
+      const hd = e.target.closest('.hd');
+      if (hd && hd.dataset.h[0] === 'a' && !st.example) {
+        const i = +hd.dataset.h.slice(1);
+        vsel = i + 1; st.sel = -1;
+        editShape(r => {
+          const a = r.v[i], c = r.v[(i + 1) % r.v.length];
+          delete a.b;
+          r.v.splice(i + 1, 0, { x: Math.round((a.x + c.x) / 2), y: Math.round((a.y + c.y) / 2) });
+        });
+        return;
+      }
+      if (hd && !st.example) { st.sel = -1; startRoomDrag(e, hd.dataset.h); svg.setPointerCapture(e.pointerId); return; }
+      let g = e.target.closest('.item');
+      if (!g) { st.sel = -1; render(false); return; }
+      const key = g.dataset.i;
+      if (st.example) adoptExample();
       const [px, py] = svgPt(e);
-      st.sel = i;
-      drag = { it, ox: px - it.x, oy: py - it.y, moved: false, before: clone(items()) };
+      if (key[0] === 'f') {
+        const n = +key.slice(1), f = sc().fixed[n];
+        st.sel = -1;
+        drag = { fix: n, ox: px - f.x, oy: py - f.y, moved: false, before: snap() };
+      } else {
+        const i = +key, it = items()[i];
+        st.sel = i;
+        drag = { it, ox: px - it.x, oy: py - it.y, moved: false, before: snap() };
+      }
       svg.setPointerCapture(e.pointerId);
-      render(false);
+      render(true);
     });
     svg.addEventListener('pointermove', e => {
       if (!drag) return;
+      if (drag.h) { moveRoom(e); return; }
       const [px, py] = svgPt(e);
+      if (drag.fix !== undefined) { moveFixed(drag.fix, px - drag.ox, py - drag.oy); drag.moved = true; render(true); return; }
       drag.it.x = px - drag.ox; drag.it.y = py - drag.oy; drag.moved = true;
       clampSnap(drag.it);
       render(false);
     });
     const end = () => {
       if (!drag) return;
+      if (drag.h) { endRoomDrag(); return; }
       const moved = drag.moved, before = drag.before;
       drag = null;
-      if (moved) { const u = st.undo[sc().id] || (st.undo[sc().id] = []); u.push(before); }
+      if (moved) pushUndo(before);
       render(moved);
     };
     svg.addEventListener('pointerup', end);
     svg.addEventListener('pointercancel', end);
     document.addEventListener('keydown', e => {
       if (document.body.dataset.tab !== 'layout' || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+      if (st.view3d && e.key !== 'Delete' && e.key !== 'Backspace') return;
       const it = items()[st.sel]; if (!it || st.example) return;
       const mv = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, -5], ArrowDown: [0, 5] }[e.key];
       if (e.key === 'r' || e.key === 'R') { rotateSel(); e.preventDefault(); }
       else if (e.key === 'Delete' || e.key === 'Backspace') { delSel(); e.preventDefault(); }
       else if (mv) { pushUndo(); it.x += mv[0]; it.y += mv[1]; clampSnap(it); render(true); e.preventDefault(); }
     });
-    const ro = new ResizeObserver(() => render(false));
+    initShape();
+    const ro = new ResizeObserver(() => { if (!drag) render(false); });
     ro.observe(svg);
     render(true);
   }
@@ -719,5 +1082,14 @@ window.SP = window.SP || {};
     const i = SP.SCEN.findIndex(x => x.id === 'living'), s = scenFor(i), mine = st.layouts.living || [];
     return mine.length ? { sc: s, items: mine } : { sc: SP.SCEN[i], items: SP.SCEN[i].example };
   }
-  SP.layout = { init, st, evaluate, notchRect, colorRoom, render: () => render(true) };
+  // 3D에서 가구를 끌 때: 옮기고, 끝나면 한 번에 되돌릴 수 있게 저장해요
+  const drag3d = {
+    start(key) { const b = snap(); return { key, before: b }; },
+    move(d, x, y) {
+      if (d.key[0] === 'f') moveFixed(+d.key.slice(1), x, y);
+      else { const it = items()[+d.key]; if (!it) return; it.x = x; it.y = y; clampSnap(it); }
+    },
+    end(d, moved) { if (moved) pushUndo(d.before); st.sel = d.key[0] === 'f' ? -1 : +d.key; render(true); }
+  };
+  SP.layout = { init, st, drag3d, adoptExample, evaluate, notchRect, colorRoom, render: () => render(true) };
 })();

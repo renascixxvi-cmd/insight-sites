@@ -28,8 +28,13 @@ SP.DEF = {
   counter: { n: '주문 카운터', w: 240, d: 70, kind: 'counter', front: 120, back: 80, access: 'front' },
   show:    { n: '쇼케이스', w: 120, d: 60, kind: 'counter', front: 90, access: 'front' },
   sink:    { n: '싱크대', w: 200, d: 60, kind: 'kitchen', front: 90, access: 'front' },
-  kitchen: { n: '주방', w: 500, d: 220, kind: 'kitchen', front: 100, access: 'front' }
+  kitchen: { n: '주방', w: 500, d: 220, kind: 'kitchen', front: 100, access: 'front' },
+  art:     { n: '작품 가벽', w: 220, d: 20, kind: 'art', tall: 1, front: 100, access: 'front' },
+  pedestal:{ n: '전시대', w: 50, d: 50, kind: 'pedestal' },
+  bench:   { n: '벤치', w: 160, d: 45, kind: 'bench', seats: 3 }
 };
+// 3D 높이(cm). 치수를 바꾸면 이 값을 기준으로 늘이고 줄여요
+SP.defH = k => ({ ward: 200, shelf: 180, fridge: 180, art: 230, pedestal: 100, bench: 45, desk: 73, ctable: 40, side: 55, dresser: 90, bedQ: 90, bedS: 90, sofa3: 84, sofa2: 84, arm: 84, tv: 122, bar: 105, counter: 105, show: 100, sink: 92, kitchen: 240, plant: 110, lamp: 164, rug: 2, t2: 90, t4: 90, t6: 90, tr: 90, night: 55 })[k] || 75;
 
 /* 공간 유형. doors/wins: wall t(위) b(아래) l(왼쪽) r(오른쪽), at = 벽을 따라 잰 가운데 위치 */
 SP.SCEN = [
@@ -197,6 +202,41 @@ SP.SCEN = [
     ]
   }
 ];
+
+SP.SCEN.push(
+  {
+    id: 'gallery', n: '전시장', W: 1000, H: 700, type: 'shop',
+    brief: '10×7m 전시장. 아래쪽 가운데가 입구.',
+    goal: '가벽으로 관람 순서를 만들고, 작품 앞에 물러서서 볼 거리를 두기',
+    doors: [{ wall: 'b', at: 500, w: 160 }], wins: [{ wall: 'l', at: 350, w: 200 }], fixed: [],
+    lib: ['art', 'pedestal', 'bench', 'counter', 'shelf', 'plant'],
+    req: [['art', '작품 가벽']], rules: [],
+    principles: ['작품 앞은 물러서서 볼 100cm 이상을 비워요.', '관람 통로는 90cm 이상이면 서로 비켜 갈 수 있어요.', '입구에서 첫 장면이 되는 작품 하나를 정해요.', '벤치는 큰 작품 맞은편에 둬요.'],
+    example: [{ k: 'art', x: 240, y: 230, rot: 0 }, { k: 'art', x: 760, y: 230, rot: 0 }, { k: 'art', x: 500, y: 80, rot: 0 }, { k: 'pedestal', x: 170, y: 540, rot: 0 }, { k: 'pedestal', x: 830, y: 540, rot: 0 }, { k: 'bench', x: 500, y: 450, rot: 0 }],
+    why: ['입구에서 정면 안쪽 작품이 먼저 보여요.', '좌우 가벽이 가운데 길을 만들어 줘요.', '작품 앞에 물러설 자리가 넉넉해요.']
+  },
+  {
+    id: 'books', n: '서점', W: 600, H: 500, type: 'shop',
+    brief: '6×5m 작은 서점. 아래쪽 오른편이 입구.',
+    goal: '벽을 책장으로 두르고 가운데에 머무는 자리를 만들기',
+    doors: [{ wall: 'b', at: 450, w: 100 }], wins: [{ wall: 'b', at: 180, w: 220 }], fixed: [],
+    lib: ['shelf', 'counter', 't2', 't4', 'tr', 'arm', 'sofa2', 'bench', 'pedestal', 'plant', 'lamp'],
+    req: [['storage', '책장']], rules: [],
+    principles: ['책장 앞은 서서 고를 수 있게 비워요.', '통로는 90cm면 두 사람이 비켜 가요.', '키 큰 책장은 창을 피해 벽에 붙여요.', '앉아 읽는 자리는 주 통로에서 조금 비켜 둬요.'],
+    example: [{ k: 'shelf', x: 60, y: 15, rot: 0 }, { k: 'shelf', x: 145, y: 15, rot: 0 }, { k: 'shelf', x: 230, y: 15, rot: 0 }, { k: 'shelf', x: 315, y: 15, rot: 0 }, { k: 'shelf', x: 15, y: 150, rot: 270 }, { k: 'shelf', x: 15, y: 240, rot: 270 }, { k: 't2', x: 270, y: 250, rot: 0 }, { k: 'arm', x: 540, y: 60, rot: 0 }, { k: 'plant', x: 570, y: 180, rot: 0 }],
+    why: ['두 벽이 책장으로 이어져 서점다운 배경이 돼요.', '가운데 테이블 둘레로 돌아다닐 수 있어요.', '창과 입구 쪽은 비워 밝게 열어 뒀어요.']
+  },
+  {
+    id: 'empty', n: '빈 공간', W: 600, H: 500, type: 'home',
+    brief: '6×5m 빈 공간. 크기와 모양을 바꿔 가 본 공간을 옮겨 보세요.',
+    goal: '좋아하는 공간을 치수대로 옮기고 걸어 보기',
+    doors: [{ wall: 'b', at: 300, w: 90 }], wins: [{ wall: 't', at: 300, w: 200 }], fixed: [],
+    lib: Object.keys(SP.DEF).filter(k => k !== 'kitchen'),
+    req: [], rules: [],
+    principles: ['먼저 벽 손잡이로 실제 크기를 맞춰요.', '큰 가구부터 놓고 통로를 확인해요.', 'A안과 B안을 만들어 비교해요.'],
+    example: [], why: ['빈 공간에는 정해진 예시가 없어요.']
+  }
+);
 
 /* 색 연습: 면별 추천 색 */
 SP.SWATCH = {

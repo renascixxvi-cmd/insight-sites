@@ -15,14 +15,26 @@ window.SP = window.SP || {};
 
   function snapshot() {
     const L = SP.layout.st, C = SP.color.st;
-    return { scen: L.scen, layouts: L.layouts, rooms: L.rooms, showPaths: L.showPaths, color: C.s, act: C.act };
+    return { scen: L.scen, plan: L.plan, alts: L.alts, notes: L.notes, layouts: L.layouts, rooms: L.rooms, showPaths: L.showPaths, color: C.s, act: C.act };
   }
   function restore(d) {
     if (!d || typeof d !== 'object') return;
     const L = SP.layout.st, C = SP.color.st;
+    const okItem = it => it && SP.DEF[it.k] && isFinite(it.x) && isFinite(it.y) && [0, 90, 180, 270].includes(it.rot) && ['w', 'd', 'h'].every(k => it[k] === undefined || (isFinite(it[k]) && it[k] >= 1 && it[k] <= 600));
+    SP.SCEN.forEach(s => {
+      const id = s.id;
+      if (d.plan && ['A', 'B', 'C'].includes(d.plan[id])) L.plan[id] = d.plan[id];
+      const n = d.notes && d.notes[id];
+      if (n) L.notes[id] = { c: String(n.c || ''), w: String(n.w || ''), s: String(n.s || '') };
+      const alts = d.alts && d.alts[id];
+      if (alts) ['A', 'B', 'C'].forEach(p => {
+        const v = alts[p];
+        if (v && Array.isArray(v.l)) (L.alts[id] || (L.alts[id] = {}))[p] = { l: v.l.filter(okItem), r: v.r && v.r.W >= 200 && v.r.H >= 200 && Array.isArray(v.r.doors) && v.r.doors.length && Array.isArray(v.r.wins) && (v.r.v === undefined || SP.shape.valid(v.r.v)) ? v.r : null };
+      });
+    });
     if (d.layouts && typeof d.layouts === 'object') {
       Object.keys(d.layouts).forEach(k => {
-        if (Array.isArray(d.layouts[k])) L.layouts[k] = d.layouts[k].filter(it => it && SP.DEF[it.k] && isFinite(it.x) && isFinite(it.y) && [0, 90, 180, 270].includes(it.rot));
+        if (Array.isArray(d.layouts[k])) L.layouts[k] = d.layouts[k].filter(okItem);
       });
     }
     if (d.rooms && typeof d.rooms === 'object') {
@@ -32,7 +44,9 @@ window.SP = window.SP || {};
         const r = d.rooms[s.id];
         if (!r || !num(r.W, 200, 1200) || !num(r.H, 200, 1200) || !Array.isArray(r.doors) || !r.doors.length || !r.doors.every(op) || !Array.isArray(r.wins) || !r.wins.every(op)) return;
         const room = { W: r.W, H: r.H, doors: r.doors.map(o => ({ wall: o.wall, at: o.at, w: o.w })), wins: r.wins.map(o => ({ wall: o.wall, at: o.at, w: o.w })) };
+        if (SP.shape.valid(r.v)) room.v = r.v.map(p => Object.assign({ x: p.x, y: p.y }, p.r ? { r: p.r } : {}, p.b ? { b: p.b } : {}));
         if (r.notch && ['tl', 'tr', 'bl', 'br'].includes(r.notch.c) && num(r.notch.w, 50, 1200) && num(r.notch.h, 50, 1200)) room.notch = { c: r.notch.c, w: r.notch.w, h: r.notch.h };
+        if (Array.isArray(r.fx) && r.fx.length === s.fixed.length && r.fx.every(f => f && num(f.x, 0, 1300) && num(f.y, 0, 1300) && [0, 90, 180, 270].includes(f.rot))) room.fx = r.fx.map(f => ({ x: f.x, y: f.y, rot: f.rot }));
         L.rooms[s.id] = room;
       });
     }

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20270101d">
+<link rel="stylesheet" href="css/style.css?v=20270101h">
 </head>
 <body data-tab="layout">
 <header class="top">
@@ -36,31 +36,48 @@
           <button type="button" id="pathBtn" aria-pressed="true">동선 보기</button>
           <button type="button" id="v3dBtn" aria-pressed="false">3D로 보기</button>
           <button type="button" id="exBtn" class="hi" aria-pressed="false">좋은 예시 보기</button>
+          <span class="plans" role="group" aria-label="설계안"><button type="button" data-plan="A" aria-pressed="true">A안</button><button type="button" data-plan="B">B안</button><button type="button" data-plan="C">C안</button></span>
+          <button type="button" id="boardBtn">보드 만들기</button>
         </div>
+        <details class="notes"><summary>설계 메모 (콘셉트·사용자·핵심 장면)</summary>
+          <textarea id="note-c" rows="2" aria-label="콘셉트" placeholder="콘셉트: 이 공간이 어떤 느낌이길 바라는지"></textarea>
+          <textarea id="note-w" rows="2" aria-label="사용자" placeholder="사용자: 누가, 무엇을 하러 오는지"></textarea>
+          <textarea id="note-s" rows="2" aria-label="핵심 장면" placeholder="핵심 장면: 들어서서 처음 보이는 것"></textarea>
+        </details>
         <details class="roomedit"><summary>공간 크기·구조 바꾸기</summary><div id="roomEdit"></div></details>
+        <div id="shapeBox" class="shapebox">
+          <div class="tools"><span id="presetsShape" class="plans" role="group" aria-label="공간 모양"></span><button type="button" id="freeBtn" aria-pressed="false">자유 모양 편집</button></div>
+          <label>모서리 둥글게 <input type="range" id="radAll" min="0" max="200" step="10" value="0"><output id="radAllO">0cm</output></label>
+          <div id="vtx" hidden><label>고른 모서리 <input type="range" id="radOne" min="0" max="300" step="10" value="0"><output id="radOneO">0cm</output></label><button type="button" id="vDel">이 점 빼기</button></div>
+          <p id="shapeMsg" role="status"></p>
+        </div>
+        <div class="area" id="areaInfo" aria-live="polite"></div>
         <svg id="plan" aria-label="평면도. 가구를 끌어서 옮겨요"></svg>
         <div id="v3d" class="v3d" hidden></div>
         <div class="selbar" id="selPanel" hidden>
           <span id="selName"></span>
+          <label>폭 <input type="number" id="iw" min="10" max="600" step="5"></label>
+          <label>깊이 <input type="number" id="id" min="10" max="600" step="5"></label>
+          <label>높이 <input type="number" id="ih" min="1" max="400" step="5">cm</label>
           <button type="button" id="rotBtn">90° 돌리기</button>
           <button type="button" id="dupBtn">하나 더</button>
           <button type="button" id="delBtn" class="del">빼기</button>
         </div>
-        <p class="hint" id="hint3d" hidden>한 손가락으로 돌리고, 두 손가락으로 벌려 확대해요. 카메라 쪽 벽은 잠깐 숨겨져서 방 안이 보여요. 색은 색 조합 탭에서 고른 색이 입혀져요.</p>
-        <p class="hint" id="hint2d">가구를 끌어서 옮기고, 고른 가구는 R 키로 돌려요. 노란 칸은 그 가구 앞에 비워 둘 자리예요. 선 색은 입구에서 그 가구까지 가장 좁은 곳의 폭이에요. <span class="k good">넉넉</span> <span class="k warn">좁음</span> <span class="k bad">막힘</span></p>
+        <p class="hint" id="hint3d" hidden>가구를 누르면 아래에 빼기 버튼이 나와요. 가구를 끌면 옮겨지고, 빈 곳을 끌면 시점이 돌아가요. 두 손가락으로 벌려 확대해요. 카메라 쪽 벽은 잠깐 숨겨져서 방 안이 보여요. 색은 색 조합 탭에서 고른 색이 입혀져요. 걷기에서는 끌어서 둘러보고 WASD나 화살표 버튼으로 걸어요.</p>
+        <p class="hint" id="hint2d">가구를 끌어서 옮기고, 고른 가구는 R 키로 돌리거나 Delete 키로 빼요. 벽 손잡이를 끌면 크기가, 모서리를 안쪽으로 끌면 ㄱ자 모양이, 동그란 점을 끌면 문·창 위치가 바뀌어요. 자유 모양 편집에서는 네모 점을 끌어 모양을 만들고, 파란 점을 끌면 벽이 휘고, ＋를 누르면 점이 늘어요. 노란 칸은 그 가구 앞에 비워 둘 자리예요. 선 색은 입구에서 그 가구까지 가장 좁은 곳의 폭이에요. <span class="k good">넉넉</span> <span class="k warn">좁음</span> <span class="k bad">막힘</span></p>
       </div>
       <aside class="side">
         <div class="scorebox">
           <div><span class="big" id="score">0</span><span class="unit">점</span></div>
           <div class="sv"><b id="verdict"></b><span id="seatInfo"></span><div class="meter"><i id="meter"></i></div></div>
         </div>
+        <h3>가구 넣기</h3>
+        <div class="lib" id="lib"></div>
         <div class="feedback">
           <div id="exWhy" class="exwhy" hidden></div>
           <h3>고칠 점</h3><ul id="fix" class="msgs"></ul>
           <h3>잘한 점</h3><ul id="goodList" class="msgs"></ul>
         </div>
-        <h3>가구 넣기</h3>
-        <div class="lib" id="lib"></div>
         <button type="button" id="copyEx" class="ghost">예시 배치를 내 배치로 가져와서 고쳐 보기</button>
         <details open><summary>이 공간의 원칙</summary><ul id="princ" class="princ"></ul></details>
       </aside>
@@ -122,13 +139,15 @@
     <button type="button" class="hi" id="qNext" hidden>다음 문제</button>
   </section>
 </main>
+<div id="board" hidden></div>
 <footer>가구 크기와 간격 기준은 일반적인 실내 설계 권장값이에요. 실제 설계에서는 법규와 제품 치수를 함께 확인해요.</footer>
 
-<script src="js/data.js?v=20270101d"></script>
-<script src="js/layout.js?v=20270101d"></script>
-<script src="js/color.js?v=20270101d"></script>
-<script src="js/quiz.js?v=20270101d"></script>
-<script src="js/three3d.js?v=20270101d"></script>
-<script src="js/app.js?v=20270101d"></script>
+<script src="js/shape.js?v=20270101h"></script>
+<script src="js/data.js?v=20270101h"></script>
+<script src="js/layout.js?v=20270101h"></script>
+<script src="js/color.js?v=20270101h"></script>
+<script src="js/quiz.js?v=20270101h"></script>
+<script src="js/three3d.js?v=20270101h"></script>
+<script src="js/app.js?v=20270101h"></script>
 </body>
 </html>
