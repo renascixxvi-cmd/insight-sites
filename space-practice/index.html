@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>공간 미감 연습실</title>
+<meta name="claude:search" content="공간 디자인 감각을 기르는 연습 페이지입니다. 원룸·거실·침실·카페·식당 평면에 가구를 끌어다 놓고 통로 폭, 동선, 가구 간격을 바로 평가받습니다. 투시도 방의 벽·벽지·바닥·가구 색을 바꾸며 60-30-10 비율과 색 조합을 익히고, 색 조합 퀴즈도 풉니다. 인테리어 평면 배치 연습, 컬러 팔레트 연습 도구와 비슷합니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-tab="layout">
+<header class="top">
+  <div class="brand">
+    <h1>공간 미감 연습실</h1>
+    <p>가구를 놓아 보고, 색을 입혀 보며 공간 감각을 기르는 곳</p>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="연습 종류">
+    <button type="button" class="tab" role="tab" data-t="layout" aria-selected="true">가구 배치</button>
+    <button type="button" class="tab" role="tab" data-t="color" aria-selected="false">색 조합</button>
+    <button type="button" class="tab" role="tab" data-t="quiz" aria-selected="false">색 퀴즈</button>
+  </nav>
+</header>
+
+<main>
+  <!-- 가구 배치 -->
+  <section class="view on" id="v-layout" aria-label="가구 배치 연습">
+    <div class="scens" id="scens" role="group" aria-label="공간 유형"></div>
+    <div class="lay">
+      <div class="stage">
+        <div class="brief"><b id="scenBrief"></b><span id="scenGoal"></span></div>
+        <div class="tools">
+          <button type="button" id="undoBtn">되돌리기</button>
+          <button type="button" id="resetBtn">모두 지우기</button>
+          <button type="button" id="pathBtn" aria-pressed="true">동선 보기</button>
+          <button type="button" id="v3dBtn" aria-pressed="false">3D로 보기</button>
+          <button type="button" id="exBtn" class="hi" aria-pressed="false">좋은 예시 보기</button>
+        </div>
+        <details class="roomedit"><summary>공간 크기·구조 바꾸기</summary><div id="roomEdit"></div></details>
+        <svg id="plan" aria-label="평면도. 가구를 끌어서 옮겨요"></svg>
+        <div id="v3d" class="v3d" hidden></div>
+        <div class="selbar" id="selPanel" hidden>
+          <span id="selName"></span>
+          <button type="button" id="rotBtn">90° 돌리기</button>
+          <button type="button" id="dupBtn">하나 더</button>
+          <button type="button" id="delBtn" class="del">빼기</button>
+        </div>
+        <p class="hint" id="hint3d" hidden>한 손가락으로 돌리고, 두 손가락으로 벌려 확대해요. 카메라 쪽 벽은 잠깐 숨겨져서 방 안이 보여요. 색은 색 조합 탭에서 고른 색이 입혀져요.</p>
+        <p class="hint" id="hint2d">가구를 끌어서 옮기고, 고른 가구는 R 키로 돌려요. 노란 칸은 그 가구 앞에 비워 둘 자리예요. 선 색은 입구에서 그 가구까지 가장 좁은 곳의 폭이에요. <span class="k good">넉넉</span> <span class="k warn">좁음</span> <span class="k bad">막힘</span></p>
+      </div>
+      <aside class="side">
+        <div class="scorebox">
+          <div><span class="big" id="score">0</span><span class="unit">점</span></div>
+          <div class="sv"><b id="verdict"></b><span id="seatInfo"></span><div class="meter"><i id="meter"></i></div></div>
+        </div>
+        <div class="feedback">
+          <div id="exWhy" class="exwhy" hidden></div>
+          <h3>고칠 점</h3><ul id="fix" class="msgs"></ul>
+          <h3>잘한 점</h3><ul id="goodList" class="msgs"></ul>
+        </div>
+        <h3>가구 넣기</h3>
+        <div class="lib" id="lib"></div>
+        <button type="button" id="copyEx" class="ghost">예시 배치를 내 배치로 가져와서 고쳐 보기</button>
+        <details open><summary>이 공간의 원칙</summary><ul id="princ" class="princ"></ul></details>
+      </aside>
+    </div>
+  </section>
+
+  <!-- 색 조합 -->
+  <section class="view" id="v-color" aria-label="색 조합 연습">
+    <div class="col">
+      <div class="roomwrap">
+        <div class="tools" role="group" aria-label="보기 방식"><button type="button" id="cv2d" aria-pressed="true">투시도</button><button type="button" id="cv3d" aria-pressed="false">3D로 보기</button></div>
+        <div id="roomBox" class="room"></div>
+        <div id="c3d" class="v3d" hidden></div>
+        <p class="hint" id="chint">방의 벽·바닥·소파를 누르면 그 면의 색을 고를 수 있어요.</p>
+      </div>
+      <aside class="side" id="editor">
+        <div class="surfs" id="surfs"></div>
+        <div class="edit">
+          <div class="edhead"><b id="editTitle">벽</b><label class="pick"><input type="color" id="pick" aria-label="직접 고르기"><span id="hexOut"></span></label></div>
+          <div class="chips" id="chips"></div>
+          <div class="opts">
+            <label>벽지 <select id="pattern"></select></label>
+            <label>바닥 재질 <select id="floorType"></select></label>
+            <label class="chk"><input type="checkbox" id="accentOn"> 왼쪽 벽을 포인트 벽으로</label>
+          </div>
+        </div>
+        <button type="button" id="randBtn" class="ghost">무작위 조합 받아서 고쳐 보기</button>
+      </aside>
+    </div>
+    <div class="cgrid">
+      <div class="panel">
+        <div class="scorebox">
+          <div><span class="big" id="cScore">0</span><span class="unit">점</span></div>
+          <div class="sv"><b>색 균형</b><div class="meter"><i id="cMeter"></i></div></div>
+        </div>
+        <h3>면적 비율 <small>목표: 주조 60 · 보조 30 · 포인트 10</small></h3>
+        <div class="bar" id="bar"></div>
+        <div class="marks"><span style="left:60%">60</span><span style="left:90%">90</span></div>
+        <ul class="names" id="barNames"></ul>
+        <ul class="msgs" id="cFeed"></ul>
+      </div>
+      <div class="panel">
+        <h3>스타일 팔레트</h3>
+        <div class="presets" id="presets"></div>
+        <h3>과제</h3>
+        <ul class="tasks" id="tasks"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 퀴즈 -->
+  <section class="view" id="v-quiz" aria-label="색 조합 퀴즈">
+    <div class="qhead"><span id="qNum"></span><h2 id="qText"></h2><span id="qScore"></span></div>
+    <div class="qpair">
+      <button type="button" class="qcard" id="qA"></button>
+      <button type="button" class="qcard" id="qB"></button>
+    </div>
+    <p class="qwhy" id="qWhy" hidden></p>
+    <button type="button" class="hi" id="qNext" hidden>다음 문제</button>
+  </section>
+</main>
+<footer>가구 크기와 간격 기준은 일반적인 실내 설계 권장값이에요. 실제 설계에서는 법규와 제품 치수를 함께 확인해요.</footer>
+
+<script src="js/data.js"></script>
+<script src="js/layout.js"></script>
+<script src="js/color.js"></script>
+<script src="js/quiz.js"></script>
+<script src="js/three3d.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
