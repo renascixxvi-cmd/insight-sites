@@ -919,23 +919,28 @@
     const ni = vocatState.idx + d; if (ni < 0 || ni >= n) return;
     vocatState.idx = ni; vocatState.dir = d; vocatState.flipped = false;
     vocatSavePos(); renderStudy();
+    autoRestartIfOn(); // 자동 재생 중 손으로 넘기면 새 카드 앞면부터 시간을 새로 잰다 (2027-01-02)
   }
   function vocatFlip() {
     const it = vocatState.list[vocatState.idx]; if (!it) return;
     vocatState.dir = 0; vocatState.flipped = !vocatState.flipped;
     renderStudy();
+    autoRestartIfOn(); // 자동 재생 중 손으로 뒤집으면 지금 보이는 면부터 시간을 새로 잰다
   }
   function vocatSetStatus(f) {
     if (vocatState.status === f) return;
+    if (slideAuto.on) slideAutoStop(); // 훑어보기 필터를 바꾸면 자동 재생 정지 (2027-01-02)
     vocatState.status = f; vocatState.built = true;
     buildVocatList(false); vocatSavePos(); renderStudy();
   }
   function vocatSetType(f) {
     if (vocatState.type === f) return;
+    if (slideAuto.on) slideAutoStop(); // 훑어보기 유형 필터를 바꾸면 자동 재생 정지 (2027-01-02)
     vocatState.type = f; vocatState.built = true;
     buildVocatList(false); vocatSavePos(); renderStudy();
   }
   function vocatSetView(v) {
+    if (slideAuto.on) slideAutoStop(); // 카드 ↔ 리스트 보기 전환 시 자동 재생 정지 (2027-01-02)
     LS.set(VOCAT_VIEW_KEY, v === 'list' ? 'list' : 'card');
     vocatListState.count = 0; vocatListState.expanded.clear();
     renderStudy();
@@ -960,6 +965,7 @@
       vocatState.dir = 0; vocatState.flipped = false;
     }
     vocatSavePos(); renderStudy();
+    autoRestartIfOn(); // 자동 재생 중 표시해도 다음 카드/현재 면부터 시간을 새로 잰다 (2027-01-02)
     if (next) toast((VOCAT_MARK_LABEL[next] || '') + '으로 표시했어요 · 다시 누르면 해제');
     else toast('표시를 해제했어요');
   }
@@ -1099,7 +1105,7 @@
      복습>빈칸(cloze): 정답 공개 전 1~4 보기 선택 · 정답 공개 후 1~4 채점
      복습>뜻→영어(recall): Enter 확인 · 확인 후 1~4 채점
      전체 슬라이드(slide): ←/→ 이전·다음 · Space/Enter 뒤집기 · P 자동 재생 켜기/끄기
-     훑어보기(Vocat)>카드: 1 모름 · 2 헷갈림 · 3 앎 · ←/→ 이전·다음 · Space/Enter 뒤집기
+     훑어보기(Vocat)>카드: 1 모름 · 2 헷갈림 · 3 앎 · ←/→ 이전·다음 · Space/Enter 뒤집기 · P 자동 재생 켜기/끄기(2027-01-02)
      input/textarea/select/contentEditable 포커스, 옵션·상세 시트 열림, 리스트 보기, 다른 탭,
      Ctrl/Meta/Alt 조합키, e.repeat(연타)에서는 무시한다. */
   let lastKeyHit = { key: '', until: 0 };
@@ -1145,7 +1151,7 @@
   }
   function shortcutLegend(mode) {
     const tail = 'R 발음 · E 예문 · B 저장 · I 상세';
-    if (mode === 'vocat') return '단축키 · Space 뒤집기 · ←/→ 이전·다음 · 1 모름 · 2 헷갈림 · 3 앎 · ' + tail;
+    if (mode === 'vocat') return '단축키 · Space 뒤집기 · ←/→ 이전·다음 · 1 모름 · 2 헷갈림 · 3 앎 · P 자동 재생 · ' + tail;
     if (mode === 'slide') return '단축키 · ←/→ 이전·다음 · Space 뒤집기 · P 자동 재생 · ' + tail;
     if (mode === 'cloze') return '단축키 · 1~4 보기 선택 · 정답 공개 후 1~4 채점 · ' + tail;
     if (mode === 'recall') return '단축키 · Enter 확인 · 확인 후 1~4 채점 · ' + tail;
@@ -1163,8 +1169,8 @@
     const it = currentStudyItem(); if (!it) return;
     // ? : 이 모드의 단축키 안내
     if (k === '?') { e.preventDefault(); toast(shortcutLegend(mode), 4200); return; }
-    // P : 전체 슬라이드 자동 재생 켜기/끄기 (2027-01-01)
-    if (isSlide && (k === 'p' || k === 'P')) { e.preventDefault(); slideAutoToggle(); return; }
+    // P : 자동 재생 켜기/끄기 — 전체 슬라이드(2027-01-01) · 훑어보기 카드(2027-01-02)
+    if ((isSlide || isVocat) && (k === 'p' || k === 'P')) { e.preventDefault(); slideAutoToggle(); return; }
     // B 저장 토글 · I 상세 시트 (모든 학습 모드 공통)
     if (k === 'b' || k === 'B') { e.preventDefault(); toggleBmKey(it); return; }
     if (k === 'i' || k === 'I') { e.preventDefault(); openItemSheet(it); return; }
@@ -1578,16 +1584,28 @@
   const slideState = { list: [], idx: 0, shuffled: false, seed: 0, dir: 0 };
   let slideSwipedAt = 0;
 
-  /* ---------- 전체 슬라이드 자동 재생 (2027-01-01) ----------
+  /* ---------- 전체 슬라이드 자동 재생 (2027-01-01) + 훑어보기 카드 자동 재생 (2027-01-02) ----------
      사용자 요청: "앞면 뒷면을 보여주는 슬라이드 연속 만들어주는 거 어때 단어 테스트처럼" · 기본 빠른 템포(앞 2초 → 뒤 2.5초 → 다음 카드).
-     - 손으로 넘기기(slideGo)·뒤집기(slideFlip)를 하면 현재 보이는 면부터 남은 시간을 새로 잰다.
-     - 탭 이동·시트 열기·탭 숨김(visibilitychange)·다른 학습 방식 전환에서 즉시 멈춘다.
+     2027-01-02: 같은 자동 재생 엔진을 훑어보기(Vocat) 카드 보기에도 확장 — 현재 필터 결과(vocatState.list) 그대로 앞면 → 뒷면 → 다음 카드.
+     - 손으로 넘기기(slideGo/vocatGo)·뒤집기(slideFlip/vocatFlip)·훑어보기 표시를 하면 현재 보이는 면부터 남은 시간을 새로 잰다.
+     - 탭 이동·시트 열기·탭 숨김(visibilitychange)·다른 학습 방식 전환·훑어보기 필터/보기 전환에서 즉시 멈춘다.
      - 카드 맨 위 얇은 진행 바(.sl-auto-track)는 현재 면의 남은 시간을 나타낸다(앞면 파랑 · 뒷면 초록). */
   const SLIDE_TEMPO = { fast: { f: 2000, b: 2500, label: '빠름' }, normal: { f: 3000, b: 4000, label: '보통' }, slow: { f: 4000, b: 6000, label: '여유' } };
   const SLIDE_TEMPO_ORDER = ['fast', 'normal', 'slow'];
   const slideAuto = { on: false, phase: 'front', startAt: 0, dur: 0, timer: null, raf: 0 };
   function slideTempoKey() { const k = prefs.slideTempo; return SLIDE_TEMPO[k] ? k : 'fast'; }
   function slideTempoMs(phase) { const t = SLIDE_TEMPO[slideTempoKey()]; return phase === 'back' ? t.b : t.f; }
+  // 자동 재생이 지금 도는 모드: 전체 슬라이드(slide) · 훑어보기 카드(vocat, 리스트 보기는 제외). 없으면 ''
+  function autoActiveMode() {
+    if (currentTab !== 'study') return '';
+    if (studyState.mode === 'slide') return 'slide';
+    if (studyState.mode === 'vocat' && vocatView() === 'card') return 'vocat';
+    return '';
+  }
+  function autoListOf(m) { return m === 'vocat' ? vocatState.list : slideState.list; }
+  function autoIdxOf(m) { return m === 'vocat' ? vocatState.idx : slideState.idx; }
+  function autoFlippedOf(m) { return m === 'vocat' ? vocatState.flipped : studyState.flipped; }
+  function autoRestartIfOn() { if (slideAuto.on) slideAutoBeginPhase(); } // 수동 조작 뒤 현재 면 시간을 새로 잰다
   function slideAutoClearTimers() {
     if (slideAuto.timer) { clearTimeout(slideAuto.timer); slideAuto.timer = null; }
     if (slideAuto.raf) { try { cancelAnimationFrame(slideAuto.raf); } catch (e) {} slideAuto.raf = 0; }
@@ -1626,10 +1644,11 @@
   function slideAutoBeginPhase() {
     slideAutoClearTimers();
     if (!slideAuto.on) { slideAutoPaint(); return; }
-    if (currentTab !== 'study' || studyState.mode !== 'slide') { slideAutoStop(); return; }
-    const it = slideState.list[slideState.idx];
+    const m = autoActiveMode();
+    if (!m) { slideAutoStop(); return; }
+    const it = autoListOf(m)[autoIdxOf(m)];
     if (!it) { slideAutoStop(); return; }
-    slideAuto.phase = studyState.flipped ? 'back' : 'front';
+    slideAuto.phase = autoFlippedOf(m) ? 'back' : 'front';
     slideAuto.dur = slideTempoMs(slideAuto.phase);
     slideAuto.startAt = performance.now();
     slideAuto.timer = setTimeout(slideAutoNext, slideAuto.dur);
@@ -1639,7 +1658,27 @@
   function slideAutoNext() {
     slideAuto.timer = null;
     if (!slideAuto.on) return;
-    if (currentTab !== 'study' || studyState.mode !== 'slide') { slideAutoStop(); return; }
+    const m = autoActiveMode();
+    if (!m) { slideAutoStop(); return; }
+    if (m === 'vocat') {
+      if (!vocatState.flipped) {
+        // 앞면 → 뒷면
+        vocatState.dir = 0; vocatState.flipped = true;
+        renderStudy();
+      } else {
+        // 뒷면 → 다음 카드 (마지막 카드면 멈추고 알린다)
+        if (vocatState.idx >= vocatState.list.length - 1) {
+          slideAutoStop();
+          toast('마지막 카드까지 마쳤어요');
+          return;
+        }
+        vocatState.idx += 1; vocatState.dir = 1; vocatState.flipped = false;
+        vocatSavePos();
+        renderStudy();
+      }
+      slideAutoBeginPhase();
+      return;
+    }
     if (!studyState.flipped) {
       // 앞면 → 뒷면
       studyState.flipped = true; slideState.dir = 0;
@@ -1657,8 +1696,9 @@
     slideAutoBeginPhase();
   }
   function slideAutoStart() {
-    if (currentTab !== 'study' || studyState.mode !== 'slide') return;
-    if (!slideState.list.length) return;
+    const m = autoActiveMode();
+    if (!m) return;
+    if (!autoListOf(m).length) return;
     slideAuto.on = true;
     slideAutoBeginPhase();
     slideAutoSyncUI();
@@ -1680,6 +1720,19 @@
       b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
     if (slideAuto.on) slideAutoBeginPhase(); // 재생 중이면 지금 면의 남은 시간을 새 템포로 다시 잰다
+  }
+  // 전체 슬라이드·훑어보기 카드 공용 자동 재생 컨트롤 줄 (▶ 자동 재생 / ⏸ 일시정지 + 템포 칩)
+  function autoBarHTML() {
+    const tk = slideTempoKey();
+    const th = SLIDE_TEMPO_ORDER.map(k => `<button class="sl-tp${tk === k ? ' on' : ''}" data-tempo="${k}" aria-pressed="${tk === k ? 'true' : 'false'}">${SLIDE_TEMPO[k].label}</button>`).join('');
+    return `<div class="sl-auto-row">
+        <button class="btn sl-auto-btn${slideAuto.on ? ' on' : ''}" id="slAuto" aria-pressed="${slideAuto.on ? 'true' : 'false'}">${slideAuto.on ? '⏸ 일시정지' : '▶ 자동 재생'}</button>
+        <div class="sl-tempo" id="slTempo" role="group" aria-label="자동 재생 속도">${th}</div>
+      </div>`;
+  }
+  function bindAutoBar() {
+    const ba = $('#slAuto'); if (ba) ba.onclick = (e) => { e.stopPropagation(); e.currentTarget.blur(); slideAutoToggle(); };
+    $$('#slTempo [data-tempo]').forEach(b => b.onclick = (e) => { e.stopPropagation(); e.currentTarget.blur(); slideSetTempo(b.dataset.tempo); });
   }
   let quizOptions = null;
   let optDetailsOpen = false;
@@ -1871,13 +1924,8 @@
         <div class="tap">탭하면 앞면으로</div>
       </div>`;
     }
-    const slTempoKey = slideTempoKey();
-    const slTempoHTML = SLIDE_TEMPO_ORDER.map(k => `<button class="sl-tp${slTempoKey === k ? ' on' : ''}" data-tempo="${k}" aria-pressed="${slTempoKey === k ? 'true' : 'false'}">${SLIDE_TEMPO[k].label}</button>`).join('');
     studyBar(`<div class="sl-autobar">
-      <div class="sl-auto-row">
-        <button class="btn sl-auto-btn${slideAuto.on ? ' on' : ''}" id="slAuto" aria-pressed="${slideAuto.on ? 'true' : 'false'}">${slideAuto.on ? '⏸ 일시정지' : '▶ 자동 재생'}</button>
-        <div class="sl-tempo" id="slTempo" role="group" aria-label="자동 재생 속도">${slTempoHTML}</div>
-      </div>
+      ${autoBarHTML()}
       <div class="sl-nav">
         <button class="btn sl-prev" id="slPrev" ${slideState.idx <= 0 ? 'disabled' : ''}>← 이전</button>
         <button class="btn primary sl-flip" id="slFlip">${studyState.flipped ? '앞면 보기' : '뒤집기'}</button>
@@ -1888,8 +1936,7 @@
     const bp = $('#slPrev'); if (bp) bp.onclick = (e) => { e.currentTarget.blur(); slideGo(-1); };
     const bn = $('#slNext'); if (bn) bn.onclick = (e) => { e.currentTarget.blur(); slideGo(1); };
     const bf = $('#slFlip'); if (bf) bf.onclick = (e) => { e.currentTarget.blur(); slideFlip(); };
-    const ba = $('#slAuto'); if (ba) ba.onclick = (e) => { e.stopPropagation(); e.currentTarget.blur(); slideAutoToggle(); };
-    $$('#slTempo [data-tempo]').forEach(b => b.onclick = (e) => { e.stopPropagation(); e.currentTarget.blur(); slideSetTempo(b.dataset.tempo); });
+    bindAutoBar();
     bindSlideSwipe(card);
     $$('#studyCard [data-speak]').forEach(b => b.onclick = (e) => { e.stopPropagation(); speak(b.dataset.speak, { kind: b.dataset.speakKind || 'auto' }); });
     const cb = $('#cardBm'); if (cb) cb.onclick = (e) => { e.stopPropagation(); setBm(it.i, !isBm(it.i)); renderStudyCard(it); };
@@ -1952,17 +1999,21 @@
         <div class="tap">탭하면 앞면으로</div>
       </div>`;
     }
-    studyBar(`<div class="vc-bar">
+    studyBar(`<div class="sl-autobar vc-autobar">
+      ${autoBarHTML()}
+      <div class="vc-bar">
       <button class="btn vc-nav" id="vcPrev" aria-label="이전" ${vocatState.idx <= 0 ? 'disabled' : ''}>←</button>
       <button class="btn vc-mark vc-unknown ${mk === 'unknown' ? 'on' : ''}" id="vcUnknown" data-vmark="unknown" aria-pressed="${mk === 'unknown' ? 'true' : 'false'}">모름</button>
       <button class="btn vc-mark vc-fuzzy ${mk === 'fuzzy' ? 'on' : ''}" id="vcFuzzy" data-vmark="fuzzy" aria-pressed="${mk === 'fuzzy' ? 'true' : 'false'}">헷갈림</button>
       <button class="btn vc-mark vc-known ${mk === 'known' ? 'on' : ''}" id="vcKnown" data-vmark="known" aria-pressed="${mk === 'known' ? 'true' : 'false'}">앎</button>
       <button class="btn vc-nav" id="vcNext" aria-label="다음" ${vocatState.idx >= vocatState.list.length - 1 ? 'disabled' : ''}>→</button>
+      </div>
     </div>`);
     const card = $('#fcCard'); if (card) card.onclick = () => { if (Date.now() - vocatSwipedAt < 350) return; vocatFlip(); };
     const bp = $('#vcPrev'); if (bp) bp.onclick = (e) => { e.currentTarget.blur(); vocatGo(-1); };
     const bn = $('#vcNext'); if (bn) bn.onclick = (e) => { e.currentTarget.blur(); vocatGo(1); };
     $$('#studyBar [data-vmark]').forEach(b => b.onclick = (e) => { e.currentTarget.blur(); vocatMarkCurrent(b.dataset.vmark); });
+    bindAutoBar();
     // 키보드 1/2/3 직후 다음 카드의 해당 버튼을 잠깐 눌린 느낌으로 표시
     if (lastKeyHit.key && Date.now() < lastKeyHit.until) {
       const hitSel = { '1': '#vcUnknown', '2': '#vcFuzzy', '3': '#vcKnown' }[lastKeyHit.key];
@@ -1974,6 +2025,7 @@
     const cb = $('#cardBm'); if (cb) cb.onclick = (e) => { e.stopPropagation(); setBm(it.i, !isBm(it.i)); renderStudy(); };
     const ci = $('#cardInfo'); if (ci) ci.onclick = (e) => { e.stopPropagation(); openItemSheet(it); };
     fitTerms(box); scheduleTermFit();
+    slideAutoPaint();
     maybeAutoSpeakShownCard(it);
   }
 
@@ -2109,6 +2161,7 @@
   function renderVocatList() {
     const box = $('#studyCard');
     if (!box) return;
+    if (slideAuto.on) slideAutoStop(); // 리스트 보기에서는 자동 재생하지 않는다 (2027-01-02)
     cancelPendingAutoSpeak(); lastAutoKey = ''; // 리스트 보기에서는 자동 발음하지 않음
     const hide = vocatHideMeaning();
     box.innerHTML = `<div class="vc-lhead">
@@ -2542,7 +2595,7 @@
         ${isVocat ? `<div class="vc-sum" id="studyPos">${vcSummary}</div>` : ''}
         ${isVocat ? `<div class="chips st-quick" id="vocatChips">${vocatChips}</div>` : `<div class="st-tools"><div class="chips st-quick" id="quickChips">${quickChips}</div><button class="chip soft lr-openbtn" id="openLearned" aria-label="배운 단어 목록 열기">배운 단어 <span class="vc-cnt" id="learnedCount">${nf(learnedN)}</span></button></div>`}
         <div class="st-body" id="studyBody">
-          ${isSlide ? `<div class="sl-auto-track${slideAuto.on ? ' on' : ''}${slideAuto.phase === 'back' ? ' back' : ''}" id="slAutoTrack" aria-hidden="true"><i id="slAutoFill" style="width:0%"></i></div>` : ''}
+          ${(isSlide || (isVocat && !vocInList)) ? `<div class="sl-auto-track${slideAuto.on ? ' on' : ''}${slideAuto.phase === 'back' ? ' back' : ''}" id="slAutoTrack" aria-hidden="true"><i id="slAutoFill" style="width:0%"></i></div>` : ''}
           ${it ? `<div id="studyCard"></div>` : `<div class="card"><div class="empty">${isVocat ? '이 필터에 표시된 항목이 없어요.' : '지금 복습할 카드가 없어요.'}<br><span class="small">${isVocat ? '다른 필터를 골라 보세요.' : '다른 필터를 고르거나 새 카드를 불러와 보세요.'}</span></div>${(isSlide || isVocat) ? '' : '<button class="btn primary" id="moreCards">새 카드 20장 더 보기</button>'}</div>`}
         </div>
         <div class="st-bar" id="studyBar"><div class="st-bar-in" id="studyBarIn"></div></div>
@@ -2550,8 +2603,8 @@
     $$('.st-seg-b[data-seg]').forEach(b => b.onclick = () => {
       const toVocat = b.dataset.seg === 'vocat';
       if (toVocat === (studyState.mode === 'vocat')) return;
+      if (slideAuto.on) slideAutoStop(); // 복습 ↔ 훑어보기 전환 시 자동 재생 정지 (2027-01-02)
       if (toVocat) {
-        if (slideAuto.on) slideAutoStop(); // 전체 슬라이드에서 빠져나가면 자동 재생 정지
         studyState.srsMode = studyState.mode === 'vocat' ? (studyState.srsMode || 'word') : studyState.mode;
         studyState.mode = 'vocat'; vocatState.built = false; studyState.flipped = false;
       } else {
@@ -2573,7 +2626,7 @@
     });
     $$('[data-vstatus]').forEach(b => b.onclick = () => { vocatSetStatus(b.dataset.vstatus); });
     $$('[data-vtype]').forEach(b => b.onclick = () => { vocatSetType(b.dataset.vtype); });
-    const vh = $('#vcHome'); if (vh) vh.onclick = () => { vocatState.idx = 0; vocatState.flipped = false; vocatListState.count = 0; vocatListState.expanded.clear(); vocatSavePos(); renderStudy(); };
+    const vh = $('#vcHome'); if (vh) vh.onclick = () => { vocatState.idx = 0; vocatState.flipped = false; vocatListState.count = 0; vocatListState.expanded.clear(); vocatSavePos(); renderStudy(); autoRestartIfOn(); };
     $('#openOpts').onclick = openStudyOptions;
     const ol = $('#openLearned'); if (ol) ol.onclick = openLearnedSheet;
     const mc = $('#moreCards'); if (mc) mc.onclick = () => { buildQueue(); renderStudy(); };
@@ -3072,5 +3125,5 @@
   }
 
   // expose small debug hook for QA
-  window.__EN_APP__ = { ITEMS, prefs, switchTab, todayPlan, buildBrief, nuanceSectionHTML, exprSectionHTML, keyExprSectionHTML, tipSectionHTML, srsGet, srsNext, isBm: (id) => isBm(id), getStudyState: () => ({ mode: studyState.mode, flipped: studyState.flipped, idx: studyState.idx, answered: studyState.answered, quizOptions: quizOptions ? quizOptions.slice() : null, queueLen: studyState.queue.length }), speak, playDictAudio, ppUrl, ppQuery, COACH_PROMPT, COACH_DB_URL, copyCoachPrompt, legacyCopy, fitTerms, normalizeSpeechText, pickBestEnVoice, pickEnVoice, speechRateFor, guessSpeechKind, stopAllSpeech, getLastAutoKey: () => lastAutoKey, pod: () => {}, playNeuralAudio, neuralUrlFor, audioRateFor, preloadNearbyCards, getNeuralCacheUrls: () => Array.from(neuralCache.keys()), getStudyNextTerms: () => { const q = studyState.queue; return [q[studyState.idx], q[studyState.idx + 1], q[studyState.idx + 2]].map(x => x ? x.t : null); }, getStudyMode: () => studyState.mode, getVocatCurrent: () => { const it = vocatState.list[vocatState.idx]; return it ? { i: it.i, t: it.t, e: it.e || '' } : null; }, getStudyCurrent: () => { const it = currentStudyItem(); return it ? { i: it.i, t: it.t, e: it.e || '' } : null; }, hasNeural: (t) => !!neuralUrlFor(normalizeSpeechText(t)), slideAutoToggle, getSlideAuto: () => ({ on: slideAuto.on, phase: slideAuto.phase, dur: slideAuto.dur, idx: slideState.idx, len: slideState.list.length, tempo: slideTempoKey(), flipped: studyState.flipped, mode: studyState.mode }) };
+  window.__EN_APP__ = { ITEMS, prefs, switchTab, todayPlan, buildBrief, nuanceSectionHTML, exprSectionHTML, keyExprSectionHTML, tipSectionHTML, srsGet, srsNext, isBm: (id) => isBm(id), getStudyState: () => ({ mode: studyState.mode, flipped: studyState.flipped, idx: studyState.idx, answered: studyState.answered, quizOptions: quizOptions ? quizOptions.slice() : null, queueLen: studyState.queue.length }), speak, playDictAudio, ppUrl, ppQuery, COACH_PROMPT, COACH_DB_URL, copyCoachPrompt, legacyCopy, fitTerms, normalizeSpeechText, pickBestEnVoice, pickEnVoice, speechRateFor, guessSpeechKind, stopAllSpeech, getLastAutoKey: () => lastAutoKey, pod: () => {}, playNeuralAudio, neuralUrlFor, audioRateFor, preloadNearbyCards, getNeuralCacheUrls: () => Array.from(neuralCache.keys()), getStudyNextTerms: () => { const q = studyState.queue; return [q[studyState.idx], q[studyState.idx + 1], q[studyState.idx + 2]].map(x => x ? x.t : null); }, getStudyMode: () => studyState.mode, getVocatCurrent: () => { const it = vocatState.list[vocatState.idx]; return it ? { i: it.i, t: it.t, e: it.e || '' } : null; }, getStudyCurrent: () => { const it = currentStudyItem(); return it ? { i: it.i, t: it.t, e: it.e || '' } : null; }, hasNeural: (t) => !!neuralUrlFor(normalizeSpeechText(t)), slideAutoToggle, getSlideAuto: () => ({ on: slideAuto.on, phase: slideAuto.phase, dur: slideAuto.dur, idx: slideState.idx, len: slideState.list.length, tempo: slideTempoKey(), flipped: studyState.flipped, mode: studyState.mode }), getAutoPlay: () => { const m = autoActiveMode() || (studyState.mode === 'vocat' ? 'vocat' : 'slide'); const list = autoListOf(m); return { on: slideAuto.on, phase: slideAuto.phase, dur: slideAuto.dur, idx: autoIdxOf(m), len: list.length, tempo: slideTempoKey(), flipped: autoFlippedOf(m), mode: m, active: autoActiveMode() }; } };
 })();
